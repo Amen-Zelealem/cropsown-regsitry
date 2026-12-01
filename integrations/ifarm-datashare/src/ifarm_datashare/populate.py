@@ -87,12 +87,10 @@ class EventPopulator:
 
         if issue:
             if submitter is not None and submitter.config.missing_farmer_id == "draft":
-                # Everything but the Farmer lookup goes in now, as a draft.
                 submitted = self._submit(
                     received, event, translations, include_farmer=False, finalize=False
                 )
                 return self._write_draft_note(received, event, issue, submitted, draft, held, translations)
-            # The registry would refuse it; park it for a person instead of failing.
             payload = self._payload_for(event, "held")
             payload["hold_reason"] = issue
             result = self._write_once(held, event, payload)
@@ -121,10 +119,7 @@ class EventPopulator:
             self._audit(received, event, "applied", None, translations, submitted)
         elif self.direct_target_url:
             self._post_direct_payload(payload)
-        # Written only after the submit succeeds, so a failed submit is retried
-        # when the message is delivered again.
         _write_json(applied, payload)
-        # An event held earlier and replayed is no longer waiting.
         _remove_if_held(held)
         return PopulateResult(
             event_id=event.event_id, mode="direct", path=applied, created=True
@@ -134,7 +129,6 @@ class EventPopulator:
         try:
             return self.registry_submitter.submit_event(event, **kwargs)
         except RegistryApiError as exc:
-            # Recorded, then raised so the message is set aside.
             self._audit(received, event, "refused", str(exc), translations)
             raise
 
@@ -241,7 +235,6 @@ class EventPopulator:
         for attempt in range(1, max(1, self.direct_retry_attempts) + 1):
             try:
                 with request.urlopen(req, timeout=self.direct_timeout_seconds) as resp:
-                    # Read response to fully complete request and release connection.
                     resp.read()
                     return
             except error.HTTPError as exc:

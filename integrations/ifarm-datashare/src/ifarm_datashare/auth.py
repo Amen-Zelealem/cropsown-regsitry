@@ -8,7 +8,6 @@ from urllib import error, parse, request
 
 logger = logging.getLogger(__name__)
 
-# Fetch a new token this many seconds before the current one expires.
 REFRESH_MARGIN_SECONDS = 60
 
 
@@ -17,14 +16,7 @@ class TokenError(RuntimeError):
 
 
 class TokenProvider:
-    """Bearer token for the registry API.
-
-    With token_url, client_id and client_secret it uses the OAuth2 client
-    credentials grant of a Keycloak service account and renews the token before
-    it expires, so a long-running consumer never sends an expired one.
-    Otherwise it returns the fixed token it was given (a pasted login token
-    expires, typically after 30 minutes).
-    """
+    """Bearer token for the registry API."""
 
     def __init__(
         self,
@@ -81,7 +73,6 @@ class TokenProvider:
             with request.urlopen(req, timeout=self.timeout_seconds) as resp:
                 payload = json.loads(resp.read() or b"{}")
         except error.HTTPError as exc:
-            # 400/401 here means a wrong client id or secret; the body names it.
             raise TokenError(f"token request refused HTTP {exc.code} by {self.token_url}") from exc
         except (error.URLError, TimeoutError, json.JSONDecodeError) as exc:
             raise TokenError(f"token request failed for {self.token_url}: {exc}") from exc

@@ -1,81 +1,38 @@
-﻿# Copy to config.yaml and set IFARM_DATASHARE_PASSWORD in the environment.
-# Do not commit passwords.
-
-kafka:
-  # staging (ATI network only): ifarm-staging-datashare.ati.gov.et:9094
-  #   (partner pack also documents :9094 — use whichever ATI opens for you)
-  # production: ifarm-datashare.ati.gov.et:443
+﻿kafka:
   bootstrap_servers: "ifarm-staging-datashare.ati.gov.et:9094"
   security_protocol: "SASL_SSL"
   sasl_mechanism: "SCRAM-SHA-512"
   username: "partner-crpswnreg"
-  # Password comes from IFARM_DATASHARE_PASSWORD — never put it here.
-  # Staging CA PEM from iFarm (required for SASL_SSL trust on staging).
   ssl_ca_location: "./cert/ifarm-staging-datashare-ca.pem"
   topic: "datashare.crpswnreg.farm-management.v1"
   group_id: "datashare.crpswnreg.intakes"
   auto_offset_reset: "earliest"
 
 store:
-  # Raw JSON files land here, one per event_id.
   directory: "./data/events"
 
 processing:
-  # When IFARM_REQUIRE_APPROVAL=true, populated events are written here.
   approval_directory: "./data/approval_queue"
-  # When IFARM_REQUIRE_APPROVAL=false, populated events are written here.
   direct_directory: "./data/direct_applied"
-  # Messages the registry refused, or that are not readable events, with the
-  # reason. Fix the cause, then: python -m ifarm_datashare --config <file> retry
   failed_directory: "./data/failed"
-  # Draft intakes saved without a Farmer ID or without finalizing.
   drafts_directory: "./data/drafts"
-  # One JSON line per event: received, sent, stored (read back) and gaps.
-  # Read it with: python -m ifarm_datashare --config <file> audit
   audit_directory: "./data/audit"
 
-# Optional final-mile wiring into Crop Sown intake save/finalize contract.
-# IDs below are from cropsown-extension register-metadata / form definitions
-# (register 6b06a95a-..., forms in g2p_intake_form_definitions.sql, sections in
-# g2p_register_sections.sql + farmer lookup / season split). Keep enabled: false
-# until base_url + bearer token are set for your environment.
 registry_api:
   enabled: false
-  # Example: http://staff-portal-api.crop.svc.cluster.local
   base_url: ""
   sender_app_mnemonic: "ifarm-datashare"
   timeout_seconds: 20
   retry_attempts: 3
-  # Fill a missing Farmer ID from the event's Fayda ID (FAN or FIN) through the
-  # registry's POST /oan/farmer-reference/resolve, which runs the signed Farmer
-  # registry lookup. Turn on only once the registry deploy has that endpoint.
-  # Off, or when no farmer is found, the event is held in approval_directory
-  # with a hold_reason instead of being submitted.
   farmer_lookup: false
-  # Event with no Farmer ID (or none found): "hold" parks it in
-  # approval_directory; "draft" saves every other section as a draft intake
-  # (visible in Crop Sown, not finalized), and `retry` completes it once the
-  # Farmer ID is known.
   missing_farmer_id: hold
-  # false keeps every intake a draft (no finalize), e.g. where the registry has
-  # no Farmer registry connection and finalize would be refused.
   finalize: true
-  # iFarm value -> Crop Sown code, per field, applied before submitting
-  # (matching ignores case; list values are mapped item by item). Values with
-  # no entry are sent as they are and listed by `audit` as unverified_codes.
   value_maps:
     fertilizer_type: {Urea: UREA}
     commodity: {Tef: "6"}
-  # Keycloak service account for the registry (recommended: renewed
-  # automatically). The client secret goes in .env as
-  # IFARM_REGISTRY_CLIENT_SECRET, never here. The client's service account
-  # needs a <staff client> role that grants intakeSubmission:edit (for
-  # example Intake Officer on cropsown-staff-portal). Leave token_url empty to
-  # fall back to the fixed token below, which expires after about 30 minutes.
   auth:
-    token_url: ""   # e.g. http://keycloak.localtest.me:8280/realms/staff/protocol/openid-connect/token
-    client_id: ""   # e.g. ifarm-datashare
-  # Optional here; recommended via IFARM_DIRECT_BEARER_TOKEN in .env
+    token_url: ""
+    client_id: ""
   bearer_token: ""
   form_mapping:
     planning:

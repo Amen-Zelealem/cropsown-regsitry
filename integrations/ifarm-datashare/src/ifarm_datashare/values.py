@@ -1,11 +1,4 @@
-"""Translate iFarm values into the codes the Crop Sown forms store.
-
-iFarm sends display words ("Urea", "Tef", "Tsedey 2026") where the registry's
-coded fields store codes from its lists (UREA, 6, Meher). Each map in
-registry_api.value_maps turns one field's iFarm values into codes; matching
-ignores case and surrounding spaces, and a list value is mapped item by item.
-A value with no entry is sent unchanged, and the audit reports it.
-"""
+"""Translate iFarm values into the codes the Crop Sown forms store."""
 from __future__ import annotations
 
 from dataclasses import dataclass, replace

@@ -110,12 +110,10 @@ def test_missing_farmer_id_saved_as_draft_then_completed(tmp_path: Path):
     assert set(registry.saved["sub-1"]) == {"season", "harvest"}  # no Farmer lookup section
     assert registry.finalized == []
 
-    # Redelivered with the Farmer ID still missing: stays a draft, nothing sent.
     calls = len(registry.calls)
     assert populator.populate(_event(), require_approval=False).created is False
     assert len(registry.calls) == calls
 
-    # The Farmer ID is known now (e.g. iFarm resent it): the draft is completed.
     done = populator.populate(_event("FR-000000000001"), require_approval=False)
     assert done.mode == "direct" and done.created
     assert set(registry.saved["sub-1"]) == {"season", "harvest", "lookup"}
@@ -152,7 +150,6 @@ def test_audit_reads_back_and_reports_every_gap(tmp_path: Path):
     assert harvest["required_empty"] == ["harvest_date"]
     assert harvest["sent_empty"] == ["harvest_date"]
     assert {t["field"] for t in harvest["translated"]} == {"commodity", "fertilizer_type"}
-    # Coded but not translated: may not be one of the registry's codes.
     assert harvest["unverified_codes"] == ['cluster_status=["approved"] (CLUSTER_STATUS)']
     assert report["sections"]["crop_farmer_lookup"]["stored"] == "not submitted"
     line = summary_line(report)

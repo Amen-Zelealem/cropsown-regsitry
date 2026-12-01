@@ -140,9 +140,6 @@ def test_missing_farmer_id_is_held_and_committed(tmp_path):
     assert (tmp_path / "approval_queue" / "harvesting" / "e0.json").is_file()
 
 
-# --- HTTP classification and token renewal -------------------------------------------------
-
-
 class Reply:
     def __init__(self, status, body):
         self.status, self._body = status, json.dumps(body).encode()

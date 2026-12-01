@@ -119,7 +119,6 @@ def test_missing_farmer_id_is_held_not_submitted(tmp_path: Path):
     held = json.loads(result.path.read_text(encoding="utf-8"))
     assert held["hold_reason"] == "farmer_id_missing"
     assert not (tmp_path / "direct_applied" / "harvesting" / "evt-1.json").exists()
-    # Delivered again: still held once, no error.
     assert populator.populate(event, require_approval=False).created is False
 
 
@@ -143,12 +142,10 @@ def test_failed_submit_is_retried_on_redelivery(tmp_path: Path):
         process_payload(store, payload, populator=populator, require_approval=False)
     assert not (tmp_path / "direct_applied" / "harvesting" / "evt-1.json").exists()
 
-    # Same message again (offset was not committed): stored already, submit retried.
     assert process_payload(store, payload, populator=populator, require_approval=False) is False
     assert submitter.calls == 2
     assert (tmp_path / "direct_applied" / "harvesting" / "evt-1.json").is_file()
 
-    # A third delivery after success does not submit again.
     process_payload(store, payload, populator=populator, require_approval=False)
     assert submitter.calls == 2
 
@@ -233,5 +230,4 @@ def test_registry_unreachable_during_lookup_raises_for_retry(tmp_path: Path):
     submitter = FakeSubmitter(farmer_lookup=True, resolve_reply=RegistryUnavailable("down"))
     with pytest.raises(RegistryUnavailable):
         _populator(tmp_path, submitter).populate(_missing(), require_approval=False)
-    # Nothing written: the message is retried, not parked.
     assert not any(tmp_path.rglob("*.json"))

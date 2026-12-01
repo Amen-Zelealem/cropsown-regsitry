@@ -18,6 +18,5 @@ def test_replay_all_samples(tmp_path: Path):
             created += 1
 
     assert created == len(files)
-    # Second pass must be all duplicates.
     for path in files:
         assert process_json_text(store, path.read_text(encoding="utf-8")) is False

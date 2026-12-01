@@ -1,10 +1,4 @@
-"""Farmer ID from a Fayda ID alone (farmer_reference/resolve.py).
-
-The source record has the shape of the Farmer registry's DCI search response
-(the farmer_reference block of farmer_dci_search_response.j2) read through the
-record contract deployed in helm/openg2p-cropsown-registry/values.yaml.
-Synthetic keys live in memory only.
-"""
+"""Farmer ID from a Fayda ID alone (farmer_reference/resolve.py)."""
 
 import asyncio
 import importlib
@@ -28,7 +22,6 @@ FIN = "001234567890"
 FARMER = "FR-000000000001"
 NOW = datetime.now(UTC)
 
-# The deployed contract (values.yaml farmerReference.recordContract), identity paths only.
 CONTRACT = lookup.RecordContract(
     source_id="farmer_reference.farmer_id",
     farmer_id="farmer_reference.farmer_id",
@@ -111,7 +104,6 @@ def test_fan_alone_resolves_the_farmer_id(keys):
     source = _source(keys, [_farmer()])
     result = asyncio.run(resolve.resolve_farmer_id(source, fayda_fan_id=FAN))
     assert result == {"farmer_id": FARMER}
-    # Searched by the Fayda ID only, never by an invented Farmer ID.
     assert _query(source.requests[0]) == {
         "foundational_id": {"$eq": FAN}, "record_status": {"$eq": "ACTIVE"}}
 
@@ -131,7 +123,6 @@ def test_spaced_fan_is_searched_as_digits(keys):
 @pytest.mark.parametrize("records, code", [
     ([], "FARMER_REFERENCE_NOT_FOUND"),
     ([_farmer(status="ARCHIVED")], "FARMER_REFERENCE_SOURCE_NOT_APPROVED"),
-    # A signed answer for another person's FAN never yields a Farmer ID.
     ([_farmer(fan="9999999999999999")], "FARMER_REFERENCE_IDENTITY_MISMATCH"),
 ])
 def test_no_active_farmer_is_a_not_found_code(keys, records, code):

@@ -21,9 +21,6 @@ from .store import EventStore
 
 logger = logging.getLogger(__name__)
 
-# Waits between retries of a message while the registry is unavailable. The
-# last one repeats. Each stays well under Kafka's max.poll.interval.ms (300 s),
-# so the consumer keeps its partitions while it waits.
 RETRY_BACKOFF_SECONDS = (5, 10, 20, 40, 60)
 
 
@@ -34,11 +31,7 @@ def process_payload(
     populator: EventPopulator | None = None,
     require_approval: bool = True,
 ) -> bool:
-    """Parse one message, store if new. Returns True when a new file was written.
-
-    Populating runs for a stored event too: it is idempotent, and a message whose
-    submit failed comes back with an event already stored and must be retried.
-    """
+    """Parse one message, store if new."""
     event = DatashareEvent.from_dict(payload)
     result = store.save(event)
     if populator is not None:
@@ -69,12 +62,7 @@ def process_json_text(
 
 
 class DeadLetters:
-    """Messages that cannot be applied as they are, kept with the reason.
-
-    One file per event (or per Kafka position when the message is not a
-    readable event), so `ifarm-datashare retry` can apply them again once the
-    cause is fixed.
-    """
+    """Messages that cannot be applied as they are, kept with the reason."""
 
     def __init__(self, directory: Path) -> None:
         self.directory = directory
@@ -149,12 +137,7 @@ def build_pipeline(config: AppConfig) -> Pipeline:
 
 
 def handle_message(pipeline: Pipeline, raw: bytes, *, partition: int, offset: int) -> bool:
-    """Apply one Kafka message. True when its offset may be committed.
-
-    False means the registry is unavailable and the same message must be
-    delivered again; it is never skipped. A message that cannot be applied as
-    it is goes to the dead-letter folder and is committed.
-    """
+    """Apply one Kafka message."""
     try:
         process_json_text(
             pipeline.store,
@@ -236,11 +219,7 @@ def run_forever(config: AppConfig) -> None:
 
 
 def consume_loop(consumer, pipeline: Pipeline, *, sleep, max_messages: int | None = None) -> None:
-    """Poll, apply and commit in order; a message is committed only once handled.
-
-    A later offset is never committed past a message that still has to be
-    retried: on an outage the partition is rewound to that message.
-    """
+    """Poll, apply and commit in order; a message is committed only once handled."""
     from confluent_kafka import TopicPartition
 
     failures: dict[tuple[str, int, int], int] = {}

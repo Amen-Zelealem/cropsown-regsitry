@@ -185,13 +185,11 @@ def audit_report(config, limit: int) -> int:
 
 
 def _replay_samples(args: argparse.Namespace) -> int:
-    # Offline mode: password not required. Use example config paths if present.
     config_path = args.config
     store_dir = Path("data/events").resolve()
     log_level = "INFO"
 
     if config_path:
-        # Allow store path from a real config without requiring the password.
         import yaml
 
         raw = yaml.safe_load(Path(config_path).read_text(encoding="utf-8")) or {}
@@ -220,7 +218,6 @@ def _replay_samples(args: argparse.Namespace) -> int:
             return 1
 
     if config_path:
-        # Same pipeline as the consumer: translations, drafts and the audit.
         pipeline = build_pipeline(load_config(config_path))
         created = 0
         for path in files:
@@ -255,7 +252,6 @@ def _replay_samples(args: argparse.Namespace) -> int:
     created = 0
     for path in files:
         text = path.read_text(encoding="utf-8")
-        # Validate JSON early for clearer errors.
         json.loads(text)
         if process_json_text(
             store,

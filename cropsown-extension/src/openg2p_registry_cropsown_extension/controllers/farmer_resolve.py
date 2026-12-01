@@ -1,11 +1,4 @@
-"""API for intake that arrives with a Fayda ID but no Farmer ID.
-
-POST /oan/farmer-reference/resolve takes a FAN or a FIN and returns the Farmer
-ID from the signed Farmer lookup (farmer_reference/resolve.py). The caller
-needs the same permission as saving an intake submission, since it uses the
-answer to fill one in. On a refusal, response_error_code carries the stable
-Farmer-reference code (for example FARMER_REFERENCE_NOT_FOUND).
-"""
+"""API for intake that arrives with a Fayda ID but no Farmer ID."""
 
 import logging
 from datetime import datetime
@@ -79,7 +72,6 @@ class OANFarmerResolveController(BaseController):
             )
             return _response(g2p_request, result)
         except FarmerReferenceError as error:
-            # The code names the refusal; it carries no identifier.
             return _response(g2p_request, code=str(error))
         except Exception:
             _logger.exception("Resolving a Farmer ID failed")

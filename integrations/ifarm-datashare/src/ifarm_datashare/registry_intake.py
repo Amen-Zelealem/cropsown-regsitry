@@ -38,8 +38,6 @@ FAYDA_KEYS = ("fayda_id", "fayda_fan_id", "fayda_fin")
 logger = logging.getLogger(__name__)
 
 RESOLVE_PATH = "/oan/farmer-reference/resolve"
-# The registry's codes for "no active farmer holds this Fayda ID"
-# (cropsown-extension farmer_reference/resolve.py NOT_FOUND_CODES).
 NOT_FOUND_CODES = frozenset({
     "FARMER_REFERENCE_NOT_FOUND",
     "FARMER_REFERENCE_SOURCE_NOT_APPROVED",
@@ -48,11 +46,7 @@ NOT_FOUND_CODES = frozenset({
 
 
 def farmer_identity_issue(event: DatashareEvent) -> str | None:
-    """Why the registry would refuse this event's Farmer lookup, or None when it is complete.
-
-    The Crop Sown Farmer lookup section requires both a Farmer ID and a Fayda ID
-    (FAN or FIN); an event missing either cannot be submitted.
-    """
+    """Why the registry would refuse this event's Farmer lookup, or None when it is complete."""
     rows = _as_rows(event.record.get("crop_farmer_lookup"))
     if not rows:
         return "farmer_lookup_missing"
@@ -119,19 +113,10 @@ class RegistryIntakeConfig:
     retry_attempts: int
     bearer_token: str | None
     form_mapping: dict[str, Any]
-    # Fill a missing Farmer ID from the Fayda ID through the registry's
-    # /oan/farmer-reference/resolve (needs a Crop Sown deploy that has it).
     farmer_lookup: bool = False
-    # "hold": park an event with no Farmer ID; "draft": save everything else as
-    # a draft intake, completed by `retry` once a Farmer ID is known.
     missing_farmer_id: str = "hold"
-    # False stops every intake at the draft (no finalize); for checking data
-    # where finalize cannot run (no Farmer registry connection).
     finalize: bool = True
-    # field -> {iFarm value: registry code}, applied before submitting.
     value_maps: dict[str, dict[str, Any]] = field(default_factory=dict)
-    # OAuth2 client credentials of a Keycloak service account (preferred over
-    # bearer_token, which expires); the secret comes from the environment only.
     token_url: str | None = None
     client_id: str | None = None
     client_secret: str | None = None
@@ -191,12 +176,7 @@ def prepare_section_rows(
     *,
     root_id: str,
 ) -> list[dict[str, Any]]:
-    """Attach internal_record_id / link_internal_record_id the way Crop Sown seed does.
-
-    Decimal numbers are sent as their exact text ("1.4"): sent as a JSON
-    number, the registry stores the float's binary expansion
-    (1.399999999999999911...).
-    """
+    """Attach internal_record_id / link_internal_record_id the way Crop Sown seed does."""
     prepared: list[dict[str, Any]] = []
     for row in rows:
         out = {name: _exact_number(value) for name, value in row.items()}
@@ -214,7 +194,6 @@ class SubmitResult:
     submission_id: str
     root_id: str
     finalized: bool
-    # Section key -> the rows exactly as sent (with their internal_record_id).
     sent: dict[str, list[dict[str, Any]]]
 
 
@@ -230,7 +209,6 @@ class RegistryUnavailable(RuntimeError):
     """The registry could not be reached, refused the credentials or lacks the route."""
 
 
-# The registry read the request and refused its content: the same request fails again.
 PAYLOAD_REFUSED_STATUSES = frozenset({400, 422})
 TRANSIENT_STATUSES = frozenset({408, 409, 425, 429, 500, 502, 503, 504})
 
@@ -256,13 +234,7 @@ class RegistryIntakeSubmitter:
         root_id: str | None = None,
         only_sections: frozenset[str] | None = None,
     ) -> SubmitResult:
-        """Save the event's sections as one intake submission, then finalize it.
-
-        include_farmer=False leaves the Farmer lookup section out (the registry
-        keeps the rest as a draft); finalize=False stops at the draft. A draft is
-        completed later by passing its submission_id and root_id with
-        only_sections={"crop_farmer_lookup"}.
-        """
+        """Save the event's sections as one intake submission, then finalize it."""
         if not self.config.enabled:
             raise RegistryUnavailable("registry intake submitter is disabled")
         if not self.config.base_url:
@@ -341,11 +313,7 @@ class RegistryIntakeSubmitter:
         )
 
     def fill_farmer_ids(self, event: DatashareEvent) -> tuple[DatashareEvent, str | None]:
-        """The event with each missing Farmer ID filled from its Fayda ID, and the issue left.
-
-        Never raises for a lookup refusal or outage: the issue says why (see
-        farmer_identity_issue for the others), so the event can be held.
-        """
+        """The event with each missing Farmer ID filled from its Fayda ID, and the issue left."""
         filled: list[dict[str, Any]] = []
         for row in _as_rows(event.record.get("crop_farmer_lookup")):
             out = dict(row)
@@ -375,7 +343,6 @@ class RegistryIntakeSubmitter:
             elif code.startswith("FARMER_REFERENCE_"):
                 issue = "farmer_lookup_failed"
             else:
-                # The registry's format refusal is a sentence, not a code.
                 issue = "fayda_id_invalid"
             logger.warning(
                 "farmer lookup refused event_id=%s issue=%s code=%s",
@@ -389,13 +356,7 @@ class RegistryIntakeSubmitter:
         return str(farmer_id), None
 
     def _post(self, path: str, payload: dict[str, Any], *, once: bool) -> dict[str, Any]:
-        """POST one envelope; the reply's response_payload.
-
-        Raises RegistryApiError when the registry answered and refused the
-        request (retrying the same request cannot help), and RegistryUnavailable
-        when it could not be reached, refused the credentials or has no such
-        route (retrying later can).
-        """
+        """POST one envelope; the reply's response_payload."""
         envelope = {
             "request_header": {
                 "sender_app_mnemonic": self.config.sender_app_mnemonic,
@@ -436,7 +397,6 @@ class RegistryIntakeSubmitter:
                     parsed = json.loads(resp.read() or b"{}")
             except error.HTTPError as exc:
                 if exc.code == 401 and self.tokens.renewable and not renewed:
-                    # Revoked or expired early: one fresh token, same attempt.
                     renewed = True
                     attempt -= 1
                     try:

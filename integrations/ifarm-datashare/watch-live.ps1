@@ -1,9 +1,3 @@
-# Live watch: Kafka consumer logs + ding when new event/applied files appear.
-# Usage (from this folder):
-#   .\watch-live.ps1
-#   .\watch-live.ps1 -Config config.local.yaml
-# Ctrl+C to stop.
-
 param(
     [string]$Config = "config.local.yaml"
 )
@@ -38,7 +32,6 @@ function Show-EventSummary([string]$path) {
     try {
         $j = Get-Content -Raw -Path $path | ConvertFrom-Json
         $share = if ($j.share_id) { $j.share_id } elseif ($j.PSObject.Properties.Name -contains "share_id") { $j.share_id } else { "?" }
-        # raw store files have share_id; approval/direct wrappers may too
         $moment = $j.moment
         $eid = $j.event_id
         $farmer = $null

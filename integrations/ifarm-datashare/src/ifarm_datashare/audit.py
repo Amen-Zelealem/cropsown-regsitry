@@ -1,19 +1,4 @@
-"""What iFarm sent, what was submitted, and what the registry stored, per event.
-
-For each event the audit writes one JSON line to <audit_directory>/<date>.jsonl
-and one summary line to the log. It compares field by field:
-
-- received: fields iFarm filled in, and fields it sent empty;
-- translated: values changed by registry_api.value_maps (e.g. Urea -> UREA);
-- required_empty: fields the form requires that are still empty;
-- not_on_form: fields iFarm sent that the form has no place for (dropped);
-- unverified_codes: coded fields (lists such as CROP_SEASON) sent without a
-  translation, so the value may not be one of the registry's codes;
-- stored: each submitted field read back from the registry and compared;
-  mismatched lists any value stored differently from how it was sent.
-
-The audit never stops processing: a failure to audit is logged and skipped.
-"""
+"""What iFarm sent, what was submitted, and what the registry stored, per event."""
 from __future__ import annotations
 
 import json
@@ -29,7 +14,6 @@ from .values import Translation
 
 logger = logging.getLogger(__name__)
 
-# Fields the registry writes itself; never compared.
 SYSTEM_FIELDS = frozenset({"internal_record_id", "link_internal_record_id"})
 
 
@@ -268,7 +252,6 @@ def _compare(sent: list[dict[str, Any]], stored: list[dict[str, Any]]) -> dict[s
 
 
 def _farmer_value(row: dict[str, Any], name: str) -> Any:
-    # The registry stores the Fayda ID as fayda_fan_id (16 digits) or fayda_fin (12).
     if name == "fayda_id" and not _filled(row.get("fayda_id")):
         return row.get("fayda_fan_id") or row.get("fayda_fin")
     return row.get(name)
@@ -290,14 +273,12 @@ def _norm(value: Any) -> str:
     if isinstance(value, bool):
         return str(value).lower()
     try:
-        # Exact: 1.4 and "1.40" match, 1.4 and 1.3999999999999999 do not.
         number = Decimal(repr(value) if isinstance(value, float) else str(value).strip())
         if number.is_finite():
             return format(number.normalize(), "f")
     except (InvalidOperation, ValueError):
         pass
     text = "".join(str(value).split()).lower()
-    # A date stored with a time part still matches its date.
     return text[:10] if len(text) > 10 and text[4:5] == "-" and text[10:11] == "t" else text
 
 
