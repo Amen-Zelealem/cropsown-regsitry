@@ -64,6 +64,14 @@ def farmer_identity_issue(event: DatashareEvent) -> str | None:
     return None
 
 
+def _exact_number(value: Any) -> Any:
+    if isinstance(value, float):
+        return repr(value)  # the shortest text that is exactly this value: 1.4 -> "1.4"
+    if isinstance(value, list):
+        return [_exact_number(item) for item in value]
+    return value
+
+
 def _choice(value: Any, allowed: tuple[str, ...], name: str) -> str:
     chosen = str(value or allowed[0]).strip().lower()
     if chosen not in allowed:
@@ -183,10 +191,15 @@ def prepare_section_rows(
     *,
     root_id: str,
 ) -> list[dict[str, Any]]:
-    """Attach internal_record_id / link_internal_record_id the way Crop Sown seed does."""
+    """Attach internal_record_id / link_internal_record_id the way Crop Sown seed does.
+
+    Decimal numbers are sent as their exact text ("1.4"): sent as a JSON
+    number, the registry stores the float's binary expansion
+    (1.399999999999999911...).
+    """
     prepared: list[dict[str, Any]] = []
     for row in rows:
-        out = dict(row)
+        out = {name: _exact_number(value) for name, value in row.items()}
         if section_name in ROOT_SECTION_KEYS:
             out["internal_record_id"] = out.get("internal_record_id") or root_id
         else:

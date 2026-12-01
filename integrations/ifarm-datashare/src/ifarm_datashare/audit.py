@@ -20,6 +20,7 @@ import json
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
@@ -289,8 +290,11 @@ def _norm(value: Any) -> str:
     if isinstance(value, bool):
         return str(value).lower()
     try:
-        return repr(round(float(value), 6))
-    except (TypeError, ValueError):
+        # Exact: 1.4 and "1.40" match, 1.4 and 1.3999999999999999 do not.
+        number = Decimal(repr(value) if isinstance(value, float) else str(value).strip())
+        if number.is_finite():
+            return format(number.normalize(), "f")
+    except (InvalidOperation, ValueError):
         pass
     text = "".join(str(value).split()).lower()
     # A date stored with a time part still matches its date.

@@ -172,3 +172,20 @@ def test_parse_form_reads_required_and_coded_columns():
     sections = parse_form(form, {"season": "cs_common_intake_season", "harvest": "cs_harvest_details"})
     assert sections["cs_common_intake_season"]["production_season"] == Column("yes", "CROP_SEASON")
     assert sections["cs_harvest_details"]["harvest_date"] == Column("yes", None)
+
+
+def test_decimal_numbers_are_sent_as_exact_text():
+    from ifarm_datashare.registry_intake import prepare_section_rows
+    [row] = prepare_section_rows("cs_sowing_details", [{"area_sown": 1.4, "qty": 0.1, "count": 3, "flag": True,
+                                                       "items": [2.5], "name": "x"}], root_id="r")
+    assert row["area_sown"] == "1.4" and row["qty"] == "0.1" and row["items"] == ["2.5"]
+    assert row["count"] == 3 and row["flag"] is True and row["name"] == "x"
+
+
+def test_audit_catches_a_number_stored_with_float_noise():
+    noisy = "1.399999999999999911182158029987476766109466552734375"
+    result = _compare([{"internal_record_id": "a", "area_sown": "1.4"}],
+                      [{"internal_record_id": "a", "area_sown": noisy}])
+    assert result["mismatched"] == [{"field": "area_sown", "sent": "1.4", "stored": noisy}]
+    assert _compare([{"internal_record_id": "a", "area_sown": 1.4}],
+                    [{"internal_record_id": "a", "area_sown": "1.40"}])["mismatched"] == []
