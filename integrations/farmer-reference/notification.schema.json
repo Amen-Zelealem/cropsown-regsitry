@@ -33,7 +33,7 @@
     },
     "farmer_id": {
       "type": "string",
-      "pattern": "^FR-[0-9]{12}$"
+      "pattern": "^FR-(?:[0-9]{10}|[0-9]{12})(?![\\s\\S])"
     },
     "fayda_fan_id": {
       "type": "string",

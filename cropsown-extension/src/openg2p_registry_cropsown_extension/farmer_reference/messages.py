@@ -15,11 +15,11 @@ _TRY_AGAIN = "Nothing was submitted. Try again in a few minutes; if it keeps fai
 
 MESSAGES = {
     "FARMER_REFERENCE_FARMER_ID_REQUIRED":
-        "Farmer ID: enter the farmer's Farmer Registry ID (FR- followed by 12 digits)",
+        "Farmer ID: enter the farmer's Farmer Registry ID (FR- followed by 10 or 12 digits)",
     "FARMER_REFERENCE_SOURCE_IDENTITY_REQUIRED":
-        "Farmer ID: enter the farmer's Farmer Registry ID (FR- followed by 12 digits)",
+        "Farmer ID: enter the farmer's Farmer Registry ID (FR- followed by 10 or 12 digits)",
     "FARMER_REFERENCE_INVALID_FARMER_ID":
-        "Farmer ID: enter FR- followed by exactly 12 digits, preserving leading zeroes",
+        "Farmer ID: enter FR- followed by exactly 10 or 12 digits, preserving leading zeroes",
     "FARMER_REFERENCE_INVALID_UID":
         "Fayda FAN: enter exactly 16 digits, or enter the 12-digit FIN instead",
     "FARMER_REFERENCE_NOT_FOUND":

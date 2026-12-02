@@ -95,7 +95,7 @@ IDENTITY_FIELDS = frozenset({"farmer_id", "fayda_fan_id", "fayda_fin"})
 
 
 def normalize_farmer_id(value: object) -> str:
-    if not isinstance(value, str) or not re.fullmatch(r"FR-[0-9]{12}", value.strip()):
+    if not isinstance(value, str) or not re.fullmatch(r"FR-(?:[0-9]{10}|[0-9]{12})", value.strip()):
         raise FarmerReferenceError("FARMER_REFERENCE_INVALID_FARMER_ID")
     return value.strip()
 

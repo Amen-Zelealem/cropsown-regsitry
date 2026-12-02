@@ -25,6 +25,15 @@ checks = []
 def check(name, condition):
     assert condition, name
     checks.append(name)
+def submit_fin(page, popup, mode):
+    popup.get_by_role('button', name='Continue', exact=True).click()
+    if mode in ('throw', 'no-url'):
+        page.wait_for_function("typeof window.releaseStart === 'function'", timeout=5000)
+        check(mode + ': exactly one start request before release', page.evaluate(
+            "window.requests.length === 1 && window.requests[0][1].endsWith('/start')"
+        ))
+        page.evaluate('window.releaseStart()')
+
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *args): pass
 
@@ -78,7 +87,7 @@ with tempfile.TemporaryDirectory(prefix='popup-flow-browser-') as temporary:
                     popup.locator('form').evaluate("form=>form.dispatchEvent(new Event('submit',{cancelable:true}))")
                     check(mode+': invalid FIN rejected '+repr(bad), page.evaluate('window.requests.length') == 0)
                 field.fill('001234567890')
-                popup.get_by_role('button', name='Continue', exact=True).click()
+                submit_fin(page, popup, mode)
                 if mode in ['success', 'failure']:
                     popup.wait_for_url('**/authorization.html')
                     check(mode+': original popup navigated', not popup.is_closed())
@@ -109,8 +118,10 @@ with tempfile.TemporaryDirectory(prefix='popup-flow-browser-') as temporary:
                     page.get_by_role('button', name='Verify again', exact=True).click()
                 popup = event.value
                 popup.get_by_label('Fayda ID (FIN)').fill('001234567890')
-                popup.get_by_role('button', name='Continue', exact=True).click()
+                submit_fin(page, popup, mode)
                 page.wait_for_function('!document.querySelector("button").disabled', timeout=10000)
+                check(mode+': re-verification popup settled', popup.is_closed())
+                check(mode+': re-verification submitted new FIN', page.evaluate("window.requests[0]?.[3]?.foundational_id") == '001234567890')
                 check(mode+': existing verified FIN and all proof unchanged', page.evaluate('window.store.getState().widget.values') == saved)
             page.goto(base, wait_until='networkidle')
             with page.expect_popup() as event:

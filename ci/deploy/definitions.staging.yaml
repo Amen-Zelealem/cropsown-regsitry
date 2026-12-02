@@ -38,7 +38,7 @@ connectorDefinitions:
         topics: [oan.farmer-reference.changed.v1]
         websub_content_envelope: true
         sign_registry_payload: true
-      validation_schema: {"type": "object", "required": ["event_id", "event_type", "farmer_id"], "anyOf": [{"required": ["fayda_fan_id"]}, {"required": ["fayda_fin"]}], "additionalProperties": false, "properties": {"event_id": {"type": "string", "minLength": 1, "maxLength": 256}, "event_type": {"enum": ["farmer_reference.changed.v1", "farmer-registry.farmer.changed.v1"]}, "farmer_id": {"type": "string", "pattern": "^FR-[0-9]{12}$"}, "fayda_fan_id": {"type": "string", "pattern": "^[0-9]{16}$"}, "fayda_fin": {"type": "string", "pattern": "^[0-9]{12}$"}}}
+      validation_schema: {"type": "object", "required": ["event_id", "event_type", "farmer_id"], "anyOf": [{"required": ["fayda_fan_id"]}, {"required": ["fayda_fin"]}], "additionalProperties": false, "properties": {"event_id": {"type": "string", "minLength": 1, "maxLength": 256}, "event_type": {"enum": ["farmer_reference.changed.v1", "farmer-registry.farmer.changed.v1"]}, "farmer_id": {"type": "string", "pattern": "^FR-(?:[0-9]{10}|[0-9]{12})(?![\\s\\S])"}, "fayda_fan_id": {"type": "string", "pattern": "^[0-9]{16}$"}, "fayda_fin": {"type": "string", "pattern": "^[0-9]{12}$"}}}
     - name: Farmer registry farmer-profile changed v1 receiver
       platform: internal_registry
       transport_type: websub
@@ -55,7 +55,7 @@ connectorDefinitions:
         topics: [farmer-registry.farmer-profile.changed.v1]
         websub_content_envelope: true
         sign_registry_payload: true
-      validation_schema: {"type": "object", "required": ["event_id", "event_type", "farmer_id"], "anyOf": [{"required": ["fayda_fan_id"]}, {"required": ["fayda_fin"]}], "additionalProperties": false, "properties": {"event_id": {"type": "string", "minLength": 1, "maxLength": 256}, "event_type": {"enum": ["farmer_reference.changed.v1", "farmer-registry.farmer.changed.v1", "farmer-registry.farmer-profile.changed.v1"]}, "farmer_id": {"type": "string", "pattern": "^FR-[0-9]{12}$"}, "fayda_fan_id": {"type": "string", "pattern": "^[0-9]{16}$"}, "fayda_fin": {"type": "string", "pattern": "^[0-9]{12}$"}}}
+      validation_schema: {"type": "object", "required": ["event_id", "event_type", "farmer_id"], "anyOf": [{"required": ["fayda_fan_id"]}, {"required": ["fayda_fin"]}], "additionalProperties": false, "properties": {"event_id": {"type": "string", "minLength": 1, "maxLength": 256}, "event_type": {"enum": ["farmer_reference.changed.v1", "farmer-registry.farmer.changed.v1", "farmer-registry.farmer-profile.changed.v1"]}, "farmer_id": {"type": "string", "pattern": "^FR-(?:[0-9]{10}|[0-9]{12})(?![\\s\\S])"}, "fayda_fan_id": {"type": "string", "pattern": "^[0-9]{16}$"}, "fayda_fin": {"type": "string", "pattern": "^[0-9]{12}$"}}}
     - name: Crop Sown 1 - Planning
       platform: odk_central
       transport_type: odk_central

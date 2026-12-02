@@ -16,7 +16,7 @@
 {% for key in cell %}{% if key and key not in file_columns %}{{ fail('column ' ~ key ~ ' is not a Cultivation column: check that this file is for the Cultivation import') }}{% endif %}{% endfor %}
 
 {% set farmer_id = cell.get('farmer_id', '') | upper %}
-{% if not (farmer_id.startswith('FR-') and farmer_id[3:].isdigit() and farmer_id | length == 15) %}{{ fail('column farmer_id must be FR- followed by 12 digits, got ' ~ farmer_id) }}{% endif %}
+{% if not (farmer_id.startswith('FR-') and farmer_id.isascii() and farmer_id[3:].isdigit() and farmer_id | length in [13, 15]) %}{{ fail('column farmer_id must be FR- followed by 10 or 12 digits, got ' ~ farmer_id) }}{% endif %}
 {% set fayda_id = cell.get('fayda_id', '') | replace(' ', '') %}
 {% if not (fayda_id.isdigit() and fayda_id | length in [12, 16]) %}{{ fail('column fayda_id must be a 16-digit FAN or a 12-digit FIN, got ' ~ fayda_id) }}{% endif %}
 {% set crop_year = cell.get('crop_year', '') %}

@@ -517,3 +517,20 @@ def test_a_sowing_row_carries_its_infestations():
 def test_a_child_value_the_register_cannot_take_fails_the_row_naming_the_column(form, change, message):
     with pytest.raises(UndefinedError, match=message):
         render(form, {**BASE, 'land_id': 'L1', 'commodity': 'CROP_TEFF', **change})
+
+
+@pytest.mark.parametrize('form', sorted(FORMS))
+@pytest.mark.parametrize('farmer_id', ['FR-0123456789', 'FR-012345678901', 'fr-0123456789'])
+def test_file_import_takes_a_ten_or_twelve_digit_farmer_id(form, farmer_id):
+    extra = {'sowing': {'area_sown': '1', 'sowing_date': '2026-06-01'},
+             'harvesting': {'harvest_date': '2026-06-01', 'qty_harvested': '1'}}.get(form, {})
+    row = render(form, {**BASE, 'farmer_id': farmer_id, 'land_id': 'L1', 'commodity': 'CROP_TEFF', **extra})
+    assert row['crop_farmer_lookup'][0]['farmer_id'] == farmer_id.upper()
+
+
+@pytest.mark.parametrize('form', sorted(FORMS))
+@pytest.mark.parametrize('farmer_id', ['FR-', 'FR-123456789', 'FR-12345678901', 'FR-1234567890123', 'FR-12345A7890', '1234567890',
+                                       'FR-' + '١' * 10, 'FR-' + '١' * 12, 'FR-' + '１' * 10])
+def test_file_import_rejects_other_farmer_id_lengths(form, farmer_id):
+    with pytest.raises(UndefinedError, match='column farmer_id must be FR- followed by 10 or 12 digits'):
+        render(form, {**BASE, 'farmer_id': farmer_id, 'land_id': 'L1', 'commodity': 'CROP_TEFF'})

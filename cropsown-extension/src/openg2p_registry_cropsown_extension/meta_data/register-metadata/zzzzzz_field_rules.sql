@@ -13,7 +13,7 @@ BEGIN
   field:=COALESCE(node->>'column-key', CASE WHEN jsonb_typeof(node->'widget-data-path')='string' THEN regexp_replace(node->>'widget-data-path','^.*\.','') END,node->>'widget-id');
   CASE
    WHEN field='da_name' THEN pattern:=person_pattern; message_key:='validation_da_name';
-WHEN field='farmer_id' THEN pattern:='^\s*FR-[0-9]{12}\s*$'; message_key:='validation_farmer_id';
+WHEN field='farmer_id' THEN pattern:='^\s*FR-(?:[0-9]{10}|[0-9]{12})\s*$'; message_key:='validation_farmer_id';
 WHEN field='farmer_name' THEN pattern:=person_pattern; message_key:='validation_farmer_name';
 WHEN field='fayda_fan_id' THEN pattern:='^\s*[0-9](?:\s*[0-9]){15}\s*$'; message_key:='validation_fayda_fan_id';
 WHEN field='fayda_fin' THEN pattern:='^\s*[0-9]{12}\s*$'; message_key:='validation_fayda_fin';

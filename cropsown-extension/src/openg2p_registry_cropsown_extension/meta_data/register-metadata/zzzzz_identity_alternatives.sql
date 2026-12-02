@@ -14,7 +14,7 @@ BEGIN
    SELECT COALESCE(jsonb_object_agg(key,pg_temp.oan_identity_alternatives(value)),'{}'::jsonb)
      INTO result FROM jsonb_each(node);
    IF node->>'widget-data-path' = '6b06a95a-9a6c-5a33-a33d-c1625716c59c.farmer_id' THEN
-     result := result || '{"widget-required":true,"widget-label":"Farmer ID","widget-data-placeholder":"FR- followed by 12 digits"}'::jsonb;
+     result := result || '{"widget-required":true,"widget-label":"Farmer ID","widget-data-placeholder":"FR- followed by 10 or 12 digits"}'::jsonb;
    ELSIF node->>'widget-data-path' = '6b06a95a-9a6c-5a33-a33d-c1625716c59c.farmer_name' THEN
      result := (result - 'widget-data-validation') || '{"widget":"display","widget-type":"display","widget-readonly":true,"widget-required":false,"widget-label":"Farmer name (from the Farmer Registry)"}'::jsonb;
    ELSIF node->>'widget-data-path' = '6b06a95a-9a6c-5a33-a33d-c1625716c59c.fayda_fan_id' THEN

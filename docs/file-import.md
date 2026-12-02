@@ -25,7 +25,7 @@ Import configuration: `file_import_to_crop_planning_intake`.
 
 | Column | Maps to | Required | Format or allowed codes |
 |---|---|---|---|
-| `farmer_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | FR- followed by 12 digits, for example FR-000000000001 |
+| `farmer_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | FR- followed by 10 or 12 digits, for example FR-000000000001 |
 | `fayda_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | A 12-digit FIN or a 16-digit FAN, digits only (spaces are dropped) |
 | `crop_year` | Production Season (`cs_intake_season`) | Yes | Four-digit year, for example 2026 |
 | `production_season` | Production Season (`cs_intake_season`) | Yes | Code from the CROP_SEASON list below. |
@@ -118,7 +118,7 @@ Import configuration: `file_import_to_crop_cultivation_intake`.
 
 | Column | Maps to | Required | Format or allowed codes |
 |---|---|---|---|
-| `farmer_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | FR- followed by 12 digits, for example FR-000000000001 |
+| `farmer_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | FR- followed by 10 or 12 digits, for example FR-000000000001 |
 | `fayda_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | A 12-digit FIN or a 16-digit FAN, digits only (spaces are dropped) |
 | `crop_year` | Production Season (`cs_common_intake_season`) | Yes | Four-digit year, for example 2026 |
 | `production_season` | Production Season (`cs_common_intake_season`) | Yes | Code from the CROP_SEASON list below. |
@@ -212,7 +212,7 @@ Import configuration: `file_import_to_crop_sowing_intake`.
 
 | Column | Maps to | Required | Format or allowed codes |
 |---|---|---|---|
-| `farmer_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | FR- followed by 12 digits, for example FR-000000000001 |
+| `farmer_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | FR- followed by 10 or 12 digits, for example FR-000000000001 |
 | `fayda_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | A 12-digit FIN or a 16-digit FAN, digits only (spaces are dropped) |
 | `crop_year` | Production Season (`cs_common_intake_season`) | Yes | Four-digit year, for example 2026 |
 | `production_season` | Production Season (`cs_common_intake_season`) | Yes | Code from the CROP_SEASON list below. |
@@ -292,7 +292,7 @@ Import configuration: `file_import_to_crop_harvesting_intake`.
 
 | Column | Maps to | Required | Format or allowed codes |
 |---|---|---|---|
-| `farmer_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | FR- followed by 12 digits, for example FR-000000000001 |
+| `farmer_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | FR- followed by 10 or 12 digits, for example FR-000000000001 |
 | `fayda_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | A 12-digit FIN or a 16-digit FAN, digits only (spaces are dropped) |
 | `crop_year` | Production Season (`cs_common_intake_season`) | Yes | Four-digit year, for example 2026 |
 | `production_season` | Production Season (`cs_common_intake_season`) | Yes | Code from the CROP_SEASON list below. |

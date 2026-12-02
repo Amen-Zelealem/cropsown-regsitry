@@ -12,9 +12,14 @@ test.seed = (value: any) => test.store.dispatch(setValues(value));
 test.collectFaydaFin = collectFaydaFin;
 test.testContext = {t: (key: string, opts: any) => opts?.defaultValue ?? key, schemaData: {}, dataSourceRequestHandler: async (...args: any[]) => {
     test.requests.push(args);
-    if (test.mode === 'throw') throw new Error('Fixture unavailable');
     if (args[1].endsWith('/start')) {
-        if (test.mode === 'no-url') return null;
+        if (test.mode === 'throw' || test.mode === 'no-url') {
+            // Let Playwright finish dispatching Continue before the start failure closes its page.
+            await new Promise<void>(resolve => { test.releaseStart = resolve; });
+            delete test.releaseStart;
+            if (test.mode === 'throw') throw new Error('Fixture unavailable');
+            return null;
+        }
         return {verification_id: 'v-1', authorization_url: location.origin+'/authorization.html'};
     }
     return {verification_id: 'v-1', status: test.mode === 'close' ? 'PENDING' : test.mode === 'failure' ? 'FAILURE' : 'SUCCESS', message: 'Provider rejected fixture', foundational_id: '001234567890', values: {}};

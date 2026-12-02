@@ -22,9 +22,16 @@ class ProfileContractTests(unittest.TestCase):
         self.assertEqual(p.identity_pair(" " + FARMER_ID + " ", "0000 0000 0000 0001"), (FARMER_ID, UID))
 
     def test_invalid_farmer_identifiers(self):
-        for value in (None, 1, "fr-000000000001", "FR-0000000001", "FR-000000000001\nextra", "FR-" + "١" * 12):
+        for value in (None, 1, "fr-000000000001", "FR-" + "0" * 9, "FR-" + "0" * 11, "FR-" + "0" * 13,
+                      "FR-000000000001\nextra", "FR-0000000001\nextra", "FR-" + "١" * 10, "FR-" + "١" * 12):
             with self.subTest(value=value), self.assertRaises(p.FarmerReferenceError):
                 p.normalize_farmer_id(value)
+
+    def test_valid_farmer_identifiers_are_ten_or_twelve_digits_kept_as_given(self):
+        for value in ("FR-0000000001", "FR-000000000001"):
+            with self.subTest(value=value):
+                self.assertEqual(p.normalize_farmer_id(value), value)
+                self.assertEqual(p.normalize_farmer_id(" " + value + " "), value)
 
     def test_uid_rejects_fin_unicode_and_numeric_coercion(self):
         for value in (None, 1, 1.0, "1" * 12, "1" * 17, "١" * 16, "1" * 15 + "x"):
