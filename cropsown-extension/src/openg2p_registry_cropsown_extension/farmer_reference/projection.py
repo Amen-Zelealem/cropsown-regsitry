@@ -11,6 +11,7 @@ from a mutable UID, a matching name, or a sibling submission.
 import logging
 
 from sqlalchemy import select
+from . import messages
 from .profile import FarmerReferenceError, reference_identity, model_identity, normalize_farmer_id
 
 _logger = logging.getLogger("oan-farmer-reference-projection")
@@ -169,8 +170,8 @@ async def refresh_linked_records(session, farmer, domain_model) -> int:
 
     Only approved records (record_status ACTIVE) are rewritten: drafts are intake
     submissions, which take the Farmer when they are approved. A record whose Farmer
-    ID no longer matches is left as it is and logged; the change to the Farmer is
-    still approved.
+    ID no longer matches is left as it is, logged and flagged in its Farmer registry
+    status; the change to the Farmer is still approved.
     """
     rows = (await session.execute(
         select(domain_model).where(domain_model.farmer_uuid == farmer.internal_record_id,
@@ -184,6 +185,10 @@ async def refresh_linked_records(session, farmer, domain_model) -> int:
         except FarmerReferenceError as error:
             _logger.warning("record %s not refreshed from Farmer %s: %s",
                             row.internal_record_id, farmer.internal_record_id, error)
+            # Visible on the record, not only in the log. _mirror raises before it
+            # writes, so nothing was copied; a later good refresh sets the status back.
+            if hasattr(row, "farmer_reference_status"):
+                row.farmer_reference_status = messages.FARMER_REFERENCE_LINK_MISMATCH
     await session.flush()
     return changed
 

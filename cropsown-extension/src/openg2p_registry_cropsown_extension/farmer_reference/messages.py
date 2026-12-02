@@ -209,6 +209,8 @@ FARMER_REFERENCE_MISSING = (
     "Ask the administrator to check the intake"
 )
 FARMER_REFERENCE_LINKED = "Farmer reference linked"
+# A refresh found the record's Farmer ID is not its linked Farmer's; nothing was copied.
+FARMER_REFERENCE_LINK_MISMATCH = "Farmer reference link does not match the Farmer; details were not refreshed"
 # Before the intake is approved: the Farmer is itself awaiting approval.
 FARMER_REFERENCE_AWAITING = "Farmer reference awaiting approval; the record will be added after that approval"
 FARMER_LOOKUP_PENDING = "Waiting for the Farmer lookup; the record will be added once the farmer is found and approved"
