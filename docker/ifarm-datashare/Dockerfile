@@ -26,7 +26,8 @@ VOLUME ["/data"]
 WORKDIR /data
 USER 1000
 
-# SIGINT lets the consumer close its Kafka session cleanly on `docker stop` / pod termination.
-STOPSIGNAL SIGINT
+# SIGTERM (the default stop signal) only asks the consumer to stop: it finishes the message in
+# hand, commits it, then closes its Kafka session. Allow it a few minutes: terminationGracePeriodSeconds
+# in Kubernetes, `docker stop -t 300` locally.
 ENTRYPOINT ["ifarm-datashare"]
 CMD ["consume"]

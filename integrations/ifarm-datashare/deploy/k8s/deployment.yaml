@@ -25,7 +25,11 @@ spec:
         runAsUser: 1000
         runAsGroup: 1000
         fsGroup: 1000          # makes the volume writable for the consumer
-      terminationGracePeriodSeconds: 30
+      # On SIGTERM the consumer finishes the message in hand before exiting; cutting it off midway
+      # can leave a half-saved intake that is submitted again on restart. Worst case for one message
+      # with registry_api timeout_seconds 20 and retry_attempts 3: token + farmer lookup + 3 section
+      # saves + finalize, about 4 minutes. Raise this if you raise those settings.
+      terminationGracePeriodSeconds: 300
       containers:
         - name: consumer
           image: ifarm-datashare

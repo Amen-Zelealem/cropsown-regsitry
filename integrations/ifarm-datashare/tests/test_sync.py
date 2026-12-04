@@ -1,6 +1,7 @@
 """The Kafka loop never loses a message, and registry errors are told apart."""
 import io
 import json
+import threading
 from pathlib import Path
 from urllib import error
 
@@ -106,6 +107,38 @@ def test_outage_retries_the_same_message_and_never_commits_past_it(tmp_path):
     assert submitter.submitted == ["e0", "e1"]  # in order, e0 not skipped
     assert consumer.commits == [0, 1]           # nothing committed while e0 waited
     assert sleeps == [5, 10]                    # backed off twice
+
+
+def test_stop_during_a_message_finishes_and_commits_it_then_exits(tmp_path):
+    stop = threading.Event()
+
+    class StopMidSubmit(Submitter):
+        def submit_event(self, event, **kwargs):
+            stop.set()  # SIGTERM arrives while the intake is being saved
+            return super().submit_event(event, **kwargs)
+
+    submitter = StopMidSubmit([])
+    consumer = FakeConsumer([_message("e0"), _message("e1")])
+
+    consume_loop(consumer, _pipeline(tmp_path, submitter), sleep=stop.wait, stop=stop)
+
+    assert submitter.submitted == ["e0"]  # e0 completed, e1 left for the next pod
+    assert consumer.commits == [0]
+    assert any((tmp_path / "direct_applied").rglob("e0.json"))
+
+
+def test_stop_during_backoff_exits_without_committing(tmp_path):
+    stop = threading.Event()
+    consumer = FakeConsumer([_message("e0")])
+
+    def sleep(delay):
+        stop.set()
+
+    consume_loop(
+        consumer, _pipeline(tmp_path, Submitter([RegistryUnavailable("down")])), sleep=sleep, stop=stop
+    )
+
+    assert consumer.commits == []  # e0 is redelivered on restart
 
 
 def test_refused_message_is_set_aside_and_committed(tmp_path):
