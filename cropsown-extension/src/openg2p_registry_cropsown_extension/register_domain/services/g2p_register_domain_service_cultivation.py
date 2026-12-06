@@ -2,6 +2,7 @@ import logging
 from datetime import date
 
 from openg2p_registry_core.services import G2PRegisterDomainService
+from .calendar_utils import ethiopian_date_text
 
 from .domain_compute_utils import (
     compute_season_parts,
@@ -330,11 +331,11 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
 
         if start_gc and value < start_gc:
             validation_error(
-                f"Cultivation date ({value.strftime('%Y-%m-%d')}) is before Season start date ({start_gc.strftime('%Y-%m-%d')})."
+                f"Cultivation date ({ethiopian_date_text(value)}) is before Season start date ({ethiopian_date_text(start_gc)})."
             )
         if end_gc and value > end_gc:
             validation_error(
-                f"Cultivation date ({value.strftime('%Y-%m-%d')}) is after Season end date ({end_gc.strftime('%Y-%m-%d')})."
+                f"Cultivation date ({ethiopian_date_text(value)}) is after Season end date ({ethiopian_date_text(end_gc)})."
             )
 
         if not is_date_in_season(value, record.get("start_month"), record.get("start_day"),

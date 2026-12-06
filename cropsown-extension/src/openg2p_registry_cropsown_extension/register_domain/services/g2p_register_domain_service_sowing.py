@@ -2,6 +2,7 @@ import logging
 from datetime import date
 
 from openg2p_registry_core.services import G2PRegisterDomainService
+from .calendar_utils import ethiopian_date_text
 
 from .domain_validation_utils import as_float, parse_date, validation_error, get_attribute_variants
 
@@ -378,8 +379,8 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
 
         if sowing_date and prior_date and sowing_date < prior_date:
             validation_error(
-                f"Sowing date ({sowing_date.strftime('%Y-%m-%d')}) cannot be earlier than "
-                f"{prior_stage or 'Cultivation date'} ({prior_date.strftime('%Y-%m-%d')})."
+                f"Sowing date ({ethiopian_date_text(sowing_date)}) cannot be earlier than "
+                f"{prior_stage or 'Cultivation date'} ({ethiopian_date_text(prior_date)})."
             )
 
     async def _validate_date_in_season_enhanced(self, record: dict, field: str, session) -> None:
@@ -395,11 +396,11 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
 
         if start_gc and value < start_gc:
             validation_error(
-                f"Sowing date ({value.strftime('%Y-%m-%d')}) is before Season start date ({start_gc.strftime('%Y-%m-%d')})."
+                f"Sowing date ({ethiopian_date_text(value)}) is before Season start date ({ethiopian_date_text(start_gc)})."
             )
         if end_gc and value > end_gc:
             validation_error(
-                f"Sowing date ({value.strftime('%Y-%m-%d')}) is after Season end date ({end_gc.strftime('%Y-%m-%d')})."
+                f"Sowing date ({ethiopian_date_text(value)}) is after Season end date ({ethiopian_date_text(end_gc)})."
             )
 
     async def _resolve_season_bounds(self, record: dict, session) -> tuple[date | None, date | None]:

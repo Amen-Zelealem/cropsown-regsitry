@@ -84,6 +84,14 @@ def to_ethiopian(year, month, date) -> tuple:
     )
 
 
+def ethiopian_date_text(value) -> str:
+    """A stored (Gregorian) date as staff see it in the date picker: DD/MM/YYYY on the
+    Ethiopian calendar. Used in validation messages, so a message quotes the same date
+    the form shows."""
+    day, month, year = to_ethiopian(value.year, value.month, value.day)
+    return f"{day:02d}/{month:02d}/{year:04d}"
+
+
 # Not used: nothing calls to_gregorian. Dates are stored in the Gregorian calendar
 # (the web date picker and ODK convert them), so the server never converts back.
 # Kept commented out for reference.
