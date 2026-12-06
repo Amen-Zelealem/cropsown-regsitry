@@ -2,6 +2,7 @@ import logging
 from datetime import date
 
 from openg2p_registry_core.services import G2PRegisterDomainService
+from .calendar_utils import ethiopian_date_text
 
 from .domain_compute_utils import compute_harvest_yield, compute_ec_date
 
@@ -377,8 +378,8 @@ class G2PRegisterDomainServiceHarvest(G2PRegisterDomainService):
         #     )
         if harvest_date and prior_date and harvest_date <= prior_date:
             validation_error(
-                f"Harvest date ({harvest_date.strftime('%Y-%m-%d')}) must be after the "
-                f"{prior_stage or 'Sowing date'} ({prior_date.strftime('%Y-%m-%d')})."
+                f"Harvest date ({ethiopian_date_text(harvest_date)}) must be after the "
+                f"{prior_stage or 'Sowing date'} ({ethiopian_date_text(prior_date)})."
             )
 
     async def _validate_date_in_season_enhanced(self, record: dict, field: str, session) -> None:
@@ -394,11 +395,11 @@ class G2PRegisterDomainServiceHarvest(G2PRegisterDomainService):
 
         if start_gc and value < start_gc:
             validation_error(
-                f"Cluster harvest date ({value.strftime('%Y-%m-%d')}) is before the Season start date ({start_gc.strftime('%Y-%m-%d')})."
+                f"Cluster harvest date ({ethiopian_date_text(value)}) is before the Season start date ({ethiopian_date_text(start_gc)})."
             )
         if end_gc and value > end_gc:
             validation_error(
-                f"Cluster harvest date ({value.strftime('%Y-%m-%d')}) is after the Season end date ({end_gc.strftime('%Y-%m-%d')})."
+                f"Cluster harvest date ({ethiopian_date_text(value)}) is after the Season end date ({ethiopian_date_text(end_gc)})."
             )
 
     async def _resolve_season_bounds(self, record: dict, session) -> tuple[date | None, date | None]:

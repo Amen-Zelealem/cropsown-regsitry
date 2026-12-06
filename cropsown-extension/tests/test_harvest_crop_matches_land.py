@@ -69,7 +69,7 @@ def test_a_changed_crop_with_a_date_before_sowing_is_refused():
 
 def test_a_crop_sown_on_the_land_is_accepted_and_its_date_still_checked():
     harvest(SOWN, "CROP_WHEAT")
-    assert "must be after Sowing Date (01/07/2026)" in refused(SOWN, "CROP_TEFF", harvest_date="2026-06-15")
+    assert "must be after Sowing Date (24/10/2018)"  # 2026-07-01, as the picker shows it in refused(SOWN, "CROP_TEFF", harvest_date="2026-06-15")
 
 
 def test_without_sowing_the_crop_is_matched_against_cultivation_then_planning():

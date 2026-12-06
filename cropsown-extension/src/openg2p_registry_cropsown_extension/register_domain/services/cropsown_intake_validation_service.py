@@ -4,6 +4,7 @@ from datetime import date, datetime
 from sqlalchemy import text, select
 from openg2p_registry_core.errors import G2PRegistryErrorCodes, G2PRegistryException
 from openg2p_registry_core.models import RegisterPurposeEnum
+from .calendar_utils import ethiopian_date_text
 
 _logger = logging.getLogger("cropsown-intake-validation")
 
@@ -1005,8 +1006,8 @@ async def validate_sowing_against_cultivation(session, section_payload: list[dic
                 cult_date = parse_date_flexible(matched_cluster[0] or matched_cluster[1])
                 if sow_date and cult_date and sow_date < cult_date:
                     validation_error(
-                        f"Sowing Date ({sow_date.strftime('%d/%m/%Y')}) cannot be earlier than "
-                        f"Cultivation Cluster Date ({cult_date.strftime('%d/%m/%Y')}) for Farmers Production Cluster Name '{cluster_name}' and Land ID (cluster) '{cluster_land_id}'."
+                        f"Sowing Date ({ethiopian_date_text(sow_date)}) cannot be earlier than "
+                        f"Cultivation Cluster Date ({ethiopian_date_text(cult_date)}) for Farmers Production Cluster Name '{cluster_name}' and Land ID (cluster) '{cluster_land_id}'."
                     )
         if land_id:
             commodity = str(row.get("commodity") or "").strip()
@@ -1028,8 +1029,8 @@ async def validate_sowing_against_cultivation(session, section_payload: list[dic
                 cult_date = parse_date_flexible(full_matched_row[0] or full_matched_row[1])
                 if sow_date and cult_date and sow_date < cult_date:
                     validation_error(
-                        f"Sowing Date ({sow_date.strftime('%d/%m/%Y')}) cannot be earlier than "
-                        f"Cultivation Date ({cult_date.strftime('%d/%m/%Y')}) for Land ID '{land_id}' and Crop '{commodity}'."
+                        f"Sowing Date ({ethiopian_date_text(sow_date)}) cannot be earlier than "
+                        f"Cultivation Date ({ethiopian_date_text(cult_date)}) for Land ID '{land_id}' and Crop '{commodity}'."
                     )
             else:
                 # No matching Cultivation: the matching Planning row's Planned date, if any.
@@ -1039,8 +1040,8 @@ async def validate_sowing_against_cultivation(session, section_payload: list[dic
                         plan_date = parse_date_flexible(p_date)
                         if sow_date and plan_date and sow_date < plan_date:
                             validation_error(
-                                f"Sowing Date ({sow_date.strftime('%d/%m/%Y')}) cannot be earlier than "
-                                f"Planned Date ({plan_date.strftime('%d/%m/%Y')}) in Planning for Land ID '{land_id}' and Crop '{commodity}'."
+                                f"Sowing Date ({ethiopian_date_text(sow_date)}) cannot be earlier than "
+                                f"Planned Date ({ethiopian_date_text(plan_date)}) in Planning for Land ID '{land_id}' and Crop '{commodity}'."
                             )
                         break
 
@@ -1239,8 +1240,8 @@ async def validate_harvest_against_sowing(session, section_payload: list[dict], 
                 sow_date = parse_date_flexible(matched_sowing_date)
                 if harvest_date and sow_date and harvest_date <= sow_date:
                     validation_error(
-                        f"Harvest Date ({harvest_date.strftime('%d/%m/%Y')}) must be after "
-                        f"Sowing Date ({sow_date.strftime('%d/%m/%Y')}) for Farmers Production Cluster Name '{cluster_name}' and Land ID (cluster) '{cluster_land_id}'."
+                        f"Harvest Date ({ethiopian_date_text(harvest_date)}) must be after "
+                        f"Sowing Date ({ethiopian_date_text(sow_date)}) for Farmers Production Cluster Name '{cluster_name}' and Land ID (cluster) '{cluster_land_id}'."
                     )
         if land_id:
             commodity = str(row.get("commodity") or "").strip()
@@ -1289,8 +1290,8 @@ async def validate_harvest_against_sowing(session, section_payload: list[dict], 
                 sow_date = parse_date_flexible(matched_sowing_date)
                 if harvest_date and sow_date and harvest_date <= sow_date:
                     validation_error(
-                        f"Harvest Date ({harvest_date.strftime('%d/%m/%Y')}) must be after "
-                        f"Sowing Date ({sow_date.strftime('%d/%m/%Y')}) for Land ID '{land_id}' and Crop '{commodity}'."
+                        f"Harvest Date ({ethiopian_date_text(harvest_date)}) must be after "
+                        f"Sowing Date ({ethiopian_date_text(sow_date)}) for Land ID '{land_id}' and Crop '{commodity}'."
                     )
             else:
                 # No matching Sowing: the first of Cultivation, then Planning, that matches.
@@ -1302,7 +1303,7 @@ async def validate_harvest_against_sowing(session, section_payload: list[dict], 
                     earlier_date = parse_date_flexible(match[3])
                     if harvest_date and earlier_date and harvest_date <= earlier_date:
                         validation_error(
-                            f"Harvest Date ({harvest_date.strftime('%d/%m/%Y')}) must be after "
-                            f"{stage} ({earlier_date.strftime('%d/%m/%Y')}) for Land ID '{land_id}' and Crop '{commodity}'."
+                            f"Harvest Date ({ethiopian_date_text(harvest_date)}) must be after "
+                            f"{stage} ({ethiopian_date_text(earlier_date)}) for Land ID '{land_id}' and Crop '{commodity}'."
                         )
                     break
