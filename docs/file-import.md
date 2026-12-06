@@ -226,10 +226,10 @@ Import configuration: `file_import_to_crop_sowing_intake`.
 | `da_mobile_number` | `cs_sowing_details` | No | Text |
 | `supervisor_name` | `cs_sowing_details` | No | Text |
 | `supervisor_mobile_number` | `cs_sowing_details` | No | Text |
-| `area_sown` | `cs_sowing_details` | Yes | Number, digits and an optional decimal point |
+| `area_sown` | `cs_sowing_details` | Yes | Number, digits and an optional decimal point. Not more than the land's Total land area; the rows of one Land ID together not more than it either. |
 | `fertilizer_qty` | `cs_sowing_details` | No | Number, digits and an optional decimal point |
-| `cluster_area_hectare` | `cs_sowing_details` | No | Number, digits and an optional decimal point. Required when `cluster_area_sown` is given on a Clustered row. |
-| `cluster_area_sown` | `cs_sowing_details` | No | Number, digits and an optional decimal point |
+| `cluster_area_hectare` | `cs_sowing_details` | No | Number, digits and an optional decimal point. Required when `cluster_area_sown` is given on a Clustered row. With `is_cluster_land_recorded` yes, not more than the Total cultivated area of the land's Cultivation cluster, else Planning cluster. |
+| `cluster_area_sown` | `cs_sowing_details` | No | Number, digits and an optional decimal point. Not more than `cluster_area_hectare`, nor, with `is_cluster_land_recorded` yes, the earlier Total cultivated area. |
 | `sowing_date` | `cs_sowing_details` | Yes | YYYY-MM-DD (a future date is allowed) |
 | `has_pest_disease` | `cs_sowing_details` | No | yes or no (also true/false, 1/0) |
 | `cluster_has_pest_disease` | `cs_sowing_details` | No | yes or no (also true/false, 1/0) |

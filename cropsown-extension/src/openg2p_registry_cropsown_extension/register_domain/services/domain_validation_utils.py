@@ -363,6 +363,36 @@ async def run_previous_section_validation(validator, records: list[dict], sessio
         return
 
 
+async def run_rows_cross_validation(check, records: list[dict], session) -> None:
+    """run_record_cross_validation for a check over all of a section's rows (signature
+    ``check(records, session)``): rows without a submission_id get the intake-save one, and
+    the check reads through intake_session() when the platform supplies no session (when no
+    session can be had, it runs without one). Validation errors propagate; infrastructure
+    errors are swallowed."""
+    rows = [r for r in (records or []) if isinstance(r, dict)]
+    if session is not None:
+        await check(rows, session)
+        return
+    try:
+        from .crop_intake_service import submission_ctx
+
+        sid = submission_ctx.get()
+    except Exception:
+        sid = None
+    if sid:
+        rows = [r if r.get("submission_id") else {**r, "submission_id": sid} for r in rows]
+    started = False
+    try:
+        async with intake_session() as own_session:
+            started = True
+            await check(rows, own_session)
+    except G2PRegistryException:
+        raise
+    except Exception:
+        if not started:
+            await check(rows, None)
+
+
 async def run_record_cross_validation(check, record: dict, session) -> None:
     """Bridge a per-record section cross-check (signature ``check(record, session)``)
     so it runs on the Next button. When the platform supplies no session, enrich the
