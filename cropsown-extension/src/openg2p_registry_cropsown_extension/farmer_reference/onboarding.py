@@ -49,6 +49,28 @@ STATUS_REASON = {
 }
 
 
+def existing_farmer_refusal(rows, farmer_id: str, uid: str) -> str | None:
+    """Why farmers already holding this Farmer ID or Fayda ID cannot be adopted.
+
+    Adoption needs exactly one active, approved farmer holding exactly this
+    pair. Each other case is told apart, so the submitter is not told about a
+    duplicate when the one farmer found holds the Fayda ID under another
+    Farmer ID (for example after the Farmer Registry registered the person
+    again under a new Farmer ID). None means the farmer can be adopted.
+    """
+    if len(rows) != 1:
+        return "FARMER_REFERENCE_EXISTING_IDENTITY_AMBIGUOUS"
+    row = rows[0]
+    held_farmer_id, held_uid = reference_identity(model_identity(row), preferred_identifier=uid)
+    if held_farmer_id != farmer_id:
+        return "FARMER_REFERENCE_EXISTING_FARMER_ID_DIFFERS"
+    if held_uid != uid:
+        return "FARMER_REFERENCE_EXISTING_FAYDA_ID_DIFFERS"
+    if row.record_status != "ACTIVE" or not row.last_approved_at or not row.last_approved_by:
+        return "FARMER_REFERENCE_EXISTING_FARMER_NOT_APPROVED"
+    return None
+
+
 class OnboardingService:
     def __init__(self, farmer_model, create_native_cr, store_photo=None, create_status_cr=None):
         self.farmer_model = farmer_model
@@ -126,9 +148,9 @@ class OnboardingService:
             (Farmer.farmer_id == farmer_id) | (identity_column == uid)).with_for_update())).scalars().all()
         local_id = None
         if rows:
-            if (len(rows) != 1 or reference_identity(model_identity(rows[0]), preferred_identifier=uid) != (farmer_id, uid) or
-                    rows[0].record_status != "ACTIVE" or not rows[0].last_approved_at or not rows[0].last_approved_by):
-                raise FarmerReferenceError("FARMER_REFERENCE_EXISTING_IDENTITY_AMBIGUOUS")
+            refusal = existing_farmer_refusal(rows, farmer_id, uid)
+            if refusal:
+                raise FarmerReferenceError(refusal)
             local_id = rows[0].internal_record_id
         reference = FarmerReference(reference_id=str(uuid4()), source_system=source.source_system,
             source_record_id=source.source_record_id, farmer_id=farmer_id, uid=uid,
