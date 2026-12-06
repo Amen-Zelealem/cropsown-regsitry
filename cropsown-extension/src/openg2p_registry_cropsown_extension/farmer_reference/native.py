@@ -25,7 +25,7 @@ from ..required_intake import RequiredFieldsMixin
 from . import messages
 from .configuration import configured_lookup, setting
 from .models import FarmerReference, FarmerReferenceRequest, FarmerSubmissionDependency, FarmerPendingLookup
-from .onboarding import OnboardingService
+from .onboarding import OnboardingService, STATUS_ACTION
 from .profile import FarmerReferenceError, reference_identity, intake_identity, model_identity, matches_declared_identity, PROFILE_FIELDS
 
 # The platform's own name for change requests raised by its ingestion pipeline
@@ -112,6 +112,63 @@ async def create_native_request(session, local_id, profile, action, *, created_b
     return cr
 
 
+# The Farmer record's status section (zz_farmer_tab_sections.sql): the one Farmer
+# section that binds record_status and record_status_reason.
+STATUS_SECTION_SUFFIX = "farmer_record_header"
+STATUS_FIELDS = frozenset({"record_status", "record_status_reason"})
+
+
+async def create_status_request(session, local_id, change, *, created_by="system"):
+    """The native change request that sets a Farmer record's status, as the source has it.
+
+    Built like create_native_request, on the record status section, and approved
+    through the same native AWE path."""
+    definition = await farmer_definition(session)
+    bindings = (await session.execute(select(G2PRegisterSection, G2PRegisterUITabSection.tab_id).join(
+        G2PRegisterUITabSection, G2PRegisterUITabSection.section_id == G2PRegisterSection.section_id).where(
+            G2PRegisterSection.register_id == definition.register_id,
+            G2PRegisterSection.section_register_id == definition.register_id,
+            G2PRegisterSection.section_id.like("%" + STATUS_SECTION_SUFFIX)))).all()
+    if len(bindings) != 1:
+        raise FarmerReferenceError("FARMER_REFERENCE_SECTION_BINDING_REQUIRED")
+    if set(change) != STATUS_FIELDS or change.get("record_status") not in {"ACTIVE", "INACTIVE"}:
+        raise FarmerReferenceError("FARMER_REFERENCE_MANAGED_PAYLOAD_REQUIRED")
+    section, tab_id = bindings[0]
+    payload = {**change, "internal_record_id": local_id, "edit_action": "UPDATE"}
+    request = ChangeRequestRequestPayload(register_id=definition.register_id, register_mnemonic="Farmer",
+        tab_id=tab_id, section_id=section.section_id, section_register_id=definition.register_id,
+        internal_record_id=local_id, change_payload=[ChangePayload(**payload)])
+    service = G2PRegisterChangeRequestService.get_component()
+    cr = await service.construct_change_request(request, section, "Farmer", "Farmer",
+        source_partner_id=setting("SOURCE_PARTNER_ID") or None, created_by=created_by,
+        change_request_source_override=INGESTION_PIPELINE_SOURCE, session=session)
+    session.add(cr)
+    session.add(cr._payload)
+    await session.flush()
+    return cr
+
+
+async def mark_dependent_records_status(session, local_farmer_id, status):
+    """Say on every active record of this registry that names the Farmer whether the
+    Farmer registry has closed it. Only the record's Farmer reference status text
+    changes; the records themselves stay as they were approved."""
+    models = domain_models()
+    text = messages.FARMER_INACTIVE if status != "ACTIVE" else messages.FARMER_REFERENCE_LINKED
+    changed = 0
+    for name in DEPENDENT_RECORD_MODELS:
+        model = getattr(models, name, None)
+        if model is None or not hasattr(model, "farmer_uuid") or not hasattr(model, "farmer_reference_status"):
+            continue
+        rows = (await session.execute(select(model).where(model.farmer_uuid == local_farmer_id,
+                                                          model.record_status == "ACTIVE"))).scalars().all()
+        for row in rows:
+            if row.farmer_reference_status != text:
+                row.farmer_reference_status = text
+                changed += 1
+    await session.flush()
+    return changed
+
+
 _PHOTO_EXTENSIONS = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
 
 
@@ -140,7 +197,8 @@ async def store_farmer_photo(session, photo):
 
 
 def onboarding_service():
-    return OnboardingService(domain_models().G2PRegisterFarmer, create_native_request, store_farmer_photo)
+    return OnboardingService(domain_models().G2PRegisterFarmer, create_native_request, store_farmer_photo,
+                             create_status_request)
 
 
 async def record_native_decision(session, cr_id, approved):
@@ -151,6 +209,11 @@ async def record_native_decision(session, cr_id, approved):
         FarmerSubmissionDependency, FarmerSubmissionDependency.submission_id == G2PIntakeFormSubmission.submission_id).where(
             FarmerSubmissionDependency.reference_id == request.reference_id).with_for_update(
                 of=G2PIntakeFormSubmission, skip_locked=True))).scalars().all()
+    if request.action == STATUS_ACTION:
+        # A status change releases no waiting intake: a closed Farmer takes no
+        # new records, and a reopened one is picked up by release_waiting_domains.
+        await session.flush()
+        return
     for submission in submissions:
         if not approved:
             if request.action == "ADD":
@@ -492,6 +555,18 @@ class ReferenceChangeRequestService(DirectApprovalClosed, G2PRegisterChangeReque
         if len(payload.change_payload or []) != 1:
             raise FarmerReferenceError("FARMER_REFERENCE_MANAGED_PAYLOAD_REQUIRED")
         actual = payload.change_payload[0]
+        if request.action == STATUS_ACTION:
+            change = {field: value for field, value in actual.items() if field in STATUS_FIELDS}
+            if (change != request.profile or actual.get("edit_action") != "UPDATE" or
+                    set(actual) - (STATUS_FIELDS | {"internal_record_id", "edit_action", "documents"}) or
+                    actual.get("documents") not in (None, []) or
+                    actual.get("internal_record_id") != reference.local_farmer_id or
+                    change_request.internal_record_id != reference.local_farmer_id or
+                    not section.section_id.endswith(STATUS_SECTION_SUFFIX)):
+                raise FarmerReferenceError("FARMER_REFERENCE_MANAGED_PAYLOAD_CHANGED")
+            await super().approve_register(change_request, section, session)
+            await mark_dependent_records_status(session, reference.local_farmer_id, request.profile["record_status"])
+            return
         profile = {field: value for field, value in actual.items() if field in PROFILE_FIELDS}
         if (profile != request.profile or actual.get("edit_action") != request.action or
                 set(actual) - (PROFILE_FIELDS | {"internal_record_id", "edit_action", "documents"}) or
@@ -566,7 +641,24 @@ class ReferenceIngestionService(G2PChangeRequestWorkerService):
         # Notification demographic values are deliberately not read.
         lookup_identifier = (notification_pair[1] if len(notification_pair[1]) == 12 and len(reference.uid) == 16
                              else reference.uid)
-        current = await client.lookup_current(reference.farmer_id, lookup_identifier, reference.source_record_id)
+        try:
+            current = await client.lookup_current(reference.farmer_id, lookup_identifier, reference.source_record_id)
+        except FarmerReferenceError as error:
+            if str(error) != "FARMER_REFERENCE_NOT_FOUND":
+                raise
+            # No active farmer: ask whether the Farmer registry closed this same
+            # person. Only that signed answer starts the status change; any other
+            # answer keeps the original refusal.
+            try:
+                closed = await client.lookup_current(reference.farmer_id, lookup_identifier,
+                                                     reference.source_record_id, record_status="INACTIVE")
+            except FarmerReferenceError:
+                raise error from None
+            return await self._status_change_request(session, closed)
+        local = await session.get(domain_models().G2PRegisterFarmer, reference.local_farmer_id)
+        if local is not None and local.record_status != "ACTIVE":
+            # Reopened at the source: the status change comes first.
+            return await self._status_change_request(session, current)
         # An approved UID correction may be notified using the new UID. Only
         # the signed, consented lookup pinned to this same immutable source
         # person can establish that correction; the event cannot authorize it.
@@ -580,6 +672,13 @@ class ReferenceIngestionService(G2PChangeRequestWorkerService):
                 FarmerReferenceRequest.state == "APPROVED"))).scalar_one_or_none()
             if not request:
                 raise FarmerReferenceError("FARMER_REFERENCE_STALE_SOURCE_VERSION")
+        return await session.get(G2PRegisterChangeRequest, request.native_cr_id)
+
+    @staticmethod
+    async def _status_change_request(session, source):
+        request = await onboarding_service().queue_status_change(session, source)
+        if request is None:
+            raise FarmerReferenceError("FARMER_REFERENCE_STALE_SOURCE_VERSION")
         return await session.get(G2PRegisterChangeRequest, request.native_cr_id)
 
     @staticmethod
