@@ -1204,6 +1204,29 @@ async def validate_harvest_against_sowing(session, section_payload: list[dict], 
                         matched_sowing_date = s_date
                         break
 
+            # A Land ID that earlier sections of this farmer, year and season already hold
+            # (Sowing first, else Cultivation, else Planning) may only harvest a crop recorded
+            # for it there. A land no earlier section holds is not refused.
+            if commodity and not sowing_matched:
+                land_crops = [
+                    ("Sowing", [s[1] for s in sowings if str(s[0] or "").strip() == land_id
+                                and season_matches(season, s[3] or s[4])]),
+                    ("Cultivation", [r[1] for r in earlier["Cultivation Date"]
+                                     if str(r[0] or "").strip() == land_id and season_matches(season, r[2])]),
+                    ("Planning", [r[1] for r in earlier["Planned Date in Planning"]
+                                  if str(r[0] or "").strip() == land_id and season_matches(season, r[2])]),
+                ]
+                for stage, crops in land_crops:
+                    crops = sorted({str(c).strip() for c in crops if c and str(c).strip()})
+                    if not crops:
+                        continue
+                    if not any(commodity_matches(commodity, c) for c in crops):
+                        validation_error(
+                            f"Crop '{commodity}' is not recorded for Land ID '{land_id}' in {stage}. "
+                            f"Harvest a crop recorded for this land ({', '.join(crops)}), or check the Land ID."
+                        )
+                    break
+
             # Validate date only when a matching Sowing exists (Land ID + Crop + Season);
             # otherwise bypass — Harvest may be submitted without a prior Sowing record.
             if sowing_matched:
