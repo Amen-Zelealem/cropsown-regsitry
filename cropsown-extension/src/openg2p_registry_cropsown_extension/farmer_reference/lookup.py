@@ -24,6 +24,11 @@ from jwt.utils import base64url_encode
 from .profile import (FarmerReferenceError, PHOTO_FIELD, intake_identity, local_profile,
                       matches_declared_identity, normalize_farmer_id, normalize_fin, normalize_uid)
 
+# The source record statuses a lookup may ask for. ACTIVE is every normal lookup;
+# INACTIVE only re-reads a person already referenced here, to learn that the
+# Farmer registry has closed it.
+SOURCE_STATUSES = ("ACTIVE", "INACTIVE")
+
 # A signed response with the farmer's photo (2 MB at most, base64) still fits.
 MAX_RESPONSE_BYTES = 4 * 1024 * 1024
 MAX_PHOTO_BYTES = 2 * 1024 * 1024
@@ -133,6 +138,9 @@ class VerifiedFarmer:
     response_digest: str
     # The photo's bytes; the profile carries only its SHA-256.
     photo: FarmerPhoto | None = None
+    # The source record's status: ACTIVE, or INACTIVE when the lookup asked for a
+    # farmer closed at the source (lookup_current(record_status="INACTIVE")).
+    record_status: str = "ACTIVE"
 
 
 def _at(record: Mapping, path: str):
@@ -159,7 +167,9 @@ class FarmerLookup:
         self.config, self.contract = config, contract
 
     def build_request(self, farmer_id: str | None, uid: str | None = None, *, fin: str | None = None, now: datetime | None = None,
-                      source_record_id: str | None = None) -> dict:
+                      source_record_id: str | None = None, record_status: str = "ACTIVE") -> dict:
+        if record_status not in SOURCE_STATUSES:
+            raise FarmerReferenceError("FARMER_REFERENCE_INVALID_SOURCE_STATUS")
         declared = intake_identity({"farmer_id": farmer_id, "fayda_fan_id": uid, "fayda_fin": fin})
         identifier_field = "fayda_fan_id" if declared.get("fayda_fan_id") else "fayda_fin"
         identifier = declared[identifier_field]
@@ -185,7 +195,7 @@ class FarmerLookup:
                 "version": "1.0.0", "reg_type": "Farmer", "reg_record_type": "Farmer",
                 "query_type": "expression", "query": {"type": "expression", "value": {
                     "expression": {"query": {"functional_record_id": {"$eq": farmer_id},
-                    "foundational_id": {"$eq": uid}, "record_status": {"$eq": "ACTIVE"}}}}},
+                    "foundational_id": {"$eq": uid}, "record_status": {"$eq": record_status}}}}},
                 "authorize": {"consent_jws": consent_jws}}}]}
         query = message["search_request"][0]["search_criteria"]["query"]["value"]["expression"]["query"]
         query.pop("foundational_id")
@@ -207,15 +217,23 @@ class FarmerLookup:
         request = self.build_request(declared.get("farmer_id"), declared.get("fayda_fan_id"), fin=declared.get("fayda_fin"))
         return await self._send(request, declared.get("farmer_id"), declared.get("fayda_fan_id"), fin=declared.get("fayda_fin"))
 
-    async def lookup_current(self, farmer_id: str, approved_uid: str, source_record_id: str) -> VerifiedFarmer:
+    async def lookup_current(self, farmer_id: str, approved_uid: str, source_record_id: str,
+                             *, record_status: str = "ACTIVE") -> VerifiedFarmer:
+        """The current version of an already referenced source person.
+
+        record_status="INACTIVE" asks whether that same person (pinned by its
+        immutable source record id) has been closed at the source; only a
+        referenced person can be asked, never a new one."""
         if not source_record_id:
             raise FarmerReferenceError("FARMER_REFERENCE_SOURCE_ID_REQUIRED")
         use_fin = isinstance(approved_uid, str) and len(approved_uid) == 12
         uid, fin = (None, approved_uid) if use_fin else (approved_uid, None)
-        request = self.build_request(farmer_id, uid, fin=fin, source_record_id=source_record_id)
-        return await self._send(request, farmer_id, uid, fin=fin, source_record_id=source_record_id)
+        request = self.build_request(farmer_id, uid, fin=fin, source_record_id=source_record_id,
+                                     record_status=record_status)
+        return await self._send(request, farmer_id, uid, fin=fin, source_record_id=source_record_id,
+                                record_status=record_status)
 
-    async def _send(self, request, farmer_id, uid, *, fin=None, source_record_id=None):
+    async def _send(self, request, farmer_id, uid, *, fin=None, source_record_id=None, record_status="ACTIVE"):
         try:
             # Redirects may leak signed identity/consent to another endpoint.
             async with httpx.AsyncClient(timeout=self.config.timeout_seconds, follow_redirects=False) as client:
@@ -229,10 +247,15 @@ class FarmerLookup:
             body = json.loads(raw)
         except (httpx.HTTPError, ValueError):
             raise FarmerReferenceError("FARMER_REFERENCE_LOOKUP_UNAVAILABLE") from None
-        return self.verify_response(body, request, farmer_id, uid, fin=fin, expected_source_record_id=source_record_id)
+        return self.verify_response(body, request, farmer_id, uid, fin=fin, expected_source_record_id=source_record_id,
+                                    expected_status=record_status)
 
     def verify_response(self, body: object, request: dict, farmer_id: str, uid: str,
-                        *, fin: str | None = None, now: datetime | None = None, expected_source_record_id: str | None = None) -> VerifiedFarmer:
+                        *, fin: str | None = None, now: datetime | None = None, expected_source_record_id: str | None = None,
+                        expected_status: str = "ACTIVE") -> VerifiedFarmer:
+        if expected_status not in SOURCE_STATUSES or (expected_status != "ACTIVE" and not expected_source_record_id):
+            # A closed farmer is only ever read for a person already referenced here.
+            raise FarmerReferenceError("FARMER_REFERENCE_INVALID_SOURCE_STATUS")
         now = now or datetime.now(timezone.utc)
         cfg, contract = self.config, self.contract
         try:
@@ -308,7 +331,7 @@ class FarmerLookup:
             raise FarmerReferenceError("FARMER_REFERENCE_SOURCE_ID_MISMATCH")
         approved_at = _timestamp(_at(record, contract.approved_at))
         if (not isinstance(source_id, str) or not source_id.strip() or len(source_id) > 200 or
-                _at(record, contract.status) != "ACTIVE" or approved_at > now + timedelta(seconds=cfg.clock_skew_seconds)):
+                _at(record, contract.status) != expected_status or approved_at > now + timedelta(seconds=cfg.clock_skew_seconds)):
             raise FarmerReferenceError("FARMER_REFERENCE_SOURCE_NOT_APPROVED")
         source_profile = {name: _at(record, path) for name, path in contract.profile_paths.items()
                           if _has_path(record, path)}
@@ -325,7 +348,7 @@ class FarmerLookup:
             photo = verified_photo(_at(record, contract.photo))
             profile[PHOTO_FIELD] = photo.sha256 if photo else None
         return VerifiedFarmer(cfg.source_id, source_id, int(approved_at.timestamp() * 1_000_000),
-                              profile, now, sha256(signed).hexdigest(), photo)
+                              profile, now, sha256(signed).hexdigest(), photo, expected_status)
 
 
 def _has_path(record: Mapping, path: str) -> bool:

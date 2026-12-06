@@ -27,6 +27,9 @@ MESSAGES = {
     "FARMER_REFERENCE_SOURCE_NOT_APPROVED":
         "The farmer with {ids} is in the Farmer Registry but not approved yet. "
         "Submit this intake after the farmer's registration is approved",
+    "FARMER_REFERENCE_INVALID_SOURCE_STATUS":
+        "The Farmer Registry's status for the farmer with {ids} could not be used. "
+        "Ask the administrator to check the farmer's record in both registries",
     "FARMER_REFERENCE_IDENTITY_MISMATCH":
         "The Farmer ID and Fayda ID belong to different farmers in the Farmer Registry ({ids}). " + _CHECK_IDS,
     "FARMER_REFERENCE_FARMER_ID_MISMATCH":
@@ -209,6 +212,8 @@ FARMER_REFERENCE_MISSING = (
     "Ask the administrator to check the intake"
 )
 FARMER_REFERENCE_LINKED = "Farmer reference linked"
+# The Farmer registry closed this farmer and the change was approved here.
+FARMER_INACTIVE = "Farmer inactive in the Farmer Registry"
 # A refresh found the record's Farmer ID is not its linked Farmer's; nothing was copied.
 FARMER_REFERENCE_LINK_MISMATCH = "Farmer reference link does not match the Farmer; details were not refreshed"
 # Before the intake is approved: the Farmer is itself awaiting approval.

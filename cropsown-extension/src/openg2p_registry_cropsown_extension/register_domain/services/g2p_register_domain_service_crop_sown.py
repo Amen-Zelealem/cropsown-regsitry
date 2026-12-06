@@ -33,6 +33,11 @@ _SECTION_LIFECYCLE_STAGE_MAP = {
     "cs_harvest_details": "HARVESTING_APPROVED",
 }
 
+# The record header section (record_status_header.sql): the one section whose
+# change request sets record_status and record_status_reason.
+RECORD_STATUS_SECTIONS = frozenset({"cropsown_record_header"})
+
+
 def validate_production_season_fields(record):
     """The same required values on section save and completed intake submit."""
     G2PRegisterDomainServiceCropSown._validate_crop_year(record)
@@ -563,6 +568,13 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
     # other rows are enforced here.
 
     async def pre_approve(self, change_request: G2PRegisterChangeRequest, session: AsyncSession):
+        if getattr(change_request, "section_id", None) in RECORD_STATUS_SECTIONS:
+            # Closing or reopening a record (record_status and its reason) changes
+            # no crop data, so the whole-record data checks below do not apply.
+            # Running them made one inconsistency anywhere in the record (or a
+            # second record of the farmer in the same year) refuse the final
+            # approval: the change request stayed Pending and the record Active.
+            return
         await self._check_immutable_header_season_and_year(change_request, session)
         await self._check_unique_farmer_per_year(change_request, session)
         await self._check_crop_area_within_plot(change_request, session)
@@ -1230,6 +1242,9 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
     async def post_approve(self, change_request: G2PRegisterChangeRequest, session: AsyncSession):
         from ..models import G2PRegisterCropSown
 
+        if getattr(change_request, "section_id", None) in RECORD_STATUS_SECTIONS:
+            # A status change moves no lifecycle stage.
+            return
         record = await session.get(G2PRegisterCropSown, change_request.internal_record_id)
         if record is None:
             return
