@@ -297,7 +297,7 @@ Import configuration: `file_import_to_crop_harvesting_intake`.
 | `crop_year` | Production Season (`cs_common_intake_season`) | Yes | Four-digit year, for example 2026 |
 | `production_season` | Production Season (`cs_common_intake_season`) | Yes | Code from the CROP_SEASON list below. |
 | `land_id` | `cs_harvest_details` | Yes | Plain text, as on the land certificate; only spaces is refused. |
-| `commodity` | `cs_harvest_details` | Yes | Code from the CROP_COMMODITY list below. |
+| `commodity` | `cs_harvest_details` | Yes | Code from the CROP_COMMODITY list below. When the farmer's Sowing (else Cultivation, else Planning) of the same crop year and season already holds the `land_id`, one of the crops recorded for that land there. |
 | `cluster_name` | `cs_harvest_details` | No | Text |
 | `da_name` | `cs_harvest_details` | No | Text |
 | `da_mobile_number` | `cs_harvest_details` | No | Text |
