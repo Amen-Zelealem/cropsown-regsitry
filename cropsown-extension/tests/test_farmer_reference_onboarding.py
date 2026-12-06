@@ -172,7 +172,7 @@ class OnboardingTests(unittest.IsolatedAsyncioTestCase):
     async def test_ambiguous_or_mismatched_existing_identity_fails_closed(self):
         async with self.sessions.begin() as session:
             session.add(Farmer(internal_record_id="wrong-pair", farmer_id="FR-000000000002", fayda_fan_id="0000000000000001"))
-        with self.assertRaisesRegex(Error, "EXISTING_IDENTITY_AMBIGUOUS"):
+        with self.assertRaisesRegex(Error, "EXISTING_FARMER_ID_DIFFERS"):
             await self.submit()
         self.assertEqual(await self.count(NativeCr), 0)
 
