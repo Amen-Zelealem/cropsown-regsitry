@@ -92,6 +92,12 @@ class G2PRegisterDomainServiceHarvest(G2PRegisterDomainService):
                 if isinstance(record.get(key), (int, float)) and not isinstance(record.get(key), bool):
                     record[key] = str(record[key])
         self._validate_no_duplicate_commodity_season(active_records)
+        # One Land ID, one location: within these rows, then against the intake's other
+        # sections and the farmer's registered crop records.
+        from .land_location import section_check, validate_rows_one_location
+        validate_rows_one_location(active_records)
+        from .domain_validation_utils import run_previous_section_validation
+        await run_previous_section_validation(section_check("harvests"), active_records, session)
         # Cross-section (on Next): Harvest date >= matching Sowing date.
         from .domain_validation_utils import run_previous_section_validation
         from .cropsown_intake_validation_service import validate_harvest_against_sowing

@@ -83,6 +83,12 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
             #     await self._validate_date_after_planning(record, session)
         self._validate_cumulative_actual_crop_area(active_records)
         self._validate_no_duplicate_commodity_season(active_records)
+        # One Land ID, one location: within these rows, then against the intake's other
+        # sections and the farmer's registered crop records.
+        from .land_location import section_check, validate_rows_one_location
+        validate_rows_one_location(active_records)
+        from .domain_validation_utils import run_previous_section_validation
+        await run_previous_section_validation(section_check("cultivations"), active_records, session)
         # Retired (see above): Cultivation date >= matching Planning date on Next.
         # from .domain_validation_utils import run_previous_section_validation
         # from .cropsown_intake_validation_service import validate_cultivation_against_planning

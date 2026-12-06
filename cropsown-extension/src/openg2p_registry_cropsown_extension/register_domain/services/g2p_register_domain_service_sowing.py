@@ -84,6 +84,12 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
         from .domain_validation_utils import run_rows_cross_validation
         from .cropsown_intake_validation_service import validate_area_sown_per_land
         await run_rows_cross_validation(validate_area_sown_per_land, active_records, session)
+        # One Land ID, one location: within these rows, then against the intake's other
+        # sections and the farmer's registered crop records.
+        from .land_location import section_check, validate_rows_one_location
+        validate_rows_one_location(active_records)
+        from .domain_validation_utils import run_previous_section_validation
+        await run_previous_section_validation(section_check("sowings"), active_records, session)
         # Cross-section (on Next): Sowing date >= matching Cultivation / Cultivation Cluster date.
         from .domain_validation_utils import run_previous_section_validation
         from .cropsown_intake_validation_service import validate_sowing_against_cultivation
