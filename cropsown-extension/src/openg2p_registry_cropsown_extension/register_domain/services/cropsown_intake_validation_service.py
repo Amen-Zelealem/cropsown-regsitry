@@ -198,8 +198,8 @@ def row_lands(row: dict) -> tuple[str, str]:
 # "Is planning record created?" on Sowing and Harvest rows: the answer's key, the Land ID
 # it is about, the earlier sections that may hold that land (Cultivation first), what they
 # are called, the earlier section's total area column, the row's own total area column (a
-# filled one is already checked on the row), the row's areas that may not exceed the total,
-# and the total's name.
+# Clustered Sowing row keeps its Total cultivated area; it may not be more than the earlier
+# one either), the row's areas that may not exceed the total, and the total's name.
 LAND_RECORDED = (
     ("is_land_recorded", "land_id", "Land ID", ("cultivations", "plannings"),
      "planning or cultivation record", "land_area", None,
@@ -213,6 +213,45 @@ SECTION_NAMES = {"cultivations": "Cultivation", "plannings": "Planning",
                  "cultivation_clusters": "Cultivation cluster", "clusters": "Planning cluster"}
 
 
+async def recorded_land_total(record: dict, spec: tuple, session) -> tuple[float | None, str] | None:
+    """The earlier land of a Yes to "Is planning record created?" (one LAND_RECORDED entry):
+    (its total area or None, the section it came from). None when the answer is not Yes,
+    there is no Land ID, or neither the intake nor the crop record can be told. Refuses a
+    Land ID that is in no earlier section of this farmer, crop year and season."""
+    answer_key, land_key, land_label, tables, what, total_column = spec[:6]
+    answer = record.get(answer_key)
+    if not (answer is True or str(answer).strip().lower() in ("true", "yes")):
+        return None
+    land_id = str(record.get(land_key) or "").strip()
+    if not land_id:
+        return None
+    submission_id = record.get("submission_id")
+    record_ids: list[str] = []
+    found = None  # (total area or None, the section it came from)
+    if submission_id:
+        found = await _earlier_land(session, tables, total_column, "g2p_intake_form_",
+                                    "submission_id = :sid", {"sid": str(submission_id), "land": land_id})
+        if not found or found[0] is None:
+            record_ids, _, _, _ = await get_master_records_for_submission(session, str(submission_id))
+    if record.get("link_internal_record_id"):
+        record_ids = [*record_ids, str(record["link_internal_record_id"])]
+    if not found and not submission_id and not record_ids:
+        return None
+    if (not found or found[0] is None) and record_ids:
+        # Not in this intake, or there without a total area: the farmer's crop records.
+        registered = await _earlier_land(session, tables, total_column, "g2p_register_",
+                                         "link_internal_record_id = ANY(:ids) AND record_status = 'ACTIVE'",
+                                         {"ids": record_ids, "land": land_id}, newest_first=True)
+        if registered and (not found or registered[0] is not None):
+            found = registered
+    if not found:
+        validation_error(
+            f"No {what} found for {land_label} '{land_id}' for this farmer in this crop year and season. "
+            "Check the Land ID, or choose No for \"Is planning record created?\" and enter the land details."
+        )
+    return found
+
+
 async def validate_land_recorded(record: dict, session) -> None:
     """Yes to "Is planning record created?": the Land ID is in an earlier section of the
     same farmer, crop year and season (this intake's rows, else the farmer's matching crop
@@ -220,55 +259,72 @@ async def validate_land_recorded(record: dict, session) -> None:
     can be told, nothing is refused.
 
     The land's total area is then taken from that earlier row, Cultivation first, else
-    Planning (Clustered: Cultivation cluster, else Planning cluster), and the row's Area
-    sown or Area harvested may not be more than it. The land is matched by Land ID only,
-    not crop: the plot's size does not depend on what is grown on it."""
+    Planning (Clustered: Cultivation cluster, else Planning cluster). The row's Area sown
+    or Area harvested may not be more than it, and neither may a Clustered Sowing row's own
+    Total cultivated area. The land is matched by Land ID only, not crop: the plot's size
+    does not depend on what is grown on it."""
     if session is None:
         return
     from .domain_validation_utils import as_float
 
-    for (answer_key, land_key, land_label, tables, what, total_column, row_total,
-         areas, total_label) in LAND_RECORDED:
-        answer = record.get(answer_key)
-        if not (answer is True or str(answer).strip().lower() in ("true", "yes")):
+    for spec in LAND_RECORDED:
+        land_key, land_label, row_total, areas, total_label = spec[1], spec[2], spec[6], spec[7], spec[8]
+        found = await recorded_land_total(record, spec, session)
+        if not found:
+            continue
+        total, section = found
+        if total is None or total <= 0:
             continue
         land_id = str(record.get(land_key) or "").strip()
-        if not land_id:
-            continue
-        submission_id = record.get("submission_id")
-        record_ids: list[str] = []
-        found = None  # (total area or None, the section it came from)
-        if submission_id:
-            found = await _earlier_land(session, tables, total_column, "g2p_intake_form_",
-                                        "submission_id = :sid", {"sid": str(submission_id), "land": land_id})
-            if not found or found[0] is None:
-                record_ids, _, _, _ = await get_master_records_for_submission(session, str(submission_id))
-        if record.get("link_internal_record_id"):
-            record_ids = [*record_ids, str(record["link_internal_record_id"])]
-        if not found and not submission_id and not record_ids:
-            continue
-        if (not found or found[0] is None) and record_ids:
-            # Not in this intake, or there without a total area: the farmer's crop records.
-            registered = await _earlier_land(session, tables, total_column, "g2p_register_",
-                                             "link_internal_record_id = ANY(:ids) AND record_status = 'ACTIVE'",
-                                             {"ids": record_ids, "land": land_id}, newest_first=True)
-            if registered and (not found or registered[0] is not None):
-                found = registered
-        if not found:
+        earlier = f"in {SECTION_NAMES[section]} for {land_label} '{land_id}'"
+        own_total = as_float(record.get(row_total)) if row_total else None
+        if own_total is not None and own_total > total + 1e-6:
             validation_error(
-                f"No {what} found for {land_label} '{land_id}' for this farmer in this crop year and season. "
-                "Check the Land ID, or choose No for \"Is planning record created?\" and enter the land details."
+                f"{total_label} ({own_total:g} hectares) cannot be more than the {total_label} "
+                f"({total:g} hectares) {earlier}."
             )
-        total, section = found
-        if total is None or total <= 0 or (row_total and as_float(record.get(row_total)) is not None):
-            continue
         for area_key, area_label in areas:
             value = as_float(record.get(area_key))
             if value is not None and value > total + 1e-6:
                 validation_error(
                     f"{area_label} ({value:g} hectares) cannot be more than {total_label} ({total:g} hectares) "
-                    f"in {SECTION_NAMES[section]} for {land_label} '{land_id}'."
+                    f"{earlier}."
                 )
+
+
+async def validate_area_sown_per_land(records: list[dict], session) -> None:
+    """Independent Sowing rows of one Land ID together: their Area sown may not add up to more
+    than the land's Total land area, as Planning and Cultivation add up their crop areas. The
+    total is a row's own Total land area ("Is planning record created?" No) or, with a Yes,
+    the earlier land's (Cultivation first, else Planning). Rows are grouped by Land ID and
+    season; a land without a known total is not added up."""
+    from .domain_validation_utils import as_bool, as_float
+
+    by_land: dict[tuple[str, str], list[dict]] = {}
+    for record in records:
+        _, land_id = row_lands(record)
+        if land_id and as_float(record.get("area_sown")) is not None:
+            season = clean_season(record.get("season") or record.get("production_season"))
+            by_land.setdefault((land_id, season), []).append(record)
+    for (land_id, _), rows in by_land.items():
+        if len(rows) < 2:
+            continue  # one row is checked on its own (same row, or validate_land_recorded)
+        sown = sum(as_float(r.get("area_sown")) for r in rows)
+        total = next((as_float(r.get("land_area")) for r in rows
+                      if as_bool(r.get("is_land_recorded")) is not True
+                      and (as_float(r.get("land_area")) or 0) > 0), None)
+        where = ""
+        if total is None and session is not None:
+            for row in rows:
+                found = await recorded_land_total(row, LAND_RECORDED[0], session)
+                if found and found[0] is not None and found[0] > 0:
+                    total, where = found[0], f" in {SECTION_NAMES[found[1]]}"
+                    break
+        if total is not None and sown > total + 1e-6:
+            validation_error(
+                f"Total area sown ({sown:g} hectares) across all crops for Land ID '{land_id}' "
+                f"cannot be more than Total land area ({total:g} hectares){where}."
+            )
 
 
 async def _earlier_land(session, tables, total_column, prefix, where, params, newest_first=False):

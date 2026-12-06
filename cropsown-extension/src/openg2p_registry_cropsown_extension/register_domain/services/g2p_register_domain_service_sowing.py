@@ -80,6 +80,10 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
                 if isinstance(record.get(key), (int, float)) and not isinstance(record.get(key), bool):
                     record[key] = str(record[key])
         self._validate_no_duplicate_commodity_season(active_records)
+        # The crops sown on one Land ID together: not more than its Total land area.
+        from .domain_validation_utils import run_rows_cross_validation
+        from .cropsown_intake_validation_service import validate_area_sown_per_land
+        await run_rows_cross_validation(validate_area_sown_per_land, active_records, session)
         # Cross-section (on Next): Sowing date >= matching Cultivation / Cultivation Cluster date.
         from .domain_validation_utils import run_previous_section_validation
         from .cropsown_intake_validation_service import validate_sowing_against_cultivation

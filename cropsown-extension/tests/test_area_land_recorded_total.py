@@ -89,9 +89,25 @@ def test_clustered_harvest_is_checked_against_the_cultivation_cluster_then_the_p
     assert "in Planning cluster" in refused({"g2p_register_clusters": 3.0}, **CLUSTER_YES, cluster_area_sown=4)
 
 
-def test_a_clustered_sowing_with_its_own_total_cultivated_area_uses_that_one():
-    # The row's own Total cultivated area is checked on the row (same-row check), not here.
-    check({"g2p_intake_form_cultivation_clusters": 1.0}, **CLUSTER_YES, cluster_area_hectare=5, cluster_area_sown=4)
+def test_a_clustered_sowing_may_not_enter_more_land_than_the_planning_cluster_holds():
+    # Clustered Sowing, Yes, the Planning cluster holds 5 ha: neither the row's own Total
+    # cultivated area nor Area sown, cluster may be more than that.
+    totals = {"g2p_register_clusters": 5.0}
+    assert refused(totals, **CLUSTER_YES, cluster_area_hectare=50, cluster_area_sown=30) == (
+        "Total cultivated area (50 hectares) cannot be more than the Total cultivated area (5 hectares) "
+        "in Planning cluster for Land ID (cluster) 'C1'.")
+    assert refused(totals, **CLUSTER_YES, cluster_area_hectare=5, cluster_area_sown=30) == (
+        "Area sown, cluster (30 hectares) cannot be more than Total cultivated area (5 hectares) "
+        "in Planning cluster for Land ID (cluster) 'C1'.")
+    assert "Area sown, cluster (6 hectares)" in refused(totals, **CLUSTER_YES, cluster_area_sown=6)
+    check(totals, **CLUSTER_YES, cluster_area_hectare=5, cluster_area_sown=5)
+    check(totals, **CLUSTER_YES, cluster_area_hectare=4, cluster_area_sown=3)
+
+
+def test_the_cultivation_cluster_comes_first_for_the_clustered_total():
+    totals = {"g2p_intake_form_cultivation_clusters": 2.0, "g2p_intake_form_clusters": 5.0}
+    assert "(3 hectares) cannot be more than the Total cultivated area (2 hectares) in Cultivation cluster" in \
+        refused(totals, **CLUSTER_YES, cluster_area_hectare=3)
 
 
 def test_no_still_checks_nothing_here():
