@@ -44,7 +44,7 @@ PLAN = {"g2p_intake_form_plannings": [("L1", "CROP_TEFF", "SEASON_MEHER", "2026-
 def test_without_cultivation_the_sowing_date_is_checked_against_the_planned_date():
     with pytest.raises(G2PRegistryException) as error:
         sow_dates(PLAN, "2026-06-01")
-    assert "Planned Date (01/07/2026) in Planning for Land ID 'L1'" in error.value.message
+    assert "Planned Date (24/10/2018) in Planning for Land ID 'L1'" in error.value.message
     sow_dates(PLAN, "2026-07-15")  # on or after the planned date
     sow_dates({}, "2026-06-01")  # neither Cultivation nor Planning: nothing to check
 
@@ -72,10 +72,10 @@ CULT = {"g2p_intake_form_cultivations": [("L1", "CROP_TEFF", "SEASON_MEHER", "20
 def test_without_sowing_the_harvest_date_is_checked_against_cultivation_then_planning():
     with pytest.raises(G2PRegistryException) as error:
         harvest_dates(CULT, "2026-07-01")
-    assert "after Cultivation Date (01/08/2026)" in error.value.message
+    assert "after Cultivation Date (25/11/2018)" in error.value.message
     with pytest.raises(G2PRegistryException) as error:
         harvest_dates({"g2p_intake_form_plannings": [("L1", "CROP_TEFF", "SEASON_MEHER", "2026-08-01")]}, "2026-07-01")
-    assert "after Planned Date in Planning (01/08/2026)" in error.value.message
+    assert "after Planned Date in Planning (25/11/2018)" in error.value.message
     harvest_dates(CULT, "2026-10-01")
     harvest_dates({}, "2026-01-01")  # nothing earlier: nothing to check
 
