@@ -66,6 +66,8 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
                     validation_error(
                         f"Season '{season}' in Cultivation details does not match the Production season '{prod_season}' specified in Farmer identity."
                     )
+            from .domain_validation_utils import validate_water_source_for_season
+            validate_water_source_for_season(record, prod_season)
 
 
             compute_season_parts(record)

@@ -36,6 +36,8 @@ class G2PRegisterDomainServiceCluster(G2PRegisterDomainService):
                     validation_error(
                         f"Season '{season}' in Cluster information details does not match the Production season '{prod_season}' specified in Farmer identity."
                     )
+            from .domain_validation_utils import validate_water_source_for_season
+            validate_water_source_for_season(record, prod_season)
 
             from .domain_compute_utils import compute_cluster_area, compute_season_parts
 

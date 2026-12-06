@@ -46,7 +46,7 @@ Import configuration: `file_import_to_crop_planning_intake`.
 | `scientific_name` | `cs_planning_details` | No | Text |
 | `seed_variety` | `cs_planning_details` | No | The variety (shown as "Variety"): code from the SEED_VARIETY list below. |
 | `planned_fertilizer_type` | `cs_planning_details` | No | Code from the FERTILIZER_TYPE list below. |
-| `water_source` | `cs_planning_details` | No | Code from the WATER_SOURCE list below. |
+| `water_source` | `cs_planning_details` | No | Code from the WATER_SOURCE list below. Not `WS_RAINFED` when the season is `SEASON_IRRIGATION`. |
 | `water_source_method` | `cs_planning_details` | No | Code from the WATER_SOURCE_METHOD list below. |
 | `water_source_frequency` | `cs_planning_details` | No | Code from the WATER_SOURCE_FREQUENCY list below. |
 | `da_name` | `cs_planning_details` | No | Text |
@@ -131,7 +131,7 @@ Import configuration: `file_import_to_crop_cultivation_intake`.
 | `cultivation_type` | `cs_cultivation_details` | No | Code from the FARM_MACHINERY list below. |
 | `seed_variety` | `cs_cultivation_details` | No | The variety (shown as "Variety"): code from the SEED_VARIETY list below. |
 | `actual_fertilizer_type` | `cs_cultivation_details` | No | Code from the FERTILIZER_TYPE list below. |
-| `water_source` | `cs_cultivation_details` | No | Code from the WATER_SOURCE list below. |
+| `water_source` | `cs_cultivation_details` | No | Code from the WATER_SOURCE list below. Not `WS_RAINFED` when the season is `SEASON_IRRIGATION`. |
 | `water_source_method` | `cs_cultivation_details` | No | Code from the WATER_SOURCE_METHOD list below. |
 | `water_source_frequency` | `cs_cultivation_details` | No | Code from the WATER_SOURCE_FREQUENCY list below. |
 | `da_name` | `cs_cultivation_details` | No | Text |
