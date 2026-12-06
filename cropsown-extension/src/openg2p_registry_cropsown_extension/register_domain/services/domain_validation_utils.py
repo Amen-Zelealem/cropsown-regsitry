@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from datetime import date, datetime
 
 from openg2p_registry_core.errors import G2PRegistryErrorCodes, G2PRegistryException
@@ -8,6 +9,30 @@ def validation_error(message: str) -> None:
         code=G2PRegistryErrorCodes.REQUEST_VALIDATION_ERROR.value[1],
         message=message,
     )
+
+
+@asynccontextmanager
+async def intake_session():
+    """A session for a cross-section check that the platform called without one.
+
+    During an intake section save it is the save's own session (CropIntakeService), inside
+    a savepoint so a failed read cannot spoil the save: the check then sees what the same
+    transaction already wrote, as ODK ingestion needs (it saves the Farmer identity and all
+    sections of a submission before committing). Otherwise a session of its own."""
+    try:
+        from .crop_intake_service import session_ctx
+
+        shared = session_ctx.get()
+    except Exception:
+        shared = None
+    if shared is not None:
+        async with shared.begin_nested():
+            yield shared
+        return
+    from openg2p_fastapi_common.context import get_async_session_maker
+
+    async with get_async_session_maker()() as own_session:
+        yield own_session
 
 
 def parse_date(value) -> date | None:
@@ -198,9 +223,7 @@ async def resolve_production_season(record: dict, session) -> str | None:
             if ctx_submission:
                 enriched = {**record, "submission_id": ctx_submission}
         try:
-            from openg2p_fastapi_common.context import get_async_session_maker
-
-            async with get_async_session_maker()() as own_session:
+            async with intake_session() as own_session:
                 return await resolve_production_season(enriched, own_session)
         except Exception:
             return None
@@ -332,9 +355,7 @@ async def run_previous_section_validation(validator, records: list[dict], sessio
         if session is not None:
             await validator(session, rows, submission_id)
         else:
-            from openg2p_fastapi_common.context import get_async_session_maker
-
-            async with get_async_session_maker()() as own_session:
+            async with intake_session() as own_session:
                 await validator(own_session, rows, submission_id)
     except G2PRegistryException:
         raise
@@ -364,9 +385,7 @@ async def run_record_cross_validation(check, record: dict, session) -> None:
         if sid:
             enriched = {**record, "submission_id": sid}
     try:
-        from openg2p_fastapi_common.context import get_async_session_maker
-
-        async with get_async_session_maker()() as own_session:
+        async with intake_session() as own_session:
             await check(enriched, own_session)
     except G2PRegistryException:
         raise
