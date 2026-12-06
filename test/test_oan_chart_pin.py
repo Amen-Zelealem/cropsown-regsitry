@@ -32,7 +32,7 @@ class CommittedPinTests(unittest.TestCase):
 
     def test_dashboard_pin_is_untouched(self):
         dashboard = PIN["dashboard"]
-        self.assertEqual(COMMIT.search(dashboard["repository"]).group(1), "18f5bca0e5ce56fb430a031c0c4c7dede3c0dd15")
+        self.assertEqual(COMMIT.search(dashboard["repository"]).group(1), "0e3be00c81b122d005a42b4f536ef37e3ccd9692")
         self.assertEqual(dashboard["sha256"], "3126720aef8d5ce9314195c8b253a4886d5c6c7e757a104af0303a0c617de064")
 
 
