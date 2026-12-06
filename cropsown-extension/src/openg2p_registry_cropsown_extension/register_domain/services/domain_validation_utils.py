@@ -117,6 +117,24 @@ def validate_date_in_window(record: dict, field: str, label: str) -> None:
         validation_error(f"{label} must be between Start date and End date.")
 
 
+# Irrigation (dry season) is farmed without rain, so Rainfed is not a water source for it
+# (Master Data lists CROP_SEASON and WATER_SOURCE).
+DRY_SEASON = "SEASON_IRRIGATION"
+RAINFED = ("WS_RAINFED", "RAINFED")
+
+
+def validate_water_source_for_season(record: dict, prod_season=None) -> None:
+    """Water source Rainfed is refused when the row's Season, else the Production season,
+    is Irrigation (dry season)."""
+    season = str(record.get("season") or prod_season or "").replace("CROP_SEASON_", "").strip().upper()
+    water = str(record.get("water_source") or "").strip().upper()
+    if season == DRY_SEASON and water in RAINFED:
+        validation_error(
+            "Water source cannot be Rainfed when the Season is Irrigation (dry season). "
+            "Choose the irrigation water source."
+        )
+
+
 def validate_not_more_than(record: dict, field: str, limit_field: str, message: str) -> None:
     """record[field] not more than a positive record[limit_field]; message takes {value} and {limit}."""
     value, limit = as_float(record.get(field)), as_float(record.get(limit_field))
