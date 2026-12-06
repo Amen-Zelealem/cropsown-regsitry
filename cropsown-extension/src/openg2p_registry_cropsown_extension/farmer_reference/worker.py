@@ -8,6 +8,14 @@ from .runtime import install
 from .workflow import dispatch_pending
 
 install()
+# ODK and the other ingested channels save intakes in the worker. Its intake service must be
+# the same as the API's (app.py), so their sections get the cross-section checks of the web
+# form: the Land ID of "Is planning record created?" in an earlier section, areas within the
+# land's total, dates after the earlier section's. Without it those checks find no
+# submission and pass everything.
+from ..register_domain.services.crop_intake_service import install as install_crop_intake  # noqa: E402
+
+install_crop_intake()
 
 # The native beat process also runs its producer tasks on the default queue.
 # Reference delivery uses the worker's async engine and must go to the native
