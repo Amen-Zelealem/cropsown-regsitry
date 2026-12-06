@@ -1,20 +1,24 @@
-"""A change request that only closes or reopens a Crop record is approved without the
-whole-record data checks.
+"""A change request on the Crop record's status section.
 
-The record status section binds record_status and record_status_reason and nothing
-else. Its approval used to run every check of the record's crop data (one record per
-farmer and year, areas within the plot, seasons and dates across sections), so one
-old inconsistency, or a second record of the farmer in the same year, refused the
-final approval: the change request stayed Pending and the record stayed Active.
+The section changes record_status and record_status_reason only; any other field
+it carries must hold the record's current value. Closing a record (a status other
+than ACTIVE) runs none of the whole-record data checks: one old inconsistency, or
+a second record of the farmer in the same year, used to refuse the final approval,
+so the change request stayed Pending and the record stayed Active. Reopening a
+record (ACTIVE) is refused while the farmer has another active record for the
+crop year, or while the linked Farmer is not ACTIVE.
 """
 
 import asyncio
+from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 import pytest
 
 pytest.importorskip("openg2p_registry_core")
+
+from openg2p_registry_core.errors import G2PRegistryException  # noqa: E402
 
 from openg2p_registry_cropsown_extension.register_domain.services.g2p_register_domain_service_crop_sown import (
     RECORD_STATUS_SECTIONS,
@@ -38,11 +42,35 @@ def change_request(section_id):
                            change_request_id="cr-1", submission_id=None)
 
 
-def run_pre_approve(section_id):
+RECORD = SimpleNamespace(internal_record_id="record-1", farmer_uuid="farmer-1", farmer_id="FR-000000000001",
+                         crop_year="2026", record_name="FR-000000000001", functional_record_id="REG/S1/2026/71870",
+                         created_by="Nina Patel", created_at=datetime(2026, 10, 30, 10, 21, 49, 271780))
+# What the header widget sends: the status and its reason, and the header's other values unchanged.
+ECHO = {"internal_record_id": "record-1", "edit_action": "UPDATE", "record_name": "FR-000000000001",
+        "functional_record_id": "REG/S1/2026/71870", "created_by": "Nina Patel",
+        "created_at": "2026-10-30T10:21:49.271780", "last_approved_at": "2026-10-30T10:24:25.262330",
+        "last_approved_by": "Nina Patel"}
+
+
+def run_pre_approve(section_id, payload_row=None, farmer_status="ACTIVE", unique=None):
+    """pre_approve with the data checks replaced by mocks that fail if they run
+    (except the farmer-per-year check, which a reopening runs)."""
+    from openg2p_registry_core.services import g2p_register_change_request_service as cr_module
+    from openg2p_registry_cropsown_extension.register_domain import models
+
     service = G2PRegisterDomainServiceCropSown()
     mocks = {name: AsyncMock(side_effect=AssertionError(name + " ran")) for name in CHECKS}
-    with patch.multiple(G2PRegisterDomainServiceCropSown, **mocks):
-        asyncio.run(service.pre_approve(change_request(section_id), session=object()))
+    mocks["_check_unique_farmer_per_year"] = unique or AsyncMock()
+    farmer = SimpleNamespace(record_status=farmer_status)
+
+    async def get(model, key):
+        return RECORD if model is models.G2PRegisterCropSown else farmer
+    session = SimpleNamespace(get=AsyncMock(side_effect=get))
+    cr_service = SimpleNamespace(_get_change_request_payload=AsyncMock(
+        return_value=SimpleNamespace(change_payload=[payload_row or {**ECHO, "record_status": "INACTIVE",
+                                                                     "record_status_reason": "closed"}])))
+    with patch.multiple(G2PRegisterDomainServiceCropSown, **mocks),             patch.object(cr_module.G2PRegisterChangeRequestService, "get_component", return_value=cr_service):
+        asyncio.run(service.pre_approve(change_request(section_id), session=session))
     return mocks
 
 
@@ -53,6 +81,37 @@ def test_the_record_status_section_is_the_header():
 def test_closing_a_record_runs_no_data_check():
     mocks = run_pre_approve("cropsown_record_header")
     assert not any(mock.await_count for mock in mocks.values())
+
+
+def test_reopening_runs_the_farmer_per_year_check():
+    mocks = run_pre_approve("cropsown_record_header", {**ECHO, "record_status": "ACTIVE"})
+    mocks["_check_unique_farmer_per_year"].assert_awaited_once()
+
+
+def test_reopening_with_another_active_record_that_year_is_refused():
+    duplicate = AsyncMock(side_effect=G2PRegistryException(code="x", message="already has a crop sown record"))
+    with pytest.raises(G2PRegistryException, match="already has a crop sown record"):
+        run_pre_approve("cropsown_record_header", {**ECHO, "record_status": "ACTIVE"}, unique=duplicate)
+
+
+def test_reopening_for_an_inactive_farmer_is_refused():
+    with pytest.raises(G2PRegistryException, match="farmer is not active"):
+        run_pre_approve("cropsown_record_header", {**ECHO, "record_status": "ACTIVE"}, farmer_status="INACTIVE")
+
+
+def test_closing_for_an_inactive_farmer_is_allowed():
+    run_pre_approve("cropsown_record_header", farmer_status="INACTIVE")
+
+
+@pytest.mark.parametrize("field, value", [
+    ("production_season", "SEASON_BELG"),
+    ("functional_record_id", "REG/S1/2026/99999"),
+    ("created_by", "Someone Else"),
+    ("created_at", "2025-01-01T00:00:00"),
+])
+def test_a_status_payload_that_changes_another_field_is_refused(field, value):
+    with pytest.raises(G2PRegistryException, match="changes only the status"):
+        run_pre_approve("cropsown_record_header", {**ECHO, "record_status": "INACTIVE", field: value})
 
 
 def test_a_data_section_still_runs_every_check():

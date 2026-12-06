@@ -26,8 +26,10 @@ the git log and the pull requests.
 - Sowing date and Date of observation may be future dates (#317).
 - ODK forms 2026.11.20.2: land area row checks, Crop Year required in all four forms, and text answers that keep
   a new line, quote or backslash from breaking ingestion (#317).
-- A change request that closes or reopens a Crop record (record status section) is approved without the
-  whole-record data checks, so its final approval no longer fails and leaves it Pending with the record Active.
+- A change request on the Crop record's status section changes only the status and its reason (other values it
+  carries must be the record's current ones). Closing a record runs none of the whole-record data checks, so its
+  final approval no longer fails and leaves it Pending with the record Active. Reopening a record is refused while
+  the farmer has another active record for the crop year or the linked Farmer is not active.
 - A farmer deactivated (or reactivated) in the Farmer Registry gets a change request here that sets the Farmer's
   status, approved through the Farmer register's approval policy; the Crop records that name the farmer then say
   "Farmer inactive in the Farmer Registry".

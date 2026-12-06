@@ -36,6 +36,31 @@ _SECTION_LIFECYCLE_STAGE_MAP = {
 # The record header section (record_status_header.sql): the one section whose
 # change request sets record_status and record_status_reason.
 RECORD_STATUS_SECTIONS = frozenset({"cropsown_record_header"})
+# What a change request on that section may change.
+RECORD_STATUS_PAYLOAD_FIELDS = frozenset({"record_status", "record_status_reason", "internal_record_id", "edit_action"})
+
+
+# The header widget sends the record's other header values back unchanged
+# (record_name, functional_record_id, created_at, created_by, ...); they must
+# hold the record's current values. last_approved_at and last_approved_by are
+# written by the platform itself on every approval, whatever the payload says.
+RECORD_STATUS_REWRITTEN_FIELDS = frozenset({"last_approved_at", "last_approved_by"})
+
+
+def _same_value(proposed, current) -> bool:
+    """A value sent back by a form equals the stored one (dates compared as dates)."""
+    from datetime import datetime as _datetime
+    if proposed is None or current is None:
+        return proposed is None and current is None
+    if isinstance(current, (_datetime, date)) and isinstance(proposed, str):
+        try:
+            parsed = _datetime.fromisoformat(proposed.strip().replace("Z", "+00:00"))
+        except ValueError:
+            return False
+        if isinstance(current, _datetime):
+            return parsed.replace(tzinfo=None) == current.replace(tzinfo=None)
+        return parsed.date() == current
+    return str(proposed).strip() == str(current).strip()
 
 
 def validate_production_season_fields(record):
@@ -569,11 +594,7 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
 
     async def pre_approve(self, change_request: G2PRegisterChangeRequest, session: AsyncSession):
         if getattr(change_request, "section_id", None) in RECORD_STATUS_SECTIONS:
-            # Closing or reopening a record (record_status and its reason) changes
-            # no crop data, so the whole-record data checks below do not apply.
-            # Running them made one inconsistency anywhere in the record (or a
-            # second record of the farmer in the same year) refuse the final
-            # approval: the change request stayed Pending and the record Active.
+            await self._check_record_status_change(change_request, session)
             return
         await self._check_immutable_header_season_and_year(change_request, session)
         await self._check_unique_farmer_per_year(change_request, session)
@@ -584,6 +605,52 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
         await self._recompute_ec_dates_across_sections(change_request, session)
         await self._refresh_admin_names(change_request, session)
         await self._adopt_uploaded_photo(change_request, session)
+
+    async def _check_record_status_change(
+        self, change_request: G2PRegisterChangeRequest, session: AsyncSession
+    ) -> None:
+        """The checks of a change request on the record status section.
+
+        The section changes record_status and record_status_reason only: any other
+        field it carries must hold the record's current value. Closing a record
+        (a status other than ACTIVE) changes no crop data, so the whole-record data
+        checks do not run: one old inconsistency in the record, or a second record
+        of the farmer in the same year, used to refuse the final approval, leaving
+        the change request Pending and the record Active. Reopening a record (ACTIVE)
+        is refused while the farmer has another active record for the crop year, or
+        while the linked Farmer is not ACTIVE.
+        """
+        from ..models import G2PRegisterCropSown, G2PRegisterFarmer
+        from openg2p_registry_core.services.g2p_register_change_request_service import G2PRegisterChangeRequestService
+
+        record = await session.get(G2PRegisterCropSown, change_request.internal_record_id)
+        if record is None:
+            return
+        cr_service = G2PRegisterChangeRequestService.get_component() or G2PRegisterChangeRequestService()
+        payload = await cr_service._get_change_request_payload(change_request.change_request_id, session)
+        reopening = False
+        for item in (payload.change_payload if payload else None) or []:
+            if not isinstance(item, dict) or item.get("edit_action") == "NO_CHANGE":
+                continue
+            for field, value in item.items():
+                if (field in RECORD_STATUS_PAYLOAD_FIELDS or field in RECORD_STATUS_REWRITTEN_FIELDS
+                        or field == "documents" and not value):
+                    continue
+                if not _same_value(value, getattr(record, field, None)):
+                    validation_error(
+                        "The record status section changes only the status and its reason; "
+                        f"'{field}' cannot be changed here."
+                    )
+            if str(item.get("record_status") or "").strip().upper() == "ACTIVE":
+                reopening = True
+        if not reopening:
+            return
+        await self._check_unique_farmer_per_year(change_request, session)
+        farmer = await session.get(G2PRegisterFarmer, record.farmer_uuid) if record.farmer_uuid else None
+        if farmer is None or farmer.record_status != "ACTIVE":
+            validation_error(
+                "This crop sown record cannot be reactivated: its farmer is not active in the Farmer Registry."
+            )
 
     async def _check_immutable_header_season_and_year(
         self, change_request: G2PRegisterChangeRequest, session: AsyncSession
