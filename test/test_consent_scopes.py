@@ -28,6 +28,22 @@ def releasable_scopes():
     return set(json.loads(Environment().from_string(template).render()))
 
 
+def test_crop_subject_uin_is_only_the_fayda_fan():
+    template = Environment().from_string((EXT / "templates" / TEMPLATE).read_text(encoding="utf-8"))
+    crop = {"crop_year": 2026, "functional_record_id": "CROP-1", "farmer_id": "FR-1",
+            "fayda_fin": "123456789012"}
+    details = json.loads(template.render(expanded=crop))["crop_sown_details"]
+    assert details["record_identifier"][0]["identifier_value"] == "CROP-1"
+    assert details["farmer_info"]["farmer_id"] == "FR-1"
+    assert details["farmer_info"]["member_identifier"] == []
+
+    crop["fayda_fan_id"] = "1234567890123456"
+    details = json.loads(template.render(expanded={"crop_sown": [crop]}))["crop_sown_details"]
+    assert details["farmer_info"]["member_identifier"] == [{
+        "@type": "Identifier", "identifier_type": "UIN", "identifier_value": "1234567890123456",
+    }]
+
+
 def named_scopes():
     """(where, scope id) for every consent scope id the repository names."""
     sanity = yaml.safe_load(VALUES.read_text(encoding="utf-8"))["registry"]["sanity"]

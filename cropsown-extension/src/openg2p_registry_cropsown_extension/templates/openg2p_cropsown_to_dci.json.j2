@@ -91,11 +91,14 @@
     ],
     "farmer_info": {
       "member_identifier": [
+        {%- set fan = (crop_sown.get('fayda_fan_id') or '') | trim -%}
+        {%- if fan %}
         {
           "@type": "Identifier",
           "identifier_type": "UIN",
-          "identifier_value": {{ (crop_sown.get('fayda_fan_id') or crop_sown.get('farmer_id') or '') | tojson }}
+          "identifier_value": {{ fan | tojson }}
         }
+        {%- endif %}
       ],
       "farmer_id": {{ (crop_sown.get('farmer_id') or '') | tojson }},
       "farmer_uuid": {{ (crop_sown.get('farmer_uuid') or '') | tojson }},
