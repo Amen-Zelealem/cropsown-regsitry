@@ -8,6 +8,10 @@ the git log and the pull requests.
 
 ### Added
 
+- Staff portal roles approve through the workflow engine: Data Validator (change requests) or Intake Validator
+  (intake) at stage 1 and Data Supervisor at stage 2, as AWE role rules on the staff portal client
+  (`awe_meta_data/70_staff_role_approvers.sql`). Before, only the named officers and `admin` were ever assigned an
+  approval task, so a Data Supervisor saw no Approve or Reject buttons.
 - `ci/validate.sh` runs every test in `test/`, and GitHub runs the staff UI widget tests on Node 22 (#318).
 - Guard tests for contracts between files that nothing checks at runtime (#319):
   - base model columns match the platform pin, and the models match the register definitions;
