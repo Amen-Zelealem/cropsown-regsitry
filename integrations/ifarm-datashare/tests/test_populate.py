@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -231,3 +232,16 @@ def test_registry_unreachable_during_lookup_raises_for_retry(tmp_path: Path):
     with pytest.raises(RegistryUnavailable):
         _populator(tmp_path, submitter).populate(_missing(), require_approval=False)
     assert not any(tmp_path.rglob("*.json"))
+
+
+def test_a_kebele_table_in_the_config_translates_what_is_sent(tmp_path: Path):
+    table = tmp_path / "kebele.csv"
+    table.write_text("old_code,code,woreda\n100109888001,ET07011004,ET070110\n", encoding="utf-8")
+    submitter = FakeSubmitter()
+    submitter.config = replace(submitter.config, kebele_codes=str(table))
+    payload = _payload(COMPLETE)
+    payload["record"]["cs_harvest_details"][0].update(kebele="100109888001", woreda="ET070110")
+
+    _populator(tmp_path, submitter).populate(DatashareEvent.from_dict(payload), require_approval=False)
+
+    assert submitter.submitted[0].record["cs_harvest_details"][0]["kebele"] == "ET07011004"

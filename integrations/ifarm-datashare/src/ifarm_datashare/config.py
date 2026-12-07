@@ -95,6 +95,11 @@ def load_config(path: str | Path | None = None) -> AppConfig:
     direct_bearer_token = os.environ.get("IFARM_DIRECT_BEARER_TOKEN", "").strip() or None
     direct_retry_attempts = _read_int_env("IFARM_DIRECT_RETRY_ATTEMPTS", default=3)
     registry_api = data.get("registry_api") or {}
+    if registry_api.get("kebele_codes"):
+        table = _resolve_dir(config_path, registry_api["kebele_codes"], "")
+        if not table.is_file():
+            raise FileNotFoundError(f"registry_api.kebele_codes not found: {table}")
+        registry_api = {**registry_api, "kebele_codes": str(table)}
 
     ssl_ca_raw = str(kafka_raw.get("ssl_ca_location") or "").strip()
     ssl_ca_location: str | None = None
