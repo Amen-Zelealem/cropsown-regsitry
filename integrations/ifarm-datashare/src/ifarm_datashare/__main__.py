@@ -131,11 +131,13 @@ def _retry_one(pipeline: Pipeline, message: dict, path: Path) -> str:
 
 
 def _state(pipeline: Pipeline, message: dict) -> str:
-    """Where an event stands now: applied, draft, still_held or unknown."""
+    """Where an event stands now: applied, review, draft, still_held or superseded."""
     populator = pipeline.populator
     name = f"{_safe(str(message.get('share_id')))}/{_safe(str(message.get('event_id')))}.json"
     if (populator.direct_directory / name).is_file():
         return "applied"
+    if (populator.review_directory / name).is_file():
+        return "review"
     if (populator.drafts_directory / name).is_file():
         return "draft"
     held = populator.approval_directory / name
@@ -144,6 +146,9 @@ def _state(pipeline: Pipeline, message: dict) -> str:
             return "still_held"
     except (OSError, ValueError):
         pass
+    known = populator.ledger.load(DatashareEvent.from_dict(message))
+    if known is not None and known.event_id != message.get("event_id"):
+        return "superseded"
     return "unknown"
 
 

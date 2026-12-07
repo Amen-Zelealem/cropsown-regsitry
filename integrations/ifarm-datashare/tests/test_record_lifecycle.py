@@ -1,0 +1,180 @@
+"""Updates, deletes and out-of-order versions of one iFarm activity."""
+import json
+from pathlib import Path
+
+import pytest
+
+from ifarm_datashare.models import DatashareEvent
+from ifarm_datashare.populate import EventPopulator
+from ifarm_datashare.registry_intake import (
+    RegistryApiError,
+    RegistryIntakeSubmitter,
+    parse_registry_intake_config,
+)
+
+SECTIONS = {
+    "crop_farmer_lookup": {"section_id": "lookup", "section_register_id": "r"},
+    "cs_common_intake_season": {"section_id": "season", "section_register_id": "r"},
+    "cs_sowing_details": {"section_id": "sowing", "section_register_id": "s"},
+    "cs_infestation_details": {"section_id": "infestation", "section_register_id": "i"},
+}
+
+
+class Registry(RegistryIntakeSubmitter):
+    """The real submitter over an in-memory registry that enforces the draft state."""
+
+    def __init__(self, sections=SECTIONS, **cfg):
+        raw = {"enabled": True, "base_url": "http://r", "finalize": False, **cfg,
+               "form_mapping": {"sowing": {"form_id": "f", "register_id": "r", "sections": dict(sections)}}}
+        super().__init__(parse_registry_intake_config(
+            raw, fallback_timeout=1, fallback_retries=1, fallback_bearer_token="t"))
+        self.intakes: dict[str, dict] = {}
+        self.created = 0
+        self.refuse_section = None
+
+    def _post(self, path, payload, *, once):
+        action = path.rsplit("/", 1)[-1]
+        sid = payload.get("submission_id")
+        if action == "save_intake_form_submission":
+            if payload["section_id"] == self.refuse_section:
+                raise RegistryApiError(path, 200, "REQ-VAL-001", "fill in Season")
+            if not sid:
+                self.created += 1
+                sid = f"sub-{self.created}"
+                self.intakes[sid] = {"status": "DRAFT", "sections": {}}
+            assert self.intakes[sid]["status"] == "DRAFT", "saved a finalized intake"
+            self.intakes[sid]["sections"][payload["section_id"]] = payload["section_payload"]
+            return {"submission_id": sid}
+        if sid not in self.intakes:
+            raise RegistryApiError(path, 200, "REG-ERR-008", "INTAKE_FORM_NOT_FOUND")
+        if action == "finalize_intake_form_submission":
+            self.intakes[sid]["status"] = "FINAL"
+        elif action == "get_intake_form_submission":
+            return {"draft_status": self.intakes[sid]["status"]}
+        elif action == "delete_intake_form_submission":
+            assert self.intakes[sid]["status"] == "DRAFT", "deleted a finalized intake"
+            del self.intakes[sid]
+        return {}
+
+
+def _event(version, moment="changed", farmer_id="FR-1", area=1.0, event_id=None, record_id="rec-1"):
+    return DatashareEvent.from_dict({
+        "schema": "s", "share_id": "sowing", "moment": moment,
+        "event_id": event_id or f"e{version}-{moment}",
+        "record_id": record_id, "record_version": version,
+        "record": {
+            "crop_farmer_lookup": [{"farmer_id": farmer_id, "fayda_fan_id": "1234567890123456"}],
+            "cs_common_intake_season": [{"crop_year": "2026"}],
+            "cs_sowing_details": [{"land_id": "P1", "area_sown": area}],
+            "cs_infestation_details": [{"land_id": "P1"}],
+        },
+    })
+
+
+def _run(tmp_path: Path, registry: Registry, *events):
+    populator = EventPopulator(tmp_path / "approval_queue", tmp_path / "direct_applied",
+                               registry_submitter=registry)
+    return [populator.populate(e, require_approval=False) for e in events]
+
+
+def _files(tmp_path: Path, folder: str) -> list[str]:
+    return sorted(p.stem for p in (tmp_path / folder).glob("*/*.json"))
+
+
+def test_newer_version_updates_the_same_draft(tmp_path: Path):
+    registry = Registry()
+    _run(tmp_path, registry, _event(1, "planned", area=1.0))
+    first_row = registry.intakes["sub-1"]["sections"]["sowing"][0]["internal_record_id"]
+    _run(tmp_path, registry, _event(2, "started", area=2.5))
+
+    assert registry.created == 1
+    row = registry.intakes["sub-1"]["sections"]["sowing"][0]
+    assert row["area_sown"] == "2.5" and row["internal_record_id"] == first_row
+    assert _files(tmp_path, "drafts") == ["e2-started"]
+
+
+def test_late_older_version_changes_nothing(tmp_path: Path):
+    registry = Registry()
+    _, late = _run(tmp_path, registry, _event(3, area=3.0), _event(2, area=2.0))
+    assert late.mode == "superseded" and registry.created == 1
+    assert registry.intakes["sub-1"]["sections"]["sowing"][0]["area_sown"] == "3.0"
+
+
+def test_delete_removes_the_draft_and_older_events_cannot_bring_it_back(tmp_path: Path):
+    registry = Registry()
+    _, deleted, late, again = _run(
+        tmp_path, registry,
+        _event(1, "planned"), _event(4, "deleted"), _event(2, "started"), _event(4, "deleted"))
+
+    assert deleted.mode == "deleted" and late.mode == "superseded" and again.created is False
+    assert registry.intakes == {} and registry.created == 1
+    assert _files(tmp_path, "drafts") == []
+
+
+def test_delete_arriving_before_the_creation(tmp_path: Path):
+    registry = Registry()
+    _run(tmp_path, registry, _event(2, "deleted"), _event(1, "planned"))
+    assert registry.created == 0
+
+
+def test_change_and_delete_of_a_finalized_intake_go_to_review(tmp_path: Path):
+    registry = Registry(finalize=True)
+    _, changed, deleted = _run(
+        tmp_path, registry, _event(1, "planned"), _event(2, area=9.0), _event(3, "deleted"))
+
+    assert changed.mode == "review" and deleted.mode == "review"
+    assert registry.created == 1 and registry.intakes["sub-1"]["status"] == "FINAL"
+    assert registry.intakes["sub-1"]["sections"]["sowing"][0]["area_sown"] == "1.0"
+    assert _files(tmp_path, "review") == ["e2-changed", "e3-deleted"]
+
+
+def test_draft_finalized_in_the_portal_is_not_touched(tmp_path: Path):
+    registry = Registry()
+    _run(tmp_path, registry, _event(1, "planned"))
+    registry.intakes["sub-1"]["status"] = "FINAL"
+    result, = _run(tmp_path, registry, _event(2, "deleted"))
+    assert result.mode == "review" and "sub-1" in registry.intakes
+
+
+def test_draft_removed_in_the_portal_is_not_recreated(tmp_path: Path):
+    registry = Registry()
+    _run(tmp_path, registry, _event(1, "planned"))
+    registry.intakes.clear()
+    result, = _run(tmp_path, registry, _event(2))
+    assert result.mode == "review" and registry.created == 1
+    assert json.loads(result.path.read_text(encoding="utf-8"))["review_reason"] == "intake_removed_in_registry"
+
+
+def test_update_without_farmer_id_keeps_one_draft(tmp_path: Path):
+    registry = Registry(missing_farmer_id="draft")
+    _run(tmp_path, registry, _event(1, "planned", farmer_id=None), _event(2, farmer_id=None, area=4.0))
+    assert registry.created == 1
+    assert "lookup" not in registry.intakes["sub-1"]["sections"]
+    assert _files(tmp_path, "drafts") == ["e2-changed"]
+
+
+def test_activities_do_not_share_intakes(tmp_path: Path):
+    registry = Registry()
+    _run(tmp_path, registry, _event(1, record_id="a", event_id="x"), _event(1, record_id="b", event_id="y"))
+    assert registry.created == 2
+
+
+def test_infestation_is_sent_only_where_mapped(tmp_path: Path):
+    mapped = Registry()
+    _run(tmp_path / "a", mapped, _event(1))
+    assert "infestation" in mapped.intakes["sub-1"]["sections"]
+
+    without = {k: v for k, v in SECTIONS.items() if k != "cs_infestation_details"}
+    unmapped = Registry(sections=without)
+    _run(tmp_path / "b", unmapped, _event(1))
+    assert "infestation" not in unmapped.intakes["sub-1"]["sections"]
+
+
+def test_refused_new_intake_is_reused_by_the_next_version(tmp_path: Path):
+    registry = Registry()
+    registry.refuse_section = "sowing"
+    with pytest.raises(RegistryApiError):
+        _run(tmp_path, registry, _event(1, "planned"))
+    registry.refuse_section = None
+    _run(tmp_path, registry, _event(2))
+    assert registry.created == 1 and "sowing" in registry.intakes["sub-1"]["sections"]

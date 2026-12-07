@@ -122,6 +122,8 @@ def build_pipeline(config: AppConfig) -> Pipeline:
         direct_retry_attempts=config.direct_retry_attempts,
         registry_submitter=registry_submitter,
         drafts_directory=config.drafts_directory,
+        records_directory=config.records_directory,
+        review_directory=config.review_directory,
         auditor=Auditor(
             config.audit_directory,
             FormCatalog(registry_submitter) if registry_submitter else None,

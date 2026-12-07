@@ -30,6 +30,8 @@ data:
       failed_directory: "/data/failed"
       drafts_directory: "/data/drafts"
       audit_directory: "/data/audit"
+      records_directory: "/data/records"
+      review_directory: "/data/review"
 
     registry_api:
       enabled: true
@@ -94,6 +96,9 @@ data:
             cs_sowing_details:
               section_id: "cropsown_sowing_details_section_01"
               section_register_id: "ee41a5f0-a5b6-5a9c-a853-f5c728e4d4b2"
+            cs_infestation_details:
+              section_id: "cropsown_infestation_details_section_01"
+              section_register_id: "17cab427-590c-5db2-b6dc-5e224de97f65"
         harvesting:
           form_id: "52150a37-153d-496d-9cd9-2a3815d6e13b"
           register_id: "6b06a95a-9a6c-5a33-a33d-c1625716c59c"

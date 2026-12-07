@@ -7,7 +7,7 @@ import uuid
 import logging
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Callable
 from urllib import error, request
 
 from .auth import TokenError, TokenProvider
@@ -28,6 +28,11 @@ SEASON_BY_SHARE_ID = {
     "sowing": "cs_common_intake_season",
     "harvesting": "cs_common_intake_season",
 }
+
+# Sent only where form_mapping lists them.
+OPTIONAL_SECTIONS_BY_SHARE_ID = {"sowing": ("cs_infestation_details",)}
+
+NOT_FOUND_SUBMISSION_CODE = "REG-ERR-008"
 
 ROOT_SECTION_KEYS = frozenset(
     {"crop_farmer_lookup", "cs_intake_season", "cs_common_intake_season"}
@@ -167,6 +172,10 @@ def build_section_payloads(event: DatashareEvent) -> list[tuple[str, list[dict[s
         (season_key, _as_rows(record.get(season_key))),
         (details_key, _as_rows(record.get(details_key))),
     ]
+    ordered += [
+        (key, _as_rows(record.get(key)))
+        for key in OPTIONAL_SECTIONS_BY_SHARE_ID.get(event.share_id, ())
+    ]
     return [(name, rows) for name, rows in ordered if rows]
 
 
@@ -178,12 +187,15 @@ def prepare_section_rows(
 ) -> list[dict[str, Any]]:
     """Attach internal_record_id / link_internal_record_id the way Crop Sown seed does."""
     prepared: list[dict[str, Any]] = []
-    for row in rows:
+    for index, row in enumerate(rows):
         out = {name: _exact_number(value) for name, value in row.items()}
         if section_name in ROOT_SECTION_KEYS:
             out["internal_record_id"] = out.get("internal_record_id") or root_id
         else:
-            out["internal_record_id"] = out.get("internal_record_id") or str(uuid.uuid4())
+            # Stable per submission, so a later version updates the row it created.
+            out["internal_record_id"] = out.get("internal_record_id") or str(
+                uuid.uuid5(uuid.NAMESPACE_URL, f"{root_id}/{section_name}/{index}")
+            )
             out["link_internal_record_id"] = out.get("link_internal_record_id") or root_id
         prepared.append(out)
     return prepared
@@ -233,6 +245,7 @@ class RegistryIntakeSubmitter:
         submission_id: str | None = None,
         root_id: str | None = None,
         only_sections: frozenset[str] | None = None,
+        on_created: Callable[[str, str], None] | None = None,
     ) -> SubmitResult:
         """Save the event's sections as one intake submission, then finalize it."""
         if not self.config.enabled:
@@ -259,6 +272,12 @@ class RegistryIntakeSubmitter:
             if only_sections is not None and section_name not in only_sections:
                 continue
             section_cfg = sections_map.get(section_name) or {}
+            if not section_cfg and section_name in OPTIONAL_SECTIONS_BY_SHARE_ID.get(event.share_id, ()):
+                logger.warning(
+                    "section not in form_mapping, not sent event_id=%s section=%s",
+                    event.event_id, section_name,
+                )
+                continue
             section_id = str(section_cfg.get("section_id") or "")
             section_register_id = str(section_cfg.get("section_register_id") or "")
             if not section_id or not section_register_id:
@@ -288,6 +307,8 @@ class RegistryIntakeSubmitter:
                     raise RuntimeError(
                         f"save_intake_form_submission returned no submission_id for share_id={event.share_id}"
                     )
+                if on_created:
+                    on_created(submission_id, root_id)
 
         if not submission_id:
             raise RuntimeError(f"no mappable rows to submit for share_id={event.share_id}")
@@ -310,6 +331,24 @@ class RegistryIntakeSubmitter:
             "/intake-form-data/get_intake_form_submission",
             {"submission_id": submission_id},
             once=False,
+        )
+
+    def draft_status(self, submission_id: str) -> str | None:
+        """"DRAFT", "FINAL", ... or None when the registry no longer has the submission."""
+        try:
+            status = self.read_submission(submission_id).get("draft_status")
+        except RegistryApiError as exc:
+            if exc.code == NOT_FOUND_SUBMISSION_CODE:
+                return None
+            raise
+        return str(status or "").upper()
+
+    def delete_submission(self, submission_id: str) -> None:
+        """Remove an intake. The registry does not check its state, so the caller must."""
+        self._post(
+            "/intake-form-data/delete_intake_form_submission",
+            {"submission_id": submission_id},
+            once=True,
         )
 
     def fill_farmer_ids(self, event: DatashareEvent) -> tuple[DatashareEvent, str | None]:
