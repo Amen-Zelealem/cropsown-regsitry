@@ -68,7 +68,8 @@ def test_default_farmer_reference_stages_have_no_skip_rule_and_nothing_uses_the_
     assert "skip_if" in stage_sql and "'null','block'" in stage_sql
     assert "json_logic" not in stage_sql and '"var"' not in stage_sql
     for path in list(SEEDS.glob("*.sql")) + list(REGISTER_METADATA.glob("*.sql")):
-        if path.name != "60_verified_update_skips_review.sql":
+        # 70_staff_role_approvers.sql adds the same staff role rules to this policy's stages; no binding.
+        if path.name not in ("60_verified_update_skips_review.sql", "70_staff_role_approvers.sql"):
             assert SKIP_KEY not in comment_free(path.read_text()), path.name
     binding = comment_free((REGISTER_METADATA / "zzz_farmer_reference_awe.sql").read_text())
     assert f"'{DEFAULT_KEY}'" in binding, "shipped setting: two human stages for every change"
