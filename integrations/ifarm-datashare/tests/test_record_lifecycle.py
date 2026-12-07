@@ -4,13 +4,17 @@ from pathlib import Path
 
 import pytest
 
+from ifarm_datashare.locking import exclusive
 from ifarm_datashare.models import DatashareEvent
 from ifarm_datashare.populate import EventPopulator
+from ifarm_datashare.records import RecordLedger
 from ifarm_datashare.registry_intake import (
     RegistryApiError,
     RegistryIntakeSubmitter,
+    build_section_payloads,
     parse_registry_intake_config,
 )
+from ifarm_datashare.values import fill_production_season
 
 SECTIONS = {
     "crop_farmer_lookup": {"section_id": "lookup", "section_register_id": "r"},
@@ -66,7 +70,7 @@ def _event(version, moment="changed", farmer_id="FR-1", area=1.0, event_id=None,
             "crop_farmer_lookup": [{"farmer_id": farmer_id, "fayda_fan_id": "1234567890123456"}],
             "cs_common_intake_season": [{"crop_year": "2026"}],
             "cs_sowing_details": [{"land_id": "P1", "area_sown": area}],
-            "cs_infestation_details": [{"land_id": "P1"}],
+            "cs_infestation_details": [{"land_id": "P1", "pest_name": "aphid"}],
         },
     })
 
@@ -178,3 +182,73 @@ def test_refused_new_intake_is_reused_by_the_next_version(tmp_path: Path):
     registry.refuse_section = None
     _run(tmp_path, registry, _event(2))
     assert registry.created == 1 and "sowing" in registry.intakes["sub-1"]["sections"]
+
+
+def _with(event: DatashareEvent, **sections) -> DatashareEvent:
+    return DatashareEvent.from_dict({**event.raw, "record": {**event.record, **sections}})
+
+
+def test_infestation_row_with_only_context_is_not_sent(tmp_path: Path):
+    registry = Registry()
+    _run(tmp_path, registry, _with(_event(1), cs_infestation_details=[
+        {"land_id": "P1", "commodity": "teff", "cluster_name": None, "pest_name": None}]))
+    assert "infestation" not in registry.intakes["sub-1"]["sections"]
+
+
+def test_update_clears_a_section_that_no_longer_says_anything(tmp_path: Path):
+    registry = Registry()
+    _run(tmp_path, registry, _event(1),
+         _with(_event(2), cs_infestation_details=[{"land_id": "P1"}]))
+    assert registry.intakes["sub-1"]["sections"]["infestation"] == []
+
+
+@pytest.mark.parametrize("share, key", [
+    ("planning", "cs_cluster_details"), ("cultivation", "cs_cultivation_cluster_details")])
+def test_cluster_section_sent_only_when_the_plot_is_in_a_cluster(share, key):
+    def names(cluster_name):
+        event = DatashareEvent.from_dict({
+            "schema": "s", "share_id": share, "moment": "planned", "event_id": "e",
+            "record": {key: [{"cluster_name": cluster_name, "season": "Meher"}]}})
+        return [name for name, _ in build_section_payloads(event)]
+
+    assert names("FPC one") == [key] and names(None) == []
+
+
+def test_production_season_taken_from_the_details_when_iFarm_sends_none():
+    event = _with(_event(1), cs_sowing_details=[{"season": "Meher"}])
+    assert fill_production_season(event).record["cs_common_intake_season"][0]["production_season"] == "Meher"
+    given = _with(event, cs_common_intake_season=[{"production_season": "SEASON_BELG"}])
+    assert fill_production_season(given) is given
+
+
+def test_lock_can_be_taken_again_after_release(tmp_path: Path):
+    for _ in range(2):
+        with exclusive(tmp_path / ".lock"):
+            pass
+
+
+@pytest.mark.parametrize("date, kept", [("2025-01-10", False), ("2026-07-01", True), ("2027-01-01", False)])
+def test_formation_date_outside_the_season_is_left_out(date, kept):
+    event = DatashareEvent.from_dict({
+        "schema": "s", "share_id": "planning", "moment": "planned", "event_id": "e",
+        "record": {"cs_cluster_details": [{"cluster_name": "FPC", "establishing_date": date,
+                                           "start_gc": "2026-06-15", "end_gc": "2026-11-30"}]}})
+    (_, rows), = build_section_payloads(event)
+    assert ("establishing_date" in rows[0]) is kept
+
+
+def test_update_leaves_a_section_we_never_filled(tmp_path: Path):
+    registry = Registry()
+    context_only = [{"land_id": "P1"}]
+    _run(tmp_path, registry, _with(_event(1), cs_infestation_details=context_only))
+    registry.intakes["sub-1"]["sections"]["infestation"] = [{"pest_name": "entered by staff"}]
+    _run(tmp_path, registry, _with(_event(2), cs_infestation_details=context_only))
+    assert registry.intakes["sub-1"]["sections"]["infestation"] == [{"pest_name": "entered by staff"}]
+
+
+def test_state_written_without_section_list_still_loads(tmp_path: Path):
+    event = _event(1)
+    path = tmp_path / "sowing" / "rec-1.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({"record_version": 1, "event_id": "e", "state": "draft"}), encoding="utf-8")
+    assert RecordLedger(tmp_path).load(event).optional_sections == []

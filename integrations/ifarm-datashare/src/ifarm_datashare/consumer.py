@@ -11,6 +11,7 @@ from typing import Any
 
 from .audit import Auditor, FormCatalog
 from .config import AppConfig
+from .locking import exclusive
 from .models import DatashareEvent
 from .populate import EventPopulator
 from .registry_intake import (
@@ -34,16 +35,17 @@ def process_payload(
 ) -> bool:
     """Parse one message, store if new."""
     event = DatashareEvent.from_dict(payload)
-    result = store.save(event)
-    if populator is not None:
-        pop_result = populator.populate(event, require_approval=require_approval)
-        if pop_result.created:
-            logger.info(
-                "populated mode=%s event_id=%s path=%s",
-                pop_result.mode,
-                pop_result.event_id,
-                pop_result.path,
-            )
+    with exclusive(store.directory / ".lock"):
+        result = store.save(event)
+        if populator is not None:
+            pop_result = populator.populate(event, require_approval=require_approval)
+            if pop_result.created:
+                logger.info(
+                    "populated mode=%s event_id=%s path=%s",
+                    pop_result.mode,
+                    pop_result.event_id,
+                    pop_result.path,
+                )
     return result.created
 
 

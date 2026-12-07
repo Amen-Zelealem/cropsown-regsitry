@@ -10,12 +10,13 @@ from .models import DatashareEvent
 from .audit import Auditor
 from .records import RecordLedger, RecordState
 from .registry_intake import (
+    OPTIONAL_SECTIONS_BY_SHARE_ID,
     RegistryApiError,
     RegistryIntakeSubmitter,
     SubmitResult,
     farmer_identity_issue,
 )
-from .values import Translation, apply_value_maps
+from .values import Translation, apply_value_maps, fill_production_season
 
 logger = logging.getLogger(__name__)
 
@@ -87,7 +88,9 @@ class EventPopulator:
             return self._delete(event, known, applied, held, draft)
 
         if submitter is not None:
-            event, translations = apply_value_maps(event, submitter.config.value_maps)
+            event, translations = apply_value_maps(
+                fill_production_season(event), submitter.config.value_maps
+            )
 
         issue = farmer_identity_issue(event)
         resolved = False
@@ -156,8 +159,7 @@ class EventPopulator:
 
     def _submit(self, received, event, translations, **kwargs) -> SubmitResult:
         if event.record_id and "submission_id" not in kwargs:
-            # Remember a new intake at once: if a later step is refused, the next
-            # attempt must update it, not create a second one.
+            # Remember it at once, so a later refusal cannot lead to a second intake.
             kwargs["on_created"] = lambda submission_id, root_id: self.ledger.save(
                 event, RecordState(event.record_version, event.event_id, "draft", submission_id, root_id)
             )
@@ -234,6 +236,7 @@ class EventPopulator:
         self.ledger.save(event, RecordState(
             event.record_version, event.event_id, "final",
             submitted.submission_id, submitted.root_id, farmer,
+            _filled_sections(event, submitted, existing),
         ))
         if existing is not None and existing.event_id != event.event_id:
             self._drop_notes(event, existing.event_id)
@@ -252,6 +255,7 @@ class EventPopulator:
         self.ledger.save(event, RecordState(
             event.record_version, event.event_id, "draft",
             submitted.submission_id, submitted.root_id, farmer_included,
+            _filled_sections(event, submitted, existing),
         ))
         if existing is not None and existing.event_id != event.event_id:
             self._drop_notes(event, existing.event_id)
@@ -280,6 +284,7 @@ class EventPopulator:
         self.ledger.save(event, RecordState(
             event.record_version, event.event_id, "final",
             submitted.submission_id, submitted.root_id, True,
+            _filled_sections(event, submitted, self.ledger.load(event)),
         ))
         payload = self._payload_for(event, "direct")
         payload["submission_id"] = submitted.submission_id
@@ -373,7 +378,20 @@ def _target(existing: RecordState | None) -> dict[str, str]:
     """submit_event arguments that make it update an existing intake."""
     if existing is None:
         return {}
-    return {"submission_id": existing.submission_id, "root_id": existing.root_id}
+    return {
+        "submission_id": existing.submission_id,
+        "root_id": existing.root_id,
+        "filled_before": frozenset(existing.optional_sections),
+    }
+
+
+def _filled_sections(event, submitted: SubmitResult, existing: RecordState | None) -> list[str]:
+    """Optional sections of the intake that hold rows we sent."""
+    before = set(existing.optional_sections) if existing else set()
+    return sorted(
+        key for key in OPTIONAL_SECTIONS_BY_SHARE_ID.get(event.share_id, ())
+        if (submitted.sent[key] if key in submitted.sent else key in before)
+    )
 
 
 def _read_json(path: Path) -> dict | None:

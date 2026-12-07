@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from .models import DatashareEvent
@@ -16,6 +16,7 @@ class RecordState:
     submission_id: str | None = None
     root_id: str | None = None
     farmer_included: bool = False
+    optional_sections: list[str] = field(default_factory=list)  # the ones we filled
 
     def supersedes(self, event: DatashareEvent) -> bool:
         """True when the event is older than what was already applied."""

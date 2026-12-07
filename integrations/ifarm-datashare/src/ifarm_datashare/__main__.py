@@ -80,7 +80,9 @@ def retry_pending(pipeline: Pipeline) -> int:
     counts: Counter[str] = Counter()
 
     for path in sorted(approval_dir.glob("*/*.json")):
-        note = json.loads(path.read_text(encoding="utf-8"))
+        note = _read_pending(path)
+        if note is None:
+            continue
         if note.get("mode") != "held":
             continue
         message = pipeline.store.load(str(note.get("event_id")))
@@ -92,7 +94,9 @@ def retry_pending(pipeline: Pipeline) -> int:
 
     failed_dir = pipeline.dead_letters.directory
     for path in sorted(failed_dir.glob("*/*.json")):
-        record = json.loads(path.read_text(encoding="utf-8"))
+        record = _read_pending(path)
+        if record is None:
+            continue
         message = record.get("message")
         if not isinstance(message, dict):
             logging.error("not a readable event, fix it by hand: %s", path)
@@ -101,7 +105,9 @@ def retry_pending(pipeline: Pipeline) -> int:
         counts[_retry_one(pipeline, message, path)] += 1
 
     for path in sorted(pipeline.populator.drafts_directory.glob("*/*.json")):
-        note = json.loads(path.read_text(encoding="utf-8"))
+        note = _read_pending(path)
+        if note is None:
+            continue
         message = pipeline.store.load(str(note.get("event_id")))
         if message is None:
             logging.error("draft event not in the event store event_id=%s", note.get("event_id"))
@@ -111,6 +117,14 @@ def retry_pending(pipeline: Pipeline) -> int:
 
     print("retry: " + ", ".join(f"{k}={v}" for k, v in sorted(counts.items())) if counts else "retry: nothing pending")
     return 1 if counts["registry_unavailable"] else 0
+
+
+def _read_pending(path: Path) -> dict | None:
+    """A pending file, or None when the running consumer has just removed it."""
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
 
 
 def _retry_one(pipeline: Pipeline, message: dict, path: Path) -> str:

@@ -95,7 +95,7 @@ def _populator(tmp_path: Path, submitter) -> EventPopulator:
         ([{"farmer_id": "FR-000000000001", "fayda_fin": "123456789012"}], None),
         ([{"farmer_id": None, "fayda_fan_id": "1234567890123456"}], "farmer_id_missing"),
         ([{"farmer_id": "  ", "fayda_fan_id": "1234567890123456"}], "farmer_id_missing"),
-        ([{"farmer_id": "FR-000000000001", "fayda_fan_id": None}], "fayda_id_missing"),
+        ([{"farmer_id": "FR-000000000001", "fayda_fan_id": None}], None),
         ([], "farmer_lookup_missing"),
         (None, "farmer_lookup_missing"),
     ],
