@@ -1,0 +1,14 @@
+# Stored events, held events, drafts, failed messages and the audit log.
+# Losing this volume loses every held event and draft that `retry` would complete.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ifarm-datashare-data
+  labels:
+    app.kubernetes.io/name: ifarm-datashare
+spec:
+  accessModes: ["ReadWriteOnce"]
+  # storageClassName: <class>   # leave unset to use the cluster default
+  resources:
+    requests:
+      storage: 5Gi

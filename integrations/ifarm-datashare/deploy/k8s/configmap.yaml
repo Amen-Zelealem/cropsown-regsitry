@@ -1,0 +1,112 @@
+# The consumer's config.yaml. No secrets here: the Kafka password and the Keycloak client
+# secret come from the ifarm-datashare-secrets Secret as environment variables.
+# Fill in every <...> value. After changing it, bump config-revision in deployment.yaml.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ifarm-datashare-config
+  labels:
+    app.kubernetes.io/name: ifarm-datashare
+data:
+  config.yaml: |
+    kafka:
+      # Staging broker below. For production ask the iFarm team for the host, CA and credentials.
+      bootstrap_servers: "ifarm-staging-datashare.ati.gov.et:9094"
+      security_protocol: "SASL_SSL"
+      sasl_mechanism: "SCRAM-SHA-512"
+      username: "partner-crpswnreg"
+      ssl_ca_location: "/etc/ifarm-datashare/cert/ifarm-ca.pem"
+      topic: "datashare.crpswnreg.farm-management.v1"
+      group_id: "datashare.crpswnreg.intakes"
+      # earliest = the first start processes the topic's whole history; latest = only new events.
+      auto_offset_reset: "earliest"
+
+    store:
+      directory: "/data/events"
+
+    processing:
+      approval_directory: "/data/approval_queue"
+      direct_directory: "/data/direct_applied"
+      failed_directory: "/data/failed"
+      drafts_directory: "/data/drafts"
+      audit_directory: "/data/audit"
+
+    registry_api:
+      enabled: true
+      # Base URL the staff API serves /intake-form-data/... and /oan/farmer-reference/resolve under.
+      # In-cluster service is best, e.g. http://<staff-api-service>.crop.svc.cluster.local  (no trailing slash)
+      base_url: "<staff-api-base-url>"
+      sender_app_mnemonic: "ifarm-datashare"
+      timeout_seconds: 20
+      retry_attempts: 3
+      # Fill a missing Farmer ID from the Fayda ID via POST /oan/farmer-reference/resolve.
+      farmer_lookup: true
+      # Still no Farmer ID: draft = save the intake without the Farmer section (completed by `retry`);
+      # hold = keep the event on the volume only until `retry`.
+      missing_farmer_id: draft
+      finalize: true
+      auth:
+        # Same Keycloak realm as the staff API, e.g. https://keycloak.development.oanstaging.com/realms/staff/protocol/openid-connect/token
+        token_url: "<keycloak-base-url>/realms/staff/protocol/openid-connect/token"
+        client_id: "ifarm-datashare"
+      bearer_token: ""
+      value_maps:
+        fertilizer_type: {Urea: UREA}
+        commodity: {Tef: "6"}
+      # Form and register IDs as seeded by the registry metadata. Check them if the environment was seeded differently.
+      form_mapping:
+        planning:
+          form_id: "5bf0068c-ce19-46f8-874c-7147997f793b"
+          register_id: "6b06a95a-9a6c-5a33-a33d-c1625716c59c"
+          sections:
+            crop_farmer_lookup:
+              section_id: "crop_farmer_lookup"
+              section_register_id: "6b06a95a-9a6c-5a33-a33d-c1625716c59c"
+            cs_intake_season:
+              section_id: "cropsown_intake_season_section_01"
+              section_register_id: "6b06a95a-9a6c-5a33-a33d-c1625716c59c"
+            cs_planning_details:
+              section_id: "cropsown_planning_details_section_01"
+              section_register_id: "0c0343ca-bac1-5c41-ae5d-72476fa21033"
+        cultivation:
+          form_id: "6be15ab9-0f1b-4c38-995f-395d52a1b17a"
+          register_id: "6b06a95a-9a6c-5a33-a33d-c1625716c59c"
+          sections:
+            crop_farmer_lookup:
+              section_id: "crop_farmer_lookup"
+              section_register_id: "6b06a95a-9a6c-5a33-a33d-c1625716c59c"
+            cs_common_intake_season:
+              section_id: "cropsown_common_intake_season_section_01"
+              section_register_id: "6b06a95a-9a6c-5a33-a33d-c1625716c59c"
+            cs_cultivation_details:
+              section_id: "cropsown_cultivation_details_section_01"
+              section_register_id: "c9ee1d48-93b5-52d5-a8fc-280266a39c10"
+        sowing:
+          form_id: "4a7c2c98-0ffb-41d8-8fea-f22349823675"
+          register_id: "6b06a95a-9a6c-5a33-a33d-c1625716c59c"
+          sections:
+            crop_farmer_lookup:
+              section_id: "crop_farmer_lookup"
+              section_register_id: "6b06a95a-9a6c-5a33-a33d-c1625716c59c"
+            cs_common_intake_season:
+              section_id: "cropsown_common_intake_season_section_01"
+              section_register_id: "6b06a95a-9a6c-5a33-a33d-c1625716c59c"
+            cs_sowing_details:
+              section_id: "cropsown_sowing_details_section_01"
+              section_register_id: "ee41a5f0-a5b6-5a9c-a853-f5c728e4d4b2"
+        harvesting:
+          form_id: "52150a37-153d-496d-9cd9-2a3815d6e13b"
+          register_id: "6b06a95a-9a6c-5a33-a33d-c1625716c59c"
+          sections:
+            crop_farmer_lookup:
+              section_id: "crop_farmer_lookup"
+              section_register_id: "6b06a95a-9a6c-5a33-a33d-c1625716c59c"
+            cs_common_intake_season:
+              section_id: "cropsown_common_intake_season_section_01"
+              section_register_id: "6b06a95a-9a6c-5a33-a33d-c1625716c59c"
+            cs_harvest_details:
+              section_id: "cropsown_harvest_details_section_01"
+              section_register_id: "c40d0a7c-9f31-5c89-9743-e83d6d6c7683"
+
+    logging:
+      level: "INFO"

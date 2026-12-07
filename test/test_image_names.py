@@ -29,7 +29,7 @@ class ImageNameTests(unittest.TestCase):
 
     def test_other_images_carry_no_platform_version(self):
         self.assertEqual(image_names.repository("registry-connector"), "eoan/cropsown-registry/registry-connector-api")
-        for image in ("registry-connector-api", "registry-connector-ui", "dashboard-api", "dashboard-ui"):
+        for image in ("registry-connector-api", "registry-connector-ui", "dashboard-api", "dashboard-ui", "ifarm-datashare"):
             self.assertEqual(image_names.repository(image), "eoan/cropsown-registry/" + image)
 
     def test_an_unknown_image_has_no_name(self):

@@ -9,3 +9,9 @@ ui/staff-ui/.app
 ui/staff-ui/node_modules
 helm/**/charts
 docs/refactor/evidence
+integrations/ifarm-datashare/.venv
+integrations/ifarm-datashare/ifarmvenv
+integrations/ifarm-datashare/data
+integrations/ifarm-datashare/cert
+integrations/ifarm-datashare/config.yaml
+integrations/ifarm-datashare/config.local.yaml

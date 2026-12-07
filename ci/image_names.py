@@ -35,7 +35,7 @@ LEGACY_PATH = "openg2p/cropsown-registry"
 PLATFORM_IMAGES = ("staff-api", "partner-api", "celery", "db-seed", "sanity-tests", "staff-ui")
 # The images built here that are not platform roles. The connector API image (docker/registry-connector) is published
 # as registry-connector-api, beside registry-connector-ui, as OpenG2P names the connector's images.
-OTHER_IMAGES = ("registry-connector-api", "registry-connector-ui", "dashboard-api", "dashboard-ui")
+OTHER_IMAGES = ("registry-connector-api", "registry-connector-ui", "dashboard-api", "dashboard-ui", "ifarm-datashare")
 RENAMED = {"registry-connector": "registry-connector-api"}
 VERSION = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)")
 LINE = re.compile(r"""^(?P<key>[A-Za-z][A-Za-z0-9_]*)\s*:\s*(?P<value>"[^"]*"|'[^']*'|[^#\s]+)\s*(?:#.*)?$""")

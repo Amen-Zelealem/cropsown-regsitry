@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import json
 import logging
-import time
+import signal
+import threading
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -210,21 +211,40 @@ def run_forever(config: AppConfig) -> None:
         "enabled" if pipeline.registry_enabled else "disabled",
     )
 
+    stop = threading.Event()
+
+    def request_stop(signum, _frame):
+        logger.info("%s received: stopping after the current message", signal.Signals(signum).name)
+        stop.set()
+
+    signal.signal(signal.SIGTERM, request_stop)
+    signal.signal(signal.SIGINT, request_stop)
     try:
-        consume_loop(consumer, pipeline, sleep=time.sleep)
-    except KeyboardInterrupt:
-        logger.info("stopped by user")
+        consume_loop(consumer, pipeline, sleep=stop.wait, stop=stop)
     finally:
         consumer.close()
+        logger.info("stopped")
 
 
-def consume_loop(consumer, pipeline: Pipeline, *, sleep, max_messages: int | None = None) -> None:
-    """Poll, apply and commit in order; a message is committed only once handled."""
+def consume_loop(
+    consumer,
+    pipeline: Pipeline,
+    *,
+    sleep,
+    max_messages: int | None = None,
+    stop: threading.Event | None = None,
+) -> None:
+    """Poll, apply and commit in order; a message is committed only once handled.
+
+    ``stop`` is checked only between messages, so a message being applied is never cut
+    off halfway (a half-applied message would be submitted again on restart).
+    """
     from confluent_kafka import TopicPartition
 
+    stop = stop or threading.Event()
     failures: dict[tuple[str, int, int], int] = {}
     handled = 0
-    while max_messages is None or handled < max_messages:
+    while not stop.is_set() and (max_messages is None or handled < max_messages):
         msg = consumer.poll(1.0)
         if msg is None:
             continue
