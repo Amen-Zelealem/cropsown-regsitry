@@ -23,7 +23,7 @@ $watchRoots = @(
     (Join-Path $PSScriptRoot "data\approval_queue"),
     (Join-Path $PSScriptRoot "data\failed"),
     (Join-Path $PSScriptRoot "data\drafts"),
-    (Join-Path $PSScriptRoot "dataeview")
+    (Join-Path $PSScriptRoot "data\review")
 ) | ForEach-Object {
     New-Item -ItemType Directory -Force -Path $_ | Out-Null
     $_
