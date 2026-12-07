@@ -214,9 +214,10 @@ def _lookup_section():
     return ui
 
 
-def test_the_farmer_lookup_section_requires_the_farmer_id_and_one_fayda_id():
+def test_the_farmer_lookup_section_requires_the_farmer_id_and_an_optional_fayda_id():
     lookup = _lookup_section()
-    assert problems(lookup, {}, messages={}) == ["Farmer lookup: fill in Farmer ID, Fayda ID (FAN or FIN)"]
+    assert problems(lookup, {}, messages={}) == ["Farmer lookup: fill in Farmer ID"]
+    assert problems(lookup, {"farmer_id": "FR-000000000001"}, messages={}) == []
     assert problems(lookup, {"farmer_id": "FR-000000000001", "fayda_id": "001234567890"}, messages={}) == []
     stored = {"farmer_id": "FR-000000000001", "fayda_fin": "001234567890"}
     assert problems(lookup, stored, messages={}) == []

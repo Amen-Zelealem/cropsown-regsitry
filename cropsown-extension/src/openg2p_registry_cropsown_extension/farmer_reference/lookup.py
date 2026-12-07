@@ -171,8 +171,14 @@ class FarmerLookup:
         if record_status not in SOURCE_STATUSES:
             raise FarmerReferenceError("FARMER_REFERENCE_INVALID_SOURCE_STATUS")
         declared = intake_identity({"farmer_id": farmer_id, "fayda_fan_id": uid, "fayda_fin": fin})
-        identifier_field = "fayda_fan_id" if declared.get("fayda_fan_id") else "fayda_fin"
-        identifier = declared[identifier_field]
+        if declared.get("fayda_fan_id"):
+            identifier_field, identifier = "fayda_fan_id", declared["fayda_fan_id"]
+        elif declared.get("fayda_fin"):
+            identifier_field, identifier = "fayda_fin", declared["fayda_fin"]
+        else:
+            # Farmer-ID-only lookup: the consent subject is the Farmer ID itself,
+            # as subject type "farmer_id" (the type the CM partner policy allows).
+            identifier_field, identifier = "farmer_id", declared["farmer_id"]
         cfg = self.config
         now = now or datetime.now(timezone.utc)
         timestamp = now.isoformat()
@@ -206,9 +212,11 @@ class FarmerLookup:
         if source_record_id:
             # Same immutable source person; approval may have rotated its ID.
             query[self.contract.source_query_field] = {"$eq": source_record_id}
-        else:
-            field = self.contract.uid_query_field if identifier_field == "fayda_fan_id" else self.contract.fin_query_field
-            query[field] = {"$eq": identifier}
+        elif identifier_field == "fayda_fan_id":
+            query[self.contract.uid_query_field] = {"$eq": identifier}
+        elif identifier_field == "fayda_fin":
+            query[self.contract.fin_query_field] = {"$eq": identifier}
+        # Farmer-ID-only: functional_record_id is already in the query.
         return {"signature": detached_sign(canonical({"header": header, "message": message}),
                     cfg.signing_key, cfg.algorithm, cfg.signing_kid), "header": header, "message": message}
 

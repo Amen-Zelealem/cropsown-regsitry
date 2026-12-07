@@ -52,6 +52,12 @@ def test_every_declared_identity_must_match_approved_source():
     )
 
 
+def test_an_empty_declaration_matches_no_farmer():
+    profile = {"farmer_id": FARMER, "fayda_fin": FIN, "fayda_fan_id": FAN}
+    assert not p.matches_declared_identity({}, profile)
+    assert not p.matches_declared_identity({"farmer_id": "", "fayda_fin": None}, profile)
+
+
 def test_fin_allowlist_cannot_copy_source_business_or_grants():
     assert p.local_profile(
         {"approved_fin": FIN, "roles": ["admin"], "head_count": 42}

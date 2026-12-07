@@ -16,7 +16,7 @@ from sqlalchemy import select, text
 from .lookup import VerifiedFarmer
 from .models import FarmerReference, FarmerReferenceRequest, FarmerSubmissionDependency, FarmerWorkflowOutbox
 from .profile import (FarmerReferenceError, reference_identity, intake_identity, matches_declared_identity,
-                      model_identity, PHOTO_DOCUMENT_FIELD, PHOTO_FIELD, PROFILE_FIELDS)
+                      model_identity, same_identifier_kind, PHOTO_DOCUMENT_FIELD, PHOTO_FIELD, PROFILE_FIELDS)
 
 
 def _json_profile(profile: dict) -> dict:
@@ -134,7 +134,7 @@ class OnboardingService:
                 raise FarmerReferenceError("FARMER_REFERENCE_SOURCE_ID_MISMATCH")
             source_identifier = reference_identity(source.profile, preferred_identifier=reference.uid)[1]
             if (reference.state != "APPROVED" and reference.uid != source_identifier
-                    and len(reference.uid) == len(source_identifier)):
+                    and same_identifier_kind(reference.uid, source_identifier)):
                 raise FarmerReferenceError("FARMER_REFERENCE_PENDING_IDENTITY_CHANGED")
             return reference
         if not allow_create:
@@ -143,9 +143,11 @@ class OnboardingService:
         # Existing approved references can be adopted only by this verified exact
         # pair. Never pick an arbitrary row when identities are ambiguous.
         Farmer = self.farmer_model
-        identity_column = Farmer.fayda_fin if len(uid) == 12 else Farmer.fayda_fan_id
-        rows = (await session.execute(select(Farmer).where(
-            (Farmer.farmer_id == farmer_id) | (identity_column == uid)).with_for_update())).scalars().all()
+        match = Farmer.farmer_id == farmer_id
+        if uid:
+            identity_column = Farmer.fayda_fin if len(uid) == 12 else Farmer.fayda_fan_id
+            match = match | (identity_column == uid)
+        rows = (await session.execute(select(Farmer).where(match).with_for_update())).scalars().all()
         local_id = None
         if rows:
             refusal = existing_farmer_refusal(rows, farmer_id, uid)
@@ -167,7 +169,7 @@ class OnboardingService:
         if reference.state == "REJECTED":
             raise FarmerReferenceError("FARMER_REFERENCE_DEPENDENCY_REJECTED")
         source_identifier = reference_identity(source.profile, preferred_identifier=reference.uid)[1]
-        if reference.uid != source_identifier and len(reference.uid) == len(source_identifier):
+        if reference.uid != source_identifier and same_identifier_kind(reference.uid, source_identifier):
             raise FarmerReferenceError("FARMER_REFERENCE_LOCAL_IDENTITY_UPDATE_REQUIRED")
         # An alternate FIN/FAN kind may identify the same immutable source
         # person. Reuse its existing approved/pending reference without changing
@@ -203,7 +205,7 @@ class OnboardingService:
         if reference.state == "REJECTED":
             raise FarmerReferenceError("FARMER_REFERENCE_DEPENDENCY_REJECTED")
         source_identifier = reference_identity(source.profile, preferred_identifier=reference.uid)[1]
-        if reference.uid != source_identifier and len(reference.uid) == len(source_identifier):
+        if reference.uid != source_identifier and same_identifier_kind(reference.uid, source_identifier):
             raise FarmerReferenceError("FARMER_REFERENCE_LOCAL_IDENTITY_UPDATE_REQUIRED")
         await self._open_add_request(session, reference, source, requester)
         await session.flush()

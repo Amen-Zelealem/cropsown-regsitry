@@ -240,6 +240,14 @@ def test_farmer_lookup_refuses_a_fayda_id_that_is_neither_fan_nor_fin(typed):
     assert "fayda_fan_id" not in record and "fayda_fin" not in record
 
 
+@pytest.mark.parametrize("blank", ["", "  ", None])
+def test_a_blank_fayda_box_clears_the_stored_fan_and_fin(blank):
+    for prefix in ("", "register."):
+        record = {prefix + "farmer_id": "FR-000000000001", prefix + "fayda_id": blank}
+        assert rules.clean_records([record]) == []
+        assert record[prefix + "fayda_fan_id"] is None and record[prefix + "fayda_fin"] is None
+
+
 def test_farmer_lookup_needs_both_fields_and_says_so_in_plain_words():
     problems = rules.clean_records([{"farmer_id": " ", "fayda_id": ""}])
     assert sorted(problem.key for problem in problems) == ["validation_rule_farmer_id_required", "validation_rule_fayda_one_of"]

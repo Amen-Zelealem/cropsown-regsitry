@@ -55,16 +55,11 @@ async def resolve_or_wait(session, submission, row, *, lookup=None, interactive=
         # before retaining the pending marker in the caller's native transaction.
         async with session.begin_nested():
             client = lookup or configured_lookup()
-            if declared.get("fayda_fin"):
-                source = await client.lookup(
-                    declared.get("farmer_id"),
-                    declared.get("fayda_fan_id"),
-                    fin=declared["fayda_fin"],
-                )
-            else:
-                source = await client.lookup(
-                    declared.get("farmer_id"), declared["fayda_fan_id"]
-                )
+            source = await client.lookup(
+                declared.get("farmer_id"),
+                declared.get("fayda_fan_id"),
+                fin=declared.get("fayda_fin"),
+            )
             if not matches_declared_identity(declared, source.profile):
                 raise FarmerReferenceError("FARMER_REFERENCE_IDENTITY_MISMATCH")
             reference = await onboarding_service().ensure_dependency(

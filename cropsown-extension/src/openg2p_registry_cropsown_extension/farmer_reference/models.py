@@ -18,7 +18,8 @@ class FarmerReference(BaseORMModel):
     source_system: Mapped[str] = mapped_column(String, nullable=False)
     source_record_id: Mapped[str] = mapped_column(String, nullable=False)
     farmer_id: Mapped[str] = mapped_column(String, nullable=False)
-    uid: Mapped[str] = mapped_column(String, nullable=False)
+    # NULL when the source farmer has no Fayda ID (Farmer-ID-only reference).
+    uid: Mapped[str | None] = mapped_column(String, nullable=True)
     local_farmer_id: Mapped[str] = mapped_column(String, nullable=False, unique=True)
     applied_version: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
     state: Mapped[str] = mapped_column(String, nullable=False, default="PENDING")

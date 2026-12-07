@@ -28,7 +28,7 @@ SELECT register_id, 'crop_farmer_lookup', section_register_id, FALSE,
              "widget-data-validation": {"pattern": "^\\s*FR-(?:[0-9]{10}|[0-9]{12})\\s*$", "patternMessage": "validation_farmer_id"}}]},
           {"panel-id": "crop_farmer_lookup_fayda_id", "panel-orientation": "vertical", "widgets": [
             {"widget": "text", "widget-id": "fayda_id", "widget-type": "input",
-             "widget-label": "Fayda ID (FAN or FIN)", "widget-readonly": false, "widget-required": true,
+             "widget-label": "Fayda ID (FAN or FIN)", "widget-readonly": false, "widget-required": false,
              "widget-data-path": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.fayda_id",
              "widget-data-placeholder": "16-digit FAN or 12-digit FIN",
              "widget-data-validation": {"pattern": "^\\s*(?:[0-9]{12}|[0-9](?:\\s*[0-9]){15})\\s*$", "patternMessage": "validation_fayda_id"}}]}]}]}'::jsonb

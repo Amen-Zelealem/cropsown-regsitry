@@ -374,10 +374,7 @@ class ReferenceIntakeService(FaydaIdMixin, RequiredFieldsMixin, DirectApprovalCl
             return None  # the missing ID is reported with the other missing fields
         try:
             client = configured_lookup()
-            if declared.get("fayda_fin"):
-                call = client.lookup(declared["farmer_id"], declared.get("fayda_fan_id"), fin=declared["fayda_fin"])
-            else:
-                call = client.lookup(declared["farmer_id"], declared["fayda_fan_id"])
+            call = client.lookup(declared["farmer_id"], declared.get("fayda_fan_id"), fin=declared.get("fayda_fin"))
             # httpx times each phase, not the whole call: bound the whole lookup.
             seconds = getattr(getattr(client, "config", None), "timeout_seconds", None) or 8.0
             source = await asyncio.wait_for(call, seconds)
@@ -639,7 +636,8 @@ class ReferenceIngestionService(G2PChangeRequestWorkerService):
         if client.config.source_id != reference.source_system:
             raise FarmerReferenceError("FARMER_REFERENCE_SOURCE_ID_MISMATCH")
         # Notification demographic values are deliberately not read.
-        lookup_identifier = (notification_pair[1] if len(notification_pair[1]) == 12 and len(reference.uid) == 16
+        notified = notification_pair[1]
+        lookup_identifier = (notified if notified and len(notified) == 12 and reference.uid and len(reference.uid) == 16
                              else reference.uid)
         try:
             current = await client.lookup_current(reference.farmer_id, lookup_identifier, reference.source_record_id)
@@ -710,12 +708,13 @@ async def first_reference_from_notice(session, notification_pair, created_by):
         FarmerReference.farmer_id == farmer_id))).scalar_one_or_none()
     if reference is not None and reference.state == "PENDING" and reference.pending_add_request_id:
         return await native_request(session, reference.pending_add_request_id)
-    declared = ({"farmer_id": farmer_id, "fayda_fin": identifier} if len(identifier) == 12
-                else {"farmer_id": farmer_id, "fayda_fan_id": identifier})
-    if declared.get("fayda_fin"):
-        source = await client.lookup(farmer_id, None, fin=declared["fayda_fin"])
+    if not identifier:
+        declared = {"farmer_id": farmer_id}
+    elif len(identifier) == 12:
+        declared = {"farmer_id": farmer_id, "fayda_fin": identifier}
     else:
-        source = await client.lookup(farmer_id, declared["fayda_fan_id"])
+        declared = {"farmer_id": farmer_id, "fayda_fan_id": identifier}
+    source = await client.lookup(farmer_id, declared.get("fayda_fan_id"), fin=declared.get("fayda_fin"))
     if not matches_declared_identity(declared, source.profile):
         raise FarmerReferenceError("FARMER_REFERENCE_IDENTITY_MISMATCH")
     async with session.begin_nested():

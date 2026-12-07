@@ -133,8 +133,8 @@ def intake_identity(record: Mapping, *, required=True, require_farmer=False) -> 
         value = record.get(field)
         if value is not None and (not isinstance(value, str) or value.strip()):
             result[field] = normalizer(value)
-    if required and not (result.get("fayda_fan_id") or result.get("fayda_fin")):
-        raise FarmerReferenceError("Fayda ID: enter the 16-digit FAN or the 12-digit FIN")
+    if required and not (result.get("fayda_fan_id") or result.get("fayda_fin") or result.get("farmer_id")):
+        raise FarmerReferenceError("Enter the Farmer ID, the 16-digit FAN or the 12-digit FIN")
     if require_farmer and not result.get("farmer_id"):
         raise FarmerReferenceError("FARMER_REFERENCE_SOURCE_IDENTITY_REQUIRED")
     return result
@@ -152,8 +152,17 @@ def reference_identity(record: Mapping, *, preferred_identifier=None) -> tuple[s
     return values["farmer_id"], identifier
 
 
+def same_identifier_kind(a: str | None, b: str | None) -> bool:
+    """Both are Fayda IDs of the same kind (FIN 12 / FAN 16). A farmer without
+    any Fayda ID has None here, which is never the same kind as anything."""
+    return bool(a) and bool(b) and len(a) == len(b)
+
+
 def matches_declared_identity(declared: Mapping, approved: Mapping) -> bool:
-    wanted = intake_identity(declared)
+    wanted = intake_identity(declared, required=False)
+    if not wanted:
+        # Nothing declared identifies nobody, not every farmer.
+        return False
     actual = intake_identity(approved, require_farmer=True)
     return all(actual.get(field) == value for field, value in wanted.items())
 
@@ -278,6 +287,11 @@ def merge_profile(approved: Mapping, proposed: Mapping) -> dict:
     result.update(deepcopy(dict(proposed)))
     validate_identity_fields(result)
     reference_identity(result)
+    # A Farmer may have no Fayda ID, but an update never clears one it has
+    # (switching FIN <-> FAN is fine).
+    if (approved.get("fayda_fan_id") or approved.get("fayda_fin")) and not (
+            result.get("fayda_fan_id") or result.get("fayda_fin")):
+        raise FarmerReferenceError("FARMER_REFERENCE_SOURCE_IDENTITY_REQUIRED")
     if any(field in proposed for field in NAME_FIELDS):
         parts = [result.get(field) for field in NAME_FIELDS]
         if any(value is not None and not isinstance(value, str) for value in parts):

@@ -128,6 +128,28 @@ def test_fin_only_query_and_consent_do_not_invent_farmer_id_or_fan(client):
     assert result.profile == {"farmer_id": FARMER, "fayda_fin": FIN}
 
 
+def test_farmer_id_only_query_and_consent_use_the_farmer_id(client):
+    request = client.build_request(FARMER, now=NOW)
+    criteria = request["message"]["search_request"][0]["search_criteria"]
+    query = criteria["query"]["value"]["expression"]["query"]
+    assert query == {
+        "functional_record_id": {"$eq": FARMER},
+        "record_status": {"$eq": "ACTIVE"},
+    }
+    consent = jwt.decode(
+        criteria["authorize"]["consent_jws"],
+        client.config.source_public_key,
+        algorithms=["RS256"],
+        audience=client.config.consent_audience,
+    )
+    # The Consent Manager partner policy lists "farmer_id" as a subject type.
+    assert consent["subject_id"] == {"type": "farmer_id", "value": FARMER}
+    result = client.verify_response(
+        signed(client, request, foundational_id=None), request, FARMER, None, now=NOW
+    )
+    assert result.profile["farmer_id"] == FARMER
+
+
 def test_legacy_fan_response_and_query_are_unchanged(client):
     request = client.build_request(FARMER, FAN, now=NOW)
     result = client.verify_response(
