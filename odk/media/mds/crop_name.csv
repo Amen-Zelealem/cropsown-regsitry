@@ -1,61 +1,61 @@
 name,label,category,category_label
-CROP_TEFF,Teff,CROPCAT_CEREAL,Cereals
-CROP_QUINOA,Quinoa,CROPCAT_CEREAL,Cereals
-CROP_BREAD_WHEAT,Bread wheat,CROPCAT_CEREAL,Cereals
-CROP_DURUM_WHEAT,Durum wheat,CROPCAT_CEREAL,Cereals
-CROP_TRITICALE,Triticale,CROPCAT_CEREAL,Cereals
-CROP_EMMER_WHEAT,Emmer wheat,CROPCAT_CEREAL,Cereals
-CROP_BUCKWHEAT,Buckwheat,CROPCAT_CEREAL,Cereals
-CROP_BARLEY,Barley,CROPCAT_CEREAL,Cereals
-CROP_MALT_BARLEY,Malt barley,CROPCAT_CEREAL,Cereals
-CROP_SORGHUM,Sorghum,CROPCAT_CEREAL,Cereals
-CROP_FINGER_MILLET,Finger millet,CROPCAT_CEREAL,Cereals
-CROP_PEARL_MILLET,Pearl millet,CROPCAT_CEREAL,Cereals
-CROP_FOXTAIL_MILLET,Foxtail millet,CROPCAT_CEREAL,Cereals
-CROP_MAIZE,Maize,CROPCAT_CEREAL,Cereals
-CROP_RICE,Rice,CROPCAT_CEREAL,Cereals
-CROP_FABA_BEAN,Faba bean,CROPCAT_FOOD_LEGUME,Food legumes
-CROP_CHICKPEA,Chickpea,CROPCAT_FOOD_LEGUME,Food legumes
-CROP_LENTIL,Lentil,CROPCAT_FOOD_LEGUME,Food legumes
-CROP_FIELD_PEA,Field pea,CROPCAT_FOOD_LEGUME,Food legumes
+teff,Teff,cereals,Cereals
+CROP_QUINOA,Quinoa,cereals,Cereals
+CROP_BREAD_WHEAT,Bread wheat,cereals,Cereals
+CROP_DURUM_WHEAT,Durum wheat,cereals,Cereals
+CROP_TRITICALE,Triticale,cereals,Cereals
+CROP_EMMER_WHEAT,Emmer wheat,cereals,Cereals
+CROP_BUCKWHEAT,Buckwheat,cereals,Cereals
+food_barley,Food Barley,cereals,Cereals
+malt_barley,Malt Barley,cereals,Cereals
+sorghum,Sorghum,cereals,Cereals
+finger_millet,Finger Millet,cereals,Cereals
+CROP_PEARL_MILLET,Pearl millet,cereals,Cereals
+CROP_FOXTAIL_MILLET,Foxtail millet,cereals,Cereals
+maize,Maize (Corn),cereals,Cereals
+rice,Rice,cereals,Cereals
+faba_bean,Faba Bean,CROPCAT_FOOD_LEGUME,Food legumes
+chickpea,Chickpea,CROPCAT_FOOD_LEGUME,Food legumes
+lentil,Lentil,CROPCAT_FOOD_LEGUME,Food legumes
+field_pea,Field Pea,CROPCAT_FOOD_LEGUME,Food legumes
 CROP_DEKOKO,Dekoko,CROPCAT_FOOD_LEGUME,Food legumes
 CROP_COWPEA,Cowpea,CROPCAT_FOOD_LEGUME,Food legumes
-CROP_HARICOT_BEAN,Haricot bean,CROPCAT_FOOD_LEGUME,Food legumes
+haricot_bean,Haricot Bean,CROPCAT_FOOD_LEGUME,Food legumes
 CROP_GRASS_PEA,Grass pea,CROPCAT_FOOD_LEGUME,Food legumes
 CROP_MUNG_BEAN,Mung bean,CROPCAT_FOOD_LEGUME,Food legumes
 CROP_ADZUKI_BEAN,Adzuki bean,CROPCAT_FOOD_LEGUME,Food legumes
 CROP_LIMA_BEAN,Lima bean,CROPCAT_FOOD_LEGUME,Food legumes
 CROP_COMMON_BEAN,Common bean,CROPCAT_FOOD_LEGUME,Food legumes
-CROP_NOUG,Noug,CROPCAT_OILSEED,Oilseeds
-CROP_LINSEED,Linseed,CROPCAT_OILSEED,Oilseeds
-CROP_RAPESEED,Rapeseed,CROPCAT_OILSEED,Oilseeds
-CROP_ETHIOPIAN_MUSTARD,Ethiopian mustard,CROPCAT_OILSEED,Oilseeds
-CROP_SUNFLOWER,Sunflower,CROPCAT_OILSEED,Oilseeds
-CROP_SAFFLOWER,Safflower,CROPCAT_OILSEED,Oilseeds
-CROP_SOYBEAN,Soybean,CROPCAT_OILSEED,Oilseeds
-CROP_SESAME,Sesame,CROPCAT_OILSEED,Oilseeds
-CROP_GROUNDNUT,Groundnut,CROPCAT_OILSEED,Oilseeds
+nug,Nug,oil_seeds,Oil Seeds
+CROP_LINSEED,Linseed,oil_seeds,Oil Seeds
+CROP_RAPESEED,Rapeseed,oil_seeds,Oil Seeds
+CROP_ETHIOPIAN_MUSTARD,Ethiopian mustard,oil_seeds,Oil Seeds
+sunflower,Sunflower,oil_seeds,Oil Seeds
+CROP_SAFFLOWER,Safflower,oil_seeds,Oil Seeds
+soybean,Soybean,oil_seeds,Oil Seeds
+sesame,Sesame,oil_seeds,Oil Seeds
+CROP_GROUNDNUT,Groundnut,oil_seeds,Oil Seeds
 CROP_WINE_GRAPE,Wine grape,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
 CROP_PEACH,Peach,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
-CROP_BANANA,Banana,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
-CROP_MANGO,Mango,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
-CROP_PINEAPPLE,Pineapple,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
-CROP_AVOCADO,Avocado,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
+banana,Banana,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
+mango,Mango,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
+pineapple,Pineapple,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
+avocado,Avocado,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
 CROP_ZIZIPHUS,Ziziphus,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
 CROP_FIG,Fig,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
-CROP_PAPAYA,Papaya,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
+papaya,Papaya,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
 CROP_DATE_PALM,Date palm,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
-CROP_GARLIC,Garlic,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
-CROP_SHALLOT,Shallot,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
-CROP_CARROT,Carrot,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
+garlic,Garlic,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
+shallot,Shallot,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
+carrot,Carrot,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
 CROP_LETTUCE,Lettuce,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
 CROP_SNAP_BEAN,Snap bean,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
 CROP_CAULIFLOWER,Cauliflower,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
 CROP_SNOW_PEA,Snow pea,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
-CROP_PEPPER,Pepper,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
-CROP_TOMATO,Tomato,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
-CROP_ONION,Onion,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
-CROP_CABBAGE,Cabbage,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
+pepper,Pepper,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
+tomato,Tomato,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
+onion,Onion,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
+cabbage,Cabbage,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
 CROP_WATERMELON,Watermelon,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
 CROP_MUSKMELON,Muskmelon,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
 CROP_GREEN_COURGETTE,Green courgette,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
@@ -71,14 +71,14 @@ CROP_PAK_CHOI,Pak choi,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
 CROP_EGGPLANT,Eggplant,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
 CROP_CUCUMBER,Cucumber,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
 CROP_SUMMER_SQUASH,Summer squash,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
-CROP_POTATO,Potato,CROPCAT_ROOT_TUBER,Roots and tubers
-CROP_SWEET_POTATO,Sweet potato,CROPCAT_ROOT_TUBER,Roots and tubers
+potato,Potato,CROPCAT_ROOT_TUBER,Roots and tubers
+sweet_potato,Sweet Potato,CROPCAT_ROOT_TUBER,Roots and tubers
 CROP_RED_BEET,Red beet,CROPCAT_ROOT_TUBER,Roots and tubers
-CROP_TARO,Taro,CROPCAT_ROOT_TUBER,Roots and tubers
-CROP_CASSAVA,Cassava,CROPCAT_ROOT_TUBER,Roots and tubers
-CROP_ENSET,Enset,CROPCAT_ROOT_TUBER,Roots and tubers
-CROP_YAM,Yam,CROPCAT_ROOT_TUBER,Roots and tubers
-CROP_COFFEE,Coffee,CROPCAT_STIMULANT,Stimulant crops
+taro,Taro,CROPCAT_ROOT_TUBER,Roots and tubers
+cassava,Cassava,CROPCAT_ROOT_TUBER,Roots and tubers
+enset,Enset,CROPCAT_ROOT_TUBER,Roots and tubers
+yam,Yam,CROPCAT_ROOT_TUBER,Roots and tubers
+coffee,Coffee,CROPCAT_STIMULANT,Stimulant crops
 CROP_COTTON,Cotton,CROPCAT_INDUSTRIAL,Industrial crops
 CROP_KENAF,Kenaf,CROPCAT_INDUSTRIAL,Industrial crops
 CROP_VERNONIA,Vernonia,CROPCAT_INDUSTRIAL,Industrial crops
@@ -107,20 +107,48 @@ CROP_SAGE,Sage,CROPCAT_SPICE_MEDICINAL_AROMATIC,"Spices, condiments, medicinal a
 CROP_ROSEMARY,Rosemary,CROPCAT_SPICE_MEDICINAL_AROMATIC,"Spices, condiments, medicinal and aromatic plants"
 CROP_LEMON_SCENTED_EUCALYPTUS,Lemon-scented eucalyptus,CROPCAT_SPICE_MEDICINAL_AROMATIC,"Spices, condiments, medicinal and aromatic plants"
 CROP_PALMAROSA,Palmarosa,CROPCAT_SPICE_MEDICINAL_AROMATIC,"Spices, condiments, medicinal and aromatic plants"
-CROP_BLACK_PEPPER,Black pepper,CROPCAT_SPICE_MEDICINAL_AROMATIC,"Spices, condiments, medicinal and aromatic plants"
-CROP_GINGER,Ginger,CROPCAT_SPICE_MEDICINAL_AROMATIC,"Spices, condiments, medicinal and aromatic plants"
-CROP_TURMERIC,Turmeric,CROPCAT_SPICE_MEDICINAL_AROMATIC,"Spices, condiments, medicinal and aromatic plants"
-CROP_CARDAMOM,Cardamom,CROPCAT_SPICE_MEDICINAL_AROMATIC,"Spices, condiments, medicinal and aromatic plants"
+black_pepper,Black Pepper,CROPCAT_SPICE_MEDICINAL_AROMATIC,"Spices, condiments, medicinal and aromatic plants"
+ginger,Ginger,CROPCAT_SPICE_MEDICINAL_AROMATIC,"Spices, condiments, medicinal and aromatic plants"
+turmeric,Turmeric,CROPCAT_SPICE_MEDICINAL_AROMATIC,"Spices, condiments, medicinal and aromatic plants"
+cardamom,Cardamom,CROPCAT_SPICE_MEDICINAL_AROMATIC,"Spices, condiments, medicinal and aromatic plants"
 CROP_VANILLA,Vanilla,CROPCAT_SPICE_MEDICINAL_AROMATIC,"Spices, condiments, medicinal and aromatic plants"
 CROP_CORIANDER,Coriander,CROPCAT_SPICE_MEDICINAL_AROMATIC,"Spices, condiments, medicinal and aromatic plants"
 CROP_BLACK_CUMIN,Black cumin,CROPCAT_SPICE_MEDICINAL_AROMATIC,"Spices, condiments, medicinal and aromatic plants"
 CROP_WHITE_CUMIN,White cumin,CROPCAT_SPICE_MEDICINAL_AROMATIC,"Spices, condiments, medicinal and aromatic plants"
-CROP_FENUGREEK,Fenugreek,CROPCAT_SPICE_MEDICINAL_AROMATIC,"Spices, condiments, medicinal and aromatic plants"
+fenugreek,Fenugreek,CROPCAT_SPICE_MEDICINAL_AROMATIC,"Spices, condiments, medicinal and aromatic plants"
 CROP_BASIL,Basil,CROPCAT_SPICE_MEDICINAL_AROMATIC,"Spices, condiments, medicinal and aromatic plants"
-CROP_KORARIMA,Korarima,CROPCAT_SPICE_MEDICINAL_AROMATIC,"Spices, condiments, medicinal and aromatic plants"
+korerima,Korerima,CROPCAT_SPICE_MEDICINAL_AROMATIC,"Spices, condiments, medicinal and aromatic plants"
 CROP_ROSE,Rose,CROPCAT_SPICE_MEDICINAL_AROMATIC,"Spices, condiments, medicinal and aromatic plants"
 CROP_OTHER,Other,CROPCAT_OTHER,Other
-CROP_OAT,Oat,CROPCAT_CEREAL,Cereals
+CROP_OAT,Oat,cereals,Cereals
 CROP_PIGEON_PEA,Pigeon pea,CROPCAT_FOOD_LEGUME,Food legumes
 CROP_ALFALFA,Alfalfa,CROPCAT_OTHER,Other
 CROP_BRACHIARIA,Brachiaria,CROPCAT_OTHER,Other
+wheat,Wheat,cereals,Cereals
+tea,Tea,vegetables,Vegetables
+cumin,Cumin,vegetables,Vegetables
+CROP_MILLET,Millet,cereals,Cereals
+CROP_FOOD_OAT,Food oat,cereals,Cereals
+CROP_SUMMARSQUASH,Summarsquash,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
+CROP_TREE_LUCERNE,Tree lucerne,CROPCAT_FORAGE_PASTURE,Forage and Pasture Crops
+CROP_ELEPHANT_GRASS,Elephant grass,CROPCAT_FORAGE_PASTURE,Forage and Pasture Crops
+CROP_RHODE,Rhode,CROPCAT_FORAGE_PASTURE,Forage and Pasture Crops
+CROP_PANICUM,Panicum,CROPCAT_FORAGE_PASTURE,Forage and Pasture Crops
+CROP_DOLICOS_LABLAB,Dolicos lablab,CROPCAT_FORAGE_PASTURE,Forage and Pasture Crops
+CROP_PHALARIES,Phalaries,CROPCAT_FORAGE_PASTURE,Forage and Pasture Crops
+CROP_TRIFOLIUM,Trifolium,CROPCAT_FORAGE_PASTURE,Forage and Pasture Crops
+CROP_VETCH,Vetch,CROPCAT_FORAGE_PASTURE,Forage and Pasture Crops
+CROP_COW_PEA_FORAGE,Cow pea,CROPCAT_FORAGE_PASTURE,Forage and Pasture Crops
+CROP_ANDROPOGON,Andropogon,CROPCAT_FORAGE_PASTURE,Forage and Pasture Crops
+CROP_SESBANIA,Sesbania,CROPCAT_FORAGE_PASTURE,Forage and Pasture Crops
+CROP_PENNISETUM_POLYSTACHION,Pennisetum polystachion,CROPCAT_FORAGE_PASTURE,Forage and Pasture Crops
+CROP_PANICUM_MAXIMUM,Panicum maximum,CROPCAT_FORAGE_PASTURE,Forage and Pasture Crops
+CROP_LUPIN,Lupin,CROPCAT_FORAGE_PASTURE,Forage and Pasture Crops
+CROP_PENNISETUM_SPHACELATUM,Pennisetum sphacelatum,CROPCAT_FORAGE_PASTURE,Forage and Pasture Crops
+CROP_PERENNIAL_GRASS,Perennial grass,CROPCAT_FORAGE_PASTURE,Forage and Pasture Crops
+CROP_DESHO_GRASS,Desho grass,CROPCAT_FORAGE_PASTURE,Forage and Pasture Crops
+CROP_NAPIER_GRASS,Napier grass,CROPCAT_FORAGE_PASTURE,Forage and Pasture Crops
+CROP_LOCAL_FORAGE_LEGUME,Local forage legume,CROPCAT_FORAGE_PASTURE,Forage and Pasture Crops
+CROP_MULBERRY,Mulberry,CROPCAT_FORAGE_PASTURE,Forage and Pasture Crops
+CROP_SORGHUM_FORAGE,Sorghum forage,CROPCAT_FORAGE_PASTURE,Forage and Pasture Crops
+CROP_FORAGE_SOYABEAN,Forage Soyabean,CROPCAT_FORAGE_PASTURE,Forage and Pasture Crops

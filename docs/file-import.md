@@ -396,7 +396,7 @@ Master Data list `PLOT_CATEGORY` as the ETH-OAN pack seeds it.
 
 Master Data list `LAND_OWNERSHIP_TYPE` as the ETH-OAN pack seeds it.
 
-`OWNER`, `TENANT`, `CROP_SHARE`
+`owner`, `tenant`, `crop_share`, `family_gift`, `hybrid`
 
 ### WATER_SOURCE_METHOD
 

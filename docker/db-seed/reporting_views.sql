@@ -131,7 +131,7 @@ SELECT
     sw.has_pest_disease,
     o.ownership_type,
     COALESCE(NULLIF(TRIM(ow.value_display), ''), o.ownership_type) AS ownership_type_name,
-    (o.ownership_type IN ('OWNERSHIP_TYPE_OWNER', 'OWNER'))  AS is_owned,
+    (o.ownership_type IN ('OWNERSHIP_TYPE_OWNER', 'OWNER', 'owner'))  AS is_owned,
 
     c.region_name, c.zone_name, c.woreda_name, c.kebele_name,
     c.region_code, c.zone_code, c.woreda_code, c.kebele_code

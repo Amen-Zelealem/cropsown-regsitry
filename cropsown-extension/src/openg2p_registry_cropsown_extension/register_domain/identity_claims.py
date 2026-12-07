@@ -8,7 +8,7 @@ the claim's name, or an object:
     {"claim": "name" | ["name#en", "name"],   # first one present wins
      "part": 0,                               # the n-th word of the claim
      "format": "date",                        # YYYY/MM/DD or YYYY-MM-DD -> YYYY-MM-DD
-     "values": {"male": "MALE"}}              # claim value -> code, case-insensitive
+     "values": {"male": "Male"}}              # claim value -> code, case-insensitive
 
 A field the claims do not give is left out, so the staff can still enter it.
 """
@@ -26,7 +26,7 @@ CLAIM_MAPPING: dict[str, Any] = {
     "middle_name_amh": {"claim": ["name#am", "name#amh"], "part": 1},
     "last_name_amh": {"claim": ["name#am", "name#amh"], "part": 2},
     "gender": {"claim": ["gender#en", "gender#eng", "gender"],
-               "values": {"male": "MALE", "m": "MALE", "female": "FEMALE", "f": "FEMALE"}},
+               "values": {"male": "Male", "m": "Male", "female": "Female", "f": "Female"}},  # GENDER codes
     "birth_date": {"claim": "birthdate", "format": "date"},
 }
 
