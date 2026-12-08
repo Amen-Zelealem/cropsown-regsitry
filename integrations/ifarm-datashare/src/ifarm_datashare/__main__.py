@@ -9,7 +9,9 @@ from collections import Counter
 from pathlib import Path
 
 from .config import load_config
-from .consumer import Pipeline, build_pipeline, process_json_text, process_payload, run_forever
+from .consumer import (
+    Pipeline, adopt_earlier_intakes, build_pipeline, process_json_text, process_payload, run_forever,
+)
 from .models import DatashareEvent
 from .populate import EventPopulator
 from .registry_intake import (
@@ -76,6 +78,7 @@ def main(argv: list[str] | None = None) -> int:
 
 def retry_pending(pipeline: Pipeline) -> int:
     """Re-apply every held event and set-aside message; report what is left."""
+    adopt_earlier_intakes(pipeline)
     approval_dir = pipeline.populator.approval_directory
     counts: Counter[str] = Counter()
 

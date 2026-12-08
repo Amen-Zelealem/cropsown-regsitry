@@ -141,6 +141,11 @@ def build_pipeline(config: AppConfig) -> Pipeline:
     )
 
 
+def adopt_earlier_intakes(pipeline: Pipeline) -> int:
+    with exclusive(pipeline.store.directory / ".lock"):
+        return pipeline.populator.adopt_earlier_intakes(pipeline.store.load)
+
+
 def handle_message(pipeline: Pipeline, raw: bytes, *, partition: int, offset: int) -> bool:
     """Apply one Kafka message."""
     try:
@@ -195,6 +200,7 @@ def build_kafka_consumer(config: AppConfig):
 
 def run_forever(config: AppConfig) -> None:
     pipeline = build_pipeline(config)
+    adopt_earlier_intakes(pipeline)
     consumer = build_kafka_consumer(config)
     topic = config.kafka.topic
     consumer.subscribe([topic])

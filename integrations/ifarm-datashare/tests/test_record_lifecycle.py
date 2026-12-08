@@ -1,10 +1,11 @@
 """Updates, deletes and out-of-order versions of one iFarm activity."""
 import json
+import shutil
 from pathlib import Path
 
 import pytest
 
-from ifarm_datashare.locking import exclusive
+from ifarm_datashare.locking import StateBusy, exclusive
 from ifarm_datashare.models import DatashareEvent
 from ifarm_datashare.populate import EventPopulator
 from ifarm_datashare.records import RecordLedger
@@ -13,6 +14,7 @@ from ifarm_datashare.registry_intake import (
     RegistryIntakeSubmitter,
     build_section_payloads,
     parse_registry_intake_config,
+    prepare_section_rows,
 )
 from ifarm_datashare.values import fill_production_season
 
@@ -227,7 +229,11 @@ def test_lock_can_be_taken_again_after_release(tmp_path: Path):
             pass
 
 
-@pytest.mark.parametrize("date, kept", [("2025-01-10", False), ("2026-07-01", True), ("2027-01-01", False)])
+@pytest.mark.parametrize("date, kept", [
+    ("2025-01-10", False), ("2026-07-01", True), ("2027-01-01", False),
+    ("2026-11-30T18:00:00+03:00", True), ("2026-06-15T00:00:00Z", True),
+    ("10/01/2025", True),  # not ISO: sent as received, the registry judges it
+])
 def test_formation_date_outside_the_season_is_left_out(date, kept):
     event = DatashareEvent.from_dict({
         "schema": "s", "share_id": "planning", "moment": "planned", "event_id": "e",
@@ -265,3 +271,35 @@ def test_a_kebele_table_in_the_config_translates_what_is_sent(tmp_path):
     populator.populate(event, require_approval=False)
 
     assert registry.intakes["sub-1"]["sections"]["sowing"][0]["kebele"] == "ET07011004"
+
+
+def test_lock_wait_ends_with_a_try_later_error(tmp_path: Path):
+    with exclusive(tmp_path / ".lock"):
+        with pytest.raises(StateBusy):
+            with exclusive(tmp_path / ".lock", wait_seconds=0.3):
+                pass
+
+
+def test_reordered_rows_keep_the_ids_of_their_plots():
+    first = prepare_section_rows("cs_sowing_details", [{"land_id": "A"}, {"land_id": "B"}], root_id="r")
+    moved = prepare_section_rows("cs_sowing_details", [{"land_id": "B"}, {"land_id": "A"}], root_id="r")
+    ids = lambda rows: {row["land_id"]: row["internal_record_id"] for row in rows}
+    assert ids(first) == ids(moved) and len(set(ids(first).values())) == 2
+
+
+def test_intake_made_before_the_ledger_is_updated_not_duplicated(tmp_path: Path):
+    registry = Registry()
+    first = _event(1, "planned", area=1.0)
+    _run(tmp_path, registry, first)
+    shutil.rmtree(tmp_path / "records")  # as on a volume written by the previous version
+    populator = EventPopulator(tmp_path / "approval_queue", tmp_path / "direct_applied",
+                               registry_submitter=registry)
+    stored = {first.event_id: first.raw}
+
+    assert populator.adopt_earlier_intakes(stored.get) == 1
+    assert populator.adopt_earlier_intakes(stored.get) == 0
+    populator.populate(_event(2, "started", area=2.5), require_approval=False)
+
+    assert registry.created == 1
+    assert registry.intakes["sub-1"]["sections"]["sowing"][0]["area_sown"] == "2.5"
+

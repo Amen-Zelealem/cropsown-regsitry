@@ -15,6 +15,7 @@ from .registry_intake import (
     RegistryApiError,
     RegistryIntakeSubmitter,
     SubmitResult,
+    build_section_payloads,
     farmer_identity_issue,
 )
 from .values import Translation, apply_value_maps, fill_production_season
@@ -162,6 +163,34 @@ class EventPopulator:
         return PopulateResult(
             event_id=event.event_id, mode="direct", path=applied, created=True
         )
+
+    def adopt_earlier_intakes(self, load_event) -> int:
+        """Record intakes made before the ledger existed, so a later change updates them."""
+        if self.registry_submitter is None:
+            return 0
+        adopted = 0
+        for directory, state in ((self.drafts_directory, "draft"), (self.direct_directory, "final")):
+            for path in sorted(directory.glob("*/*.json")):
+                note = _read_json(path)
+                message = load_event(str(note.get("event_id"))) if note and note.get("submission_id") else None
+                if message is None:
+                    continue
+                event = DatashareEvent.from_dict(message)
+                known = self.ledger.load(event)
+                if not event.record_id or known is not None and (
+                    known.record_version or 0) >= (event.record_version or 0):
+                    continue
+                sent = {name for name, _ in build_section_payloads(event)}
+                self.ledger.save(event, RecordState(
+                    event.record_version, event.event_id, state,
+                    str(note["submission_id"]), note.get("root_id"),
+                    bool(note.get("farmer_included", state == "final")),
+                    sorted(sent & set(OPTIONAL_SECTIONS_BY_SHARE_ID.get(event.share_id, ()))),
+                ))
+                adopted += 1
+        if adopted:
+            logger.info("adopted %s intakes made before the record ledger", adopted)
+        return adopted
 
     def _submit(self, received, event, translations, **kwargs) -> SubmitResult:
         if event.record_id and "submission_id" not in kwargs:

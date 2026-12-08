@@ -6,7 +6,7 @@ import time
 import uuid
 import logging
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any, Callable
 from urllib import error, request
 
@@ -194,11 +194,21 @@ def _says_something(section_name: str, row: dict[str, Any]) -> bool:
 
 def _fit_season(event: DatashareEvent, row: dict[str, Any]) -> dict[str, Any]:
     """Drop a formation date outside the season: the registry refuses the intake."""
-    date, start, end = (str(row.get(k) or "") for k in ("establishing_date", "start_gc", "end_gc"))
-    if not date or (not start or date >= start) and (not end or date <= end):
+    formed, start, end = (_as_date(row.get(k)) for k in ("establishing_date", "start_gc", "end_gc"))
+    if formed is None or (start is None or formed >= start) and (end is None or formed <= end):
+        # Unreadable dates are sent as received: the registry says what is wrong with them.
         return row
     logger.warning("establishing_date outside the season, not sent event_id=%s", event.event_id)
     return {name: value for name, value in row.items() if name != "establishing_date"}
+
+
+def _as_date(value: Any) -> date | None:
+    """An ISO date or date-time as a date; None when empty or not ISO."""
+    text = str(value or "").strip()
+    try:
+        return datetime.fromisoformat(text.replace("Z", "+00:00")).date() if text else None
+    except ValueError:
+        return None
 
 
 def emptied_sections(
@@ -221,14 +231,18 @@ def prepare_section_rows(
 ) -> list[dict[str, Any]]:
     """Attach internal_record_id / link_internal_record_id the way Crop Sown seed does."""
     prepared: list[dict[str, Any]] = []
+    seen: dict[str, int] = {}
     for index, row in enumerate(rows):
         out = {name: _exact_number(value) for name, value in row.items()}
         if section_name in ROOT_SECTION_KEYS:
             out["internal_record_id"] = out.get("internal_record_id") or root_id
         else:
-            # Stable per submission, so a later version updates the row it created.
+            # Keyed on the plot, so a later version updates the same row even if rows move.
+            land = str(row.get("land_id") or "").strip()
+            key = f"land:{land}#{seen.get(land, 0)}" if land else str(index)
+            seen[land] = seen.get(land, 0) + 1
             out["internal_record_id"] = out.get("internal_record_id") or str(
-                uuid.uuid5(uuid.NAMESPACE_URL, f"{root_id}/{section_name}/{index}")
+                uuid.uuid5(uuid.NAMESPACE_URL, f"{root_id}/{section_name}/{key}")
             )
             out["link_internal_record_id"] = out.get("link_internal_record_id") or root_id
         prepared.append(out)
