@@ -81,13 +81,10 @@ def verify(repo: Path, domain: str) -> dict:
         # row for this release and every finalize fails (AWE-ERR-006).
         # 50_either_officer_or_admin.sql moves stages seeded before 28 Oct 2026
         # to any-n/1 in place (reviewed: test/test_default_approvals.py).
-        # 60_verified_update_skips_review.sql is the optional Farmer-reference policy that
-        # skips review for verified UPDATEs; no binding uses it by default
-        # (reviewed: test/test_verified_update_policy.py).
         # 70_staff_role_approvers.sql adds the staff portal role rules: validator at stage 1,
         # Data Supervisor at stage 2 (reviewed: test/test_staff_role_approvers.py).
         supported = {"10_approval_policy.sql", "20_approval_stage.sql", "30_approver_rule.sql", "40_callback_secret.sql.tpl",
-                     "50_either_officer_or_admin.sql", "60_verified_update_skips_review.sql", "70_staff_role_approvers.sql"}
+                     "50_either_officer_or_admin.sql", "70_staff_role_approvers.sql"}
         files = {path.name for path in awe.iterdir() if path.is_file()}
         if files != supported:
             errors.append("Unreviewed or legacy approval seed files remain")

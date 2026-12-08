@@ -5,14 +5,14 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 PACKAGE = "openg2p_registry_cropsown_extension"
-native = importlib.import_module(PACKAGE + ".farmer_reference.native")
+intake = importlib.import_module(PACKAGE + ".register_domain.services.crop_intake_service")
 view = importlib.import_module(PACKAGE + ".fayda_id_view")
 rules = importlib.import_module(PACKAGE + ".register_domain.services.field_rules")
 
 FIN = "808745702436"
 FAN = "1234567890123456"
 OTHER_FIN = "111122223333"
-Platform = native.G2PIntakeFormDataService
+Platform = intake.G2PIntakeFormDataService
 
 
 def item(*records):
@@ -28,10 +28,10 @@ class Row:
 
 class ReadTests(unittest.IsolatedAsyncioTestCase):
     def test_service_uses_the_mixin_first(self):
-        self.assertIs(native.ReferenceIntakeService.__mro__[1], view.FaydaIdMixin)
+        self.assertIs(intake.CropIntakeService.__mro__[1], view.FaydaIdMixin)
 
     async def read(self, method, *records):
-        service = object.__new__(native.ReferenceIntakeService)
+        service = object.__new__(intake.CropIntakeService)
         with patch.object(Platform, method, AsyncMock(return_value=[item(*records)])):
             if method == "get_tab_records":
                 return (await service.get_tab_records("s1", "t1"))[0].records
@@ -55,7 +55,7 @@ class ReadTests(unittest.IsolatedAsyncioTestCase):
 
 class SaveTests(unittest.IsolatedAsyncioTestCase):
     async def save(self, payload, stored_rows):
-        service = object.__new__(native.ReferenceIntakeService)
+        service = object.__new__(intake.CropIntakeService)
         service._resolve_intake_form_class = AsyncMock(return_value=Row)
         service._get_intake_rows = AsyncMock(return_value=stored_rows)
         # The required-fields check runs after this mixin; it is tested on its own.

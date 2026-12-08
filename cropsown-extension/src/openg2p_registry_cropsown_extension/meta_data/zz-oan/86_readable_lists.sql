@@ -5,8 +5,7 @@
 -- 2. Gender, change action, and the intake list's source and form status read as
 --    words; the register name is sentence case.
 -- 3. The Fayda number has one name everywhere: "Fayda FAN ID" for the 16-digit
---    number and "Fayda FIN" for the 12-digit one; the farmer status field is
---    "Farmer registry status".
+--    number and "Fayda FIN" for the 12-digit one.
 -- 4. The four intake forms lose their numbering and their Title Case.
 -- 5. The unclear planning labels say what they are.
 --
@@ -33,16 +32,15 @@ WHERE "register_id" = '6b06a95a-9a6c-5a33-a33d-c1625716c59c'
   AND (section_ui_schema::text ~ '"widget-label": "(Is plot not registered\?|Method|Frequency|Reference)"');
 
 UPDATE "public"."g2p_register_sections"
-SET "section_ui_schema" = regexp_replace(regexp_replace(regexp_replace(
+SET "section_ui_schema" = regexp_replace(regexp_replace(
     section_ui_schema::text,
     '"widget-label": "(Fayda FAN \(16 digits\)|Fayda ID \(FAN\))"', '"widget-label": "Fayda FAN ID"', 'g'),
-    '"widget-label": "Fayda FIN \(from verification\)"', '"widget-label": "Fayda FIN"', 'g'),
-    '("widget-label": )"Farmer reference"([^{}]*"widget-data-path": "[^"]*farmer_reference_status")', '\1"Farmer registry status"\2', 'g')::jsonb
+    '"widget-label": "Fayda FIN \(from verification\)"', '"widget-label": "Fayda FIN"', 'g')::jsonb
 WHERE "register_id" IN ('6b06a95a-9a6c-5a33-a33d-c1625716c59c', 'fa120001-0000-4000-8000-000000000001')
   AND "section_id" IN ('cropsown_intake_record_section_01', 'cropsown_common_intake_record_section_01',
                        'cropsown_production_details_section_01', 'cropsown_cropsown_record_section_01',
                        'cropsown_farmer_identity_section_01')
-  AND (section_ui_schema::text ~ '"widget-label": "(Fayda FAN \(16 digits\)|Fayda ID \(FAN\)|Fayda FIN \(from verification\)|Farmer reference)"');
+  AND (section_ui_schema::text ~ '"widget-label": "(Fayda FAN \(16 digits\)|Fayda ID \(FAN\)|Fayda FIN \(from verification\))"');
 
 -- The search and filter label of the Fayda FAN ID column.
 UPDATE "public"."g2p_register_schemas"

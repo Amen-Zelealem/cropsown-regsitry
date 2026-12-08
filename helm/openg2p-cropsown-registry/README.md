@@ -27,28 +27,16 @@ Dev URLs use `<service>.development.oanstaging.com`. The environment-owned
 wildcard DNS/TLS and `istio-system/development` Gateway must be prepared first.
 See the service onboarding and enablement guide in `docs/service-onboarding.md`.
 
-## Farmer reference
+## Farmer lookup
 
-The Crop Sown extension resolves the Farmer named on an intake with a signed,
-consent-enforced DCI lookup of the Farmer registry, creates the local Farmer
-reference through its own change request and AWE approval, and receives later
-Farmer updates through Farmer outgestion (Kafka/WebSub) and the Crop connector
-as local UPDATE change requests. It is configured by `REGISTRY_FARMER_REFERENCE_*` variables
-and read-only files, never by values carrying private material:
-
-- `farmerReference` renders ConfigMap `<release>-farmer-reference` with the
-  server-owned `record-contract.json` and the Farmer partner API's
-  response-signing `source-public-key.pem` (from `openg2p-farmer-registry`'s
-  `dciSigning` ConfigMap `<farmer release>-dci-signing-public`).
-- The Crop lookup key stays in a Secret provisioned in the namespace (on New
-  Dev `crop-farmer-lookup-signing-ed25519`, key `private-key.pem`, registered
-  in Partner Management under `Crop_sown_partner_internal`); the AWE client
-  secret is the chart's own `<release>-staff-portal` Secret.
-- `registry.staffApi`, `partnerApi`, `celeryWorker` and `celeryBeat` mount the
-  three read-only and carry the variables; the celery worker also needs
-  `REGISTRY_CELERY_WORKERS_AWE_ENABLED` and `_AWE_CALLBACK_SECRET_ID` because
-  the extension's worker starts the Farmer change-request workflow.
-
-`environments/dev/values/cropsown.yaml` is the New Dev wiring. The extension's
-deployment guard (`ci/refactor/deployment_guard.py` in the registry repository)
-checks the rendered workloads for exactly this shape before every deploy.
+The Crop Sown extension only checks that the Farmer ID named on an intake exists in
+the Farmer Registry (a signed, consent-enforced DCI search) and keeps that Farmer ID,
+and the optional Fayda ID, on the record. Nothing about the farmer is copied here.
+It is configured by `REGISTRY_FARMER_REFERENCE_*` variables, never by chart values:
+`DCI_URL`, `SENDER_ID`, `SOURCE_ID`, `SIGNING_KID`, `SOURCE_KID`, `CONSENT_AUDIENCE`,
+`CONSENT_CONTROLLER`, `CONSENT_PURPOSE`, `CONSENT_SCOPES`, the private key file
+`SIGNING_KEY_FILE` (a Secret provisioned in the namespace) and the Farmer partner API's
+response-signing public key, `SOURCE_PUBLIC_KEY` (PEM) or `SOURCE_PUBLIC_KEY_FILE`.
+`AWE_TOKEN_URL`, `AWE_CLIENT_ID` and `AWE_CLIENT_SECRET_FILE` let ingestion workers
+start the approval workflow. The extension's deployment guard
+(`ci/refactor/deployment_guard.py`) checks the rendered workloads before every deploy.

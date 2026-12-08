@@ -41,9 +41,5 @@ BEGIN
         'ELSE to_jsonb(string_to_array(regexp_replace(btrim(disease_type), '' *, *'', '','', ''g''), '','')) END', tbl);
     END IF;
   END LOOP;
-  -- A farmer without a Fayda ID has no uid (Farmer-ID-only reference). Databases
-  -- created before that keep uid NOT NULL, which add-only column migration never
-  -- relaxes. No-op when already nullable.
-  ALTER TABLE IF EXISTS public.g2p_farmer_references ALTER COLUMN uid DROP NOT NULL;
 END;
 $native_compat$;

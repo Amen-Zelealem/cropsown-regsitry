@@ -100,12 +100,6 @@
             "nullable": true
           },
           {
-            "field_name": "farmer_uuid",
-            "data_type": "string",
-            "required": false,
-            "nullable": true
-          },
-          {
             "field_name": "fayda_fan_id",
             "data_type": "string",
             "required": false,

@@ -38,7 +38,7 @@ def test_record_section_columns_and_labels():
     assert record["section-title"] == "Crop record"
     columns = [[w["widget-id"] for w in panel["widgets"]] for panel in record["panels"][0]["panels"]]
     assert columns == [["functional_record_id", "crop_year", "production_season"],
-                       ["farmer_id", "farmer_name", "farmer_reference_status"],
+                       ["farmer_id", "farmer_name"],
                        ["fayda_fan_id", "fayda_fin", "identity_verification"]]
     labels = {w["widget-id"]: w["widget-label"] for w in widgets(record)}
     assert labels["fayda_fan_id"] == "Fayda FAN ID"

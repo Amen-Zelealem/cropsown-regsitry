@@ -26,7 +26,7 @@ def test_the_overlay_moves_every_coded_column_and_keeps_the_dates_last():
     sql = OVERLAY.read_text(encoding="utf-8")
     for column, register in (("commodity", "cultivations"), ("disease_type", "infestations"),
                              ("ownership_type", "plannings"), ("water_source", "clusters"),
-                             ("gender", "farmers"), ("farmer_gender", "crop_sowns")):
+                             ("gender", "farmers")):
         assert f"('{column}', " in sql and f", '{register}')" in sql
     assert renamed()["CROP_COMMODITY"]["CROP_TEFF"] == "teff"
     assert renamed()["GENDER"] == {"MALE": "Male", "FEMALE": "Female"}
@@ -46,7 +46,7 @@ def test_the_odk_crop_list_offers_no_code_the_overlay_replaces():
 
 def test_gender_is_the_gender_code_everywhere_crop_sown_sets_it():
     for path in (ROOT / "meta_data" / "register-metadata" / "zz_farmer_register.sql",
-                 ZZ_OAN / "40_farmer_tab_layout.sql", ZZ_OAN / "97m_record_farmer_profile.sql"):
+                 ZZ_OAN / "40_farmer_tab_layout.sql"):
         text = path.read_text(encoding="utf-8")
         assert not re.search(r'"value": ?"(MALE|FEMALE)"', text), path.name
         assert re.search(r'"value": ?"Male"', text) and re.search(r'"value": ?"Female"', text), path.name

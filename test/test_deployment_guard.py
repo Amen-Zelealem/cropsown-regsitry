@@ -18,6 +18,7 @@ class DeploymentGuardTests(unittest.TestCase):
         for item in env:
             if item['name'].endswith(('DCI_URL','AWE_TOKEN_URL')): item['value']='https://verification.invalid/native'
         env += [{'name':guard.PREFIX+name,'value':'/config/'+name} for name in guard.FILES]
+        env.append({'name':guard.PREFIX+'SOURCE_PUBLIC_KEY','value':'verification'})
         secret={'secretName':'verification-secret','items':[{'key':name,'path':name} for name in guard.FILES]}
         container={'env':env,'volumeMounts':[{'name':'config','mountPath':'/config','readOnly':True}]}
         self.items=[]

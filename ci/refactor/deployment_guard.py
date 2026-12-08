@@ -8,11 +8,10 @@ import sys
 from urllib.parse import urlsplit
 
 PREFIX='REGISTRY_FARMER_REFERENCE_'
-LEGACY_PREFIX='COSS_FARMER_'  # read for one release
 REQUIRED=('DCI_URL','SENDER_ID','SOURCE_ID','SIGNING_KID','SOURCE_KID','CONSENT_AUDIENCE',
-          'CONSENT_CONTROLLER','CONSENT_PURPOSE','CONSENT_SCOPES','SOURCE_PARTNER_ID',
+          'CONSENT_CONTROLLER','CONSENT_PURPOSE','CONSENT_SCOPES',
           'AWE_TOKEN_URL','AWE_CLIENT_ID')
-FILES=('SIGNING_KEY_FILE','SOURCE_PUBLIC_KEY_FILE','RECORD_CONTRACT_FILE','AWE_CLIENT_SECRET_FILE')
+FILES=('SIGNING_KEY_FILE','AWE_CLIENT_SECRET_FILE')
 
 
 def resources(stream):
@@ -40,9 +39,11 @@ def check(items,release,namespace,secret_loader=None):
         entries=container.get('env',[])
         env={item['name']:item for item in entries}
         assert len(env)==len(entries), 'Duplicate extension environment setting'
-        def value(key): return str((env.get(PREFIX+key) or env.get(LEGACY_PREFIX+key) or {}).get('value','')).strip()
+        def value(key): return str((env.get(PREFIX+key) or {}).get('value','')).strip()
         for key in REQUIRED+FILES:
             assert value(key), 'Required extension setting missing: '+PREFIX+key
+        # The Farmer partner API's response-signing public key: inline PEM or a mounted file.
+        assert value('SOURCE_PUBLIC_KEY') or value('SOURCE_PUBLIC_KEY_FILE'), 'Required extension setting missing: '+PREFIX+'SOURCE_PUBLIC_KEY'
         for key in ('DCI_URL','AWE_TOKEN_URL'):
             uri=urlsplit(value(key))
             assert uri.scheme in ('https','http') and uri.hostname and not (uri.username or uri.password or uri.query or uri.fragment), 'Invalid extension service URL'

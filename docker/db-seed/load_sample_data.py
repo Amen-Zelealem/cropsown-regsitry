@@ -2,18 +2,15 @@
 """Load the Crop Sown Registry's sample data (db-seed, LOAD_SAMPLE_DATA=true).
 
 The sample farmers are the Farmer Registry's sample people (the ETH-OAN pack in
-openg2p-data). This loader never creates a Farmer or a Farmer reference and
-never invents a Farmer ID: the Farmer Registry generates every Farmer ID, and
-its outgestion events deliver each approved Farmer to this registry as a Farmer
-reference change request, approved here by the registry's own approvers. The
-loader finds a sample person's Farmer reference by the person's Fayda number
-(then checks birth date and gender), takes the real Farmer ID from it, and
-enters the person's records with it. The database is only read; every write
-goes through the staff API.
+openg2p-data, oan-seed). This loader never creates a Farmer and never invents a
+Farmer ID: the Farmer Registry generates every Farmer ID. The loader asks the
+registry's own lookup (POST /oan/farmer-reference/resolve, the signed Farmer
+Registry search the app itself uses) for the Farmer ID of each person's Fayda
+number, and enters the person's records with it. The database is only read;
+every write goes through the staff API.
 
-A person whose Farmer reference is missing or not yet approved is not a
-failure: the person is counted as waiting for the Farmer reference, logged,
-and left for the next run.
+A person who is not in the Farmer Registry yet is not a failure: the person is
+counted as waiting for the Farmer Registry, logged, and left for the next run.
 
 Their crop records are entered the way an officer enters them, and approved the
 way every register change is approved:
@@ -22,8 +19,8 @@ way every register change is approved:
   Planning (with clusters), Cultivation (with cultivation clusters), Sowing
   (with infestations) and Harvesting, saved section by section through the
   staff API;
-- finalizing is the platform's own step: it looks the declared Farmer ID and Fayda
-  number up and links the approved Farmer reference;
+- finalizing is the platform's own step: it checks the declared Farmer ID (and
+  Fayda number) against the Farmer Registry, the same check Validate runs;
 - the approval request's stage 1 is approved as INTAKE_SEED_APPROVER_1 and its
   stage 2 as INTAKE_SEED_APPROVER_2, through the staff API's AWE proxy;
 - the registry's workers ingest the approved intake into the register.
@@ -92,7 +89,7 @@ ingest: the farmer's next stage is not submitted before it is in the register.
 
 Network: requests cross the public ingress (staff IAM, Keycloak) and the
 staff API; a connection error, a timeout or a gateway status (502, 503, 504)
-is retried with backoff. INTAKE_SEED_VERIFY_TLS=false (what the chart sets)
+is retried with backoff. INTAKE_SEED_VERIFY_TLS=false (an explicit opt-out the chart must set; certificates are checked by default)
 skips certificate checks. The chart's INTAKE_SEED_MAX_HOUSEHOLDS and KEYCLOAK_*
 settings are not used: the pack decides what is loaded and Keycloak is never
 called directly.
@@ -156,6 +153,9 @@ PACK = os.environ.get("SAMPLE_PACK", "ETH-OAN")
 PACK_YEAR = 2026  # the reference year of the pack's crop dates
 OPENG2P_DATA_DIR = Path(os.environ.get("OPENG2P_DATA_DIR", "/openg2p-data"))
 LOOKUP = "crop_farmer_lookup"
+RESOLVE_PATH = "/oan/farmer-reference/resolve"
+NOT_IN_REGISTRY = ("FARMER_REFERENCE_NOT_FOUND", "FARMER_REFERENCE_SOURCE_NOT_APPROVED",
+                   "FARMER_REFERENCE_IDENTITY_MISMATCH")
 # Each stage's form, its season section, and its list sections with the pack key
 # that fills them; the first list is the stage's own and must have rows.
 STAGES = (
@@ -192,7 +192,7 @@ class IngestPending(RuntimeError):
 
 
 class ReferencePending(RuntimeError):
-    """The person's farmer reference is missing or waits for approval; the next run finds it decided."""
+    """The person is not in the Farmer Registry (yet); the next run asks again."""
 
 
 def log(message: str) -> None:
@@ -265,22 +265,6 @@ def plan(people: list[dict], crops: list[dict], year: int,
             "stages": stages,
         })
     return planned
-
-
-def check_identity(fayda_id: str, farmer_id: str, found_birth, found_gender, birth, gender) -> None:
-    """The Fayda number picked the reference; the birth date and gender must agree with the pack's person.
-    A value the pack has but the farmer record lacks is a mismatch too."""
-    who = f"farmer {farmer_id} for Fayda number {fayda_id}"
-    if birth:
-        if not found_birth:
-            raise RuntimeError(f"{who} has no birth date, the pack's person {birth}; leaving it alone")
-        if str(found_birth)[:10] != str(birth)[:10]:
-            raise RuntimeError(f"{who} has birth date {found_birth}, the pack's person {birth}; leaving it alone")
-    if gender:
-        if not found_gender:
-            raise RuntimeError(f"{who} has no gender, the pack's person {gender}; leaving it alone")
-        if str(found_gender).strip().lower()[:1] != str(gender).strip().lower()[:1]:  # M / male
-            raise RuntimeError(f"{who} has gender {found_gender}, the pack's person {gender}; leaving it alone")
 
 
 def tls_context() -> ssl.SSLContext:
@@ -419,7 +403,7 @@ class StaffSession:
 
 
 class Registry:
-    """The registry database, read only: form metadata, the Farmer references, intake progress."""
+    """The registry database, read only: form metadata and intake progress."""
 
     def __init__(self):
         import psycopg2  # only where the database is used; the tests run without it
@@ -453,46 +437,6 @@ class Registry:
             if missing:
                 raise RuntimeError(f"form {form} has no section {', '.join(missing)}")
         return forms
-
-    def farmer_reference(self, fayda_id: str, birth_date: str | None, gender: str | None,
-                         individual_id: str | None = None) -> dict:
-        """The approved Farmer reference for a Fayda number: read only.
-
-        The reference is the Farmer registry's own record of the farmer, which arrived here through
-        outgestion and was approved here; its Farmer ID was generated by the Farmer registry. The source
-        filter (REGISTRY_FARMER_REFERENCE_SOURCE_ID, the id the platform's own lookup uses, with the old
-        COSS_FARMER_SOURCE_ID name read for one release; FARMER_REFERENCE_SOURCE_SYSTEM
-        overrides) applies only when one of them is set in the seed job, which the platform chart does not
-        pass today; the stale-row guard works either way. A reference an earlier
-        loader wrote itself (its source record id is the pack's individual id) is not a Farmer reference.
-        A missing or not yet approved reference is ReferencePending (the person waits for the next run)."""
-        source = (os.environ.get("FARMER_REFERENCE_SOURCE_SYSTEM") or os.environ.get("REGISTRY_FARMER_REFERENCE_SOURCE_ID")
-                  or os.environ.get("COSS_FARMER_SOURCE_ID") or "").strip()
-        found = self.rows("SELECT reference_id, farmer_id, local_farmer_id, state, source_record_id"
-                          " FROM g2p_farmer_references WHERE uid = %s" + (" AND source_system = %s" if source else "")
-                          + " ORDER BY (state = 'APPROVED') DESC, reference_id", (fayda_id, source) if source else (fayda_id,))
-        real = [row for row in found if not individual_id or row[4] != individual_id]
-        if not real:
-            if found:
-                raise ReferencePending(f"the only farmer reference for Fayda number {fayda_id} was written by an earlier "
-                                       "sample loader, not delivered by the Farmer registry; it needs the approved "
-                                       "cleanup before the real reference can arrive")
-            raise ReferencePending(f"no farmer reference for Fayda number {fayda_id} yet")
-        approved = [row for row in real if row[3] == "APPROVED"]
-        if len({row[1] for row in approved}) > 1:
-            raise RuntimeError(f"more than one farmer reference for Fayda number {fayda_id}; leaving it alone")
-        if not approved:
-            state = real[0][3]
-            if state == "PENDING":
-                raise ReferencePending(f"the farmer reference for Fayda number {fayda_id} is PENDING, not APPROVED")
-            raise RuntimeError(f"the farmer reference for Fayda number {fayda_id} is {state}, not APPROVED")
-        reference_id, farmer_id, local_id, _, _ = approved[0]
-        copy = self.rows("SELECT date_of_birth, gender FROM g2p_register_farmers WHERE internal_record_id = %s",
-                         (local_id,))
-        if not copy:
-            raise ReferencePending(f"the farmer record of reference {reference_id} is not in the register yet")
-        check_identity(fayda_id, farmer_id, copy[0][0], copy[0][1], birth_date, gender)
-        return {"reference_id": reference_id, "farmer_id": farmer_id, "local_farmer_id": local_id}
 
     def stage_intakes(self, form_id: str, fin: str, year: int, root: str) -> list[tuple[str, str, str, str]]:
         """Intakes on a stage form for this person and crop year, and the loader's own one by its root record
@@ -565,8 +509,8 @@ class Registry:
 
 
 # What a run reports: per sample farmer, then per stage intake.
-COUNTERS = ("farmers referenced", "farmers failed", "farmers out of time",
-            "farmers waiting for their farmer reference", "intakes submitted", "drafts completed", "intakes resumed at approval",
+COUNTERS = ("farmers found in the Farmer Registry", "farmers failed", "farmers out of time",
+            "farmers waiting for the Farmer Registry", "intakes submitted", "drafts completed", "intakes resumed at approval",
             "intakes approved and in the register", "intakes approved, ingest pending",
             "intakes approved, ingest failed", "intakes already approved", "intakes left for the next run")
 
@@ -587,7 +531,7 @@ class Loader:
 
         A draft a failed run leaves behind is found by its root record id and completed by the next run;
         saving a section replaces its rows. Finalizing is the platform's own step: it looks the declared
-        Farmer ID and Fayda number up and links the approved Farmer reference."""
+        declared Farmer ID and Fayda number against the Farmer Registry."""
         form_id, register_id, registers = self.forms[stage["form"]]
         for section, rows in stage["sections"].items():
             # The save that creates the submission is sent once: a lost answer must not create a second
@@ -663,10 +607,9 @@ class Loader:
                 continue
             try:
                 who = f"{person['individual_id']} {person['name']}"
-                reference = self.registry.farmer_reference(person["foundational_id"], person["birth_date"],
-                                                           person["gender"], person["individual_id"])
-                done["farmers referenced"] += 1
-                log(f"  {who}: farmer {reference['farmer_id']} (Farmer reference)")
+                reference = self.resolve_farmer(person["foundational_id"])
+                done["farmers found in the Farmer Registry"] += 1
+                log(f"  {who}: farmer {reference['farmer_id']} (Farmer Registry)")
                 for stage_def in person["stages"]:
                     if time.time() > stop_at:
                         done["intakes left for the next run"] += 1
@@ -721,7 +664,7 @@ class Loader:
                     log(f"    {stage['form']}: in the register")
             except Exception as exc:  # sample data must not fail the upgrade; the next run retries
                 if isinstance(exc, ReferencePending):
-                    done["farmers waiting for their farmer reference"] += 1
+                    done["farmers waiting for the Farmer Registry"] += 1
                     done["intakes left for the next run"] += len(person["stages"])
                     log(f"  {person['individual_id']}: waiting, left for the next run: {exc}")
                 elif isinstance(exc, OutOfTime) or time_left() <= 0:
@@ -744,13 +687,30 @@ class Loader:
         done["intakes left for the next run"] += len(remaining)
         log(f"    {stage_def['form']}: ingest pending ({why}); {len(remaining)} later stages left for the next run")
 
+    def resolve_farmer(self, fayda_id: str) -> dict:
+        """The Farmer ID of a person's Fayda number, from the app's own signed Farmer Registry lookup.
+
+        Not found, not approved, or ids of different farmers: the person waits (ReferencePending). An
+        unreachable or unconfigured registry is a failure of this person only; the next run retries."""
+        digits = "".join(str(fayda_id).split())
+        key = "fayda_fan_id" if len(digits) == 16 else "fayda_fin"
+        try:
+            found = self.submitter.post(RESOLVE_PATH, {key: digits})
+        except RuntimeError as exc:
+            if any(code in str(exc) for code in NOT_IN_REGISTRY):
+                raise ReferencePending(f"Fayda number {digits} is not in the Farmer Registry yet ({exc})") from exc
+            raise
+        if not found.get("farmer_id"):
+            raise RuntimeError(f"the Farmer Registry returned no Farmer ID for Fayda number {digits}")
+        return found
+
     def wait_time(self, timeout: int) -> int:
         """`timeout`, cut to what is left before the hard limit."""
         return max(1, min(timeout, int(time_left())))
 
     @staticmethod
     def _with_farmer_id(stage: dict, farmer_id: str) -> dict:
-        """The stage with the Farmer ID of the Farmer reference: the one the Farmer registry generated."""
+        """The stage with the Farmer ID the Farmer Registry generated."""
         lookup = [{**stage["sections"][LOOKUP][0], "farmer_id": farmer_id}]
         return {**stage, "sections": {**stage["sections"], LOOKUP: lookup}}
 

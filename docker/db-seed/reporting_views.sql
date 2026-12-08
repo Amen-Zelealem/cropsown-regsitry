@@ -36,7 +36,9 @@
 -- -------------
 -- None. Farmer, surveyor and supervisor names, phone numbers, GPS points and
 -- ids are not carried. A farmer is counted through farmer_key, a one-way hash
--- of the farmer's id, so "how many farmers" is answerable without the id.
+-- of the farmer's Farmer ID (farmer_id, the link to the Farmer Registry), so "how many farmers" is answerable without the id. Farmer attributes (name, gender, district)
+-- are not held by this registry; a dashboard that needs them reads the Farmer Registry's own
+-- reporting view through the dashboard-api, joined on the Farmer ID.
 --
 -- Record status
 -- -------------
@@ -85,7 +87,7 @@ SELECT
     NULLIF(TRIM(cs.production_season), '')                  AS production_season,
     COALESCE(NULLIF(TRIM(ps.value_display), ''), NULLIF(TRIM(cs.production_season), '')) AS production_season_name,
     cs.created_at::date                                     AS registration_date,
-    md5(COALESCE(NULLIF(cs.farmer_uuid, ''), NULLIF(cs.farmer_id, ''),
+    md5(COALESCE(NULLIF(cs.farmer_id, ''),
                  NULLIF(cs.fayda_fan_id, ''), cs.internal_record_id)) AS farmer_key,
 
     COALESCE(NULLIF(TRIM(cs.region_name), ''), NULLIF(TRIM(gr.value_display), ''), NULLIF(TRIM(cs.region), '')) AS region_name,

@@ -176,9 +176,7 @@ def test_native_record_payload_keeps_established_year_and_season(
 )
 class NativeSectionTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        self.fixture = importlib.import_module(
-            "test_farmer_reference_native"
-        ).NativeReferenceTests()
+        self.fixture = importlib.import_module("native_db_fixture").NativeDbFixture()
         await self.fixture.asyncSetUp()
         from openg2p_fastapi_common.context import dbengine
 
@@ -201,9 +199,7 @@ class NativeSectionTests(unittest.IsolatedAsyncioTestCase):
         )
         from sqlalchemy import func, select
 
-        native = importlib.import_module(
-            "openg2p_registry_extensions.farmer_reference.native"
-        )
+        from openg2p_registry_core.services.intake_form_data_service import G2PIntakeFormDataService
         package = importlib.import_module("openg2p_registry_cropsown_extension")
         paths = sorted(
             (Path(package.__file__).parent / "meta_data/register-metadata").glob(
@@ -236,8 +232,8 @@ class NativeSectionTests(unittest.IsolatedAsyncioTestCase):
                     )
                 )
         self.assertEqual(*snapshots)
-        service = native.G2PIntakeFormDataService.get_component()
-        root = native.domain_models().G2PIntakeFormCropSown
+        service = G2PIntakeFormDataService.get_component()
+        root = importlib.import_module("openg2p_registry_extensions.register_domain.models").G2PIntakeFormCropSown
         async with self.fixture.sessions.begin() as session:
             bindings = (
                 await session.execute(

@@ -40,7 +40,7 @@ def main():
     async def check():
         engine = dbengine.get()
         try:
-            return await missing_columns(engine,[getattr(app.models,name) for name in app.MODEL_NAMES]+list(app.REFERENCE_MODELS))
+            return await missing_columns(engine,[getattr(app.models,name) for name in app.MODEL_NAMES])
         finally:
             await engine.dispose()
 

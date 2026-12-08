@@ -169,24 +169,9 @@
       "reason": "Preserve domain contract; compatibility acceptance pending"
     },
     {
-      "source": "cropsown-extension/src/openg2p_registry_cropsown_extension/meta_data/awe-integration/g2p_registry_awe_policy_configurations.sql",
-      "decision": "retired",
-      "reason": "Replace legacy geographic routing; do not mutate existing assignments automatically"
-    },
-    {
       "source": "cropsown-extension/src/openg2p_registry_cropsown_extension/meta_data/data-models/data_models.sql",
       "decision": "ported",
       "reason": "Preserve domain contract; compatibility acceptance pending"
-    },
-    {
-      "source": "cropsown-extension/src/openg2p_registry_cropsown_extension/meta_data/lookup-data/g2p_attribute_values.sql",
-      "decision": "central-master-data-reference",
-      "reason": "Retained byte-for-byte in oan-helm/reference/cropsown-master-data; never apply legacy lookup tables to registry DB"
-    },
-    {
-      "source": "cropsown-extension/src/openg2p_registry_cropsown_extension/meta_data/lookup-data/g2p_attributes.sql",
-      "decision": "central-master-data-reference",
-      "reason": "Retained byte-for-byte in oan-helm/reference/cropsown-master-data; never apply legacy lookup tables to registry DB"
     },
     {
       "source": "cropsown-extension/src/openg2p_registry_cropsown_extension/meta_data/register-metadata/g2p_intake_form_definitions.sql",
@@ -299,39 +284,14 @@
       "reason": "Preserve domain contract; compatibility acceptance pending"
     },
     {
-      "source": "cropsown-extension/src/openg2p_registry_cropsown_extension/odk_ingest_hooks.py",
-      "decision": "retired",
-      "reason": "Runtime method reassignment is forbidden; port mappings through native ingestion"
-    },
-    {
       "source": "cropsown-extension/src/openg2p_registry_cropsown_extension/register_domain/__init__.py",
       "decision": "ported",
       "reason": "Preserve domain contract; compatibility acceptance pending"
     },
     {
-      "source": "cropsown-extension/src/openg2p_registry_cropsown_extension/register_domain/controllers/__init__.py",
-      "decision": "retired",
-      "reason": "Local AWE emulator, never routed; its approve fell back to a raw SQL approval, which every register change through approval forbids"
-    },
-    {
-      "source": "cropsown-extension/src/openg2p_registry_cropsown_extension/register_domain/controllers/g2p_approver_resolver_controller.py",
-      "decision": "retired",
-      "reason": "No query-string-secret or Keycloak location resolver"
-    },
-    {
-      "source": "cropsown-extension/src/openg2p_registry_cropsown_extension/register_domain/controllers/g2p_awe_tasks_stats_controller.py",
-      "decision": "retired",
-      "reason": "Local AWE emulator, never routed; its approve fell back to a raw SQL approval, which every register change through approval forbids"
-    },
-    {
       "source": "cropsown-extension/src/openg2p_registry_cropsown_extension/register_domain/factory/__init__.py",
       "decision": "ported",
       "reason": "Restored as a minimal resolver: the deployed ingest worker imports this module to run the post-ingest hook; CropSown resolution failure raises"
-    },
-    {
-      "source": "cropsown-extension/src/openg2p_registry_cropsown_extension/register_domain/factory/g2p_id_generator_factory.py",
-      "decision": "retired",
-      "reason": "Use the platform's selected-extension factories"
     },
     {
       "source": "cropsown-extension/src/openg2p_registry_cropsown_extension/register_domain/factory/g2p_register_domain_factory.py",
@@ -469,11 +429,6 @@
       "reason": "Preserve domain contract; compatibility acceptance pending"
     },
     {
-      "source": "cropsown-extension/src/openg2p_registry_cropsown_extension/register_domain/services/approver_resolver_service.py",
-      "decision": "retired",
-      "reason": "Use IAM functional eligibility intersected with geographic data policies"
-    },
-    {
       "source": "cropsown-extension/src/openg2p_registry_cropsown_extension/register_domain/services/calendar_utils.py",
       "decision": "ported",
       "reason": "Preserve domain contract; compatibility acceptance pending"
@@ -497,11 +452,6 @@
       "source": "cropsown-extension/src/openg2p_registry_cropsown_extension/register_domain/services/farmer_name_projection.py",
       "decision": "ported",
       "reason": "Preserve domain contract; compatibility acceptance pending"
-    },
-    {
-      "source": "cropsown-extension/src/openg2p_registry_cropsown_extension/register_domain/services/farmer_register_crossref.py",
-      "decision": "retired",
-      "reason": "Replace patched CR/intake methods with supported transaction hooks"
     },
     {
       "source": "cropsown-extension/src/openg2p_registry_cropsown_extension/register_domain/services/farmer_registry_enrichment.py",
@@ -559,11 +509,6 @@
       "reason": "Preserve domain contract; compatibility acceptance pending"
     },
     {
-      "source": "cropsown-extension/src/openg2p_registry_cropsown_extension/schema_sync.py",
-      "decision": "retired",
-      "reason": "Existing-database changes require an explicit restored-copy migration rehearsal"
-    },
-    {
       "source": "cropsown-extension/src/openg2p_registry_cropsown_extension/templates/odk_to_crop_intake.j2",
       "decision": "ported",
       "reason": "Preserve domain contract; compatibility acceptance pending"
@@ -582,11 +527,6 @@
       "source": "cropsown-extension/src/openg2p_registry_cropsown_extension/templates/openg2p_cropsown_to_dci.json.j2",
       "decision": "ported",
       "reason": "Preserve domain contract; compatibility acceptance pending"
-    },
-    {
-      "source": "cropsown-extension/src/openg2p_registry_cropsown_extension/worker_hooks.py",
-      "decision": "retired",
-      "reason": "Runtime method reassignment is forbidden"
     },
     {
       "source": "helm/openg2p-cropsown-registry/.gitignore",

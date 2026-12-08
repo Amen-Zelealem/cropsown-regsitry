@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 name = "openg2p-registry-cropsown-extension"
 description = "OpenG2P Registry Crop Sown Extension"
 readme = "README.md"
-requires-python = ">=3.7"
+requires-python = ">=3.10"
 license = { text = "MPL-2.0" }
 
 authors = [
@@ -20,8 +20,10 @@ classifiers = [
 ]
 
 dependencies = [
-  "openg2p-fastapi-common >=1.1.2",
-  "openg2p-g2pconnect-common-lib >=1.1.0",
+  "openg2p-fastapi-common >=1.1.2,<2",
+  "openg2p-g2pconnect-common-lib >=1.1.0,<2",
+  "httpx >=0.27,<1",
+  "PyJWT >=2.8,<3",
 ]
 
 dynamic = ["version"]

@@ -42,7 +42,7 @@ def change_request(section_id):
                            change_request_id="cr-1", submission_id=None)
 
 
-RECORD = SimpleNamespace(internal_record_id="record-1", farmer_uuid="farmer-1", farmer_id="FR-000000000001",
+RECORD = SimpleNamespace(internal_record_id="record-1", farmer_id="FR-000000000001",
                          crop_year="2026", record_name="FR-000000000001", functional_record_id="REG/S1/2026/71870",
                          created_by="Nina Patel", created_at=datetime(2026, 10, 30, 10, 21, 49, 271780))
 # What the header widget sends: the status and its reason, and the header's other values unchanged.
@@ -61,15 +61,18 @@ def run_pre_approve(section_id, payload_row=None, farmer_status="ACTIVE", unique
     service = G2PRegisterDomainServiceCropSown()
     mocks = {name: AsyncMock(side_effect=AssertionError(name + " ran")) for name in CHECKS}
     mocks["_check_unique_farmer_per_year"] = unique or AsyncMock()
-    farmer = SimpleNamespace(record_status=farmer_status)
+    lookup = AsyncMock(return_value=None if farmer_status == "ACTIVE" else (
+        "FARMER_NOT_FOUND", "No farmer with Farmer ID FR-000000000001 is in the Farmer Registry."))
 
     async def get(model, key):
-        return RECORD if model is models.G2PRegisterCropSown else farmer
+        return RECORD
     session = SimpleNamespace(get=AsyncMock(side_effect=get))
     cr_service = SimpleNamespace(_get_change_request_payload=AsyncMock(
         return_value=SimpleNamespace(change_payload=[payload_row or {**ECHO, "record_status": "INACTIVE",
                                                                      "record_status_reason": "closed"}])))
-    with patch.multiple(G2PRegisterDomainServiceCropSown, **mocks),             patch.object(cr_module.G2PRegisterChangeRequestService, "get_component", return_value=cr_service):
+    with patch.multiple(G2PRegisterDomainServiceCropSown, **mocks), \
+            patch("openg2p_registry_cropsown_extension.farmer_reference.validate.farmer_problem", lookup), \
+            patch.object(cr_module.G2PRegisterChangeRequestService, "get_component", return_value=cr_service):
         asyncio.run(service.pre_approve(change_request(section_id), session=session))
     return mocks
 

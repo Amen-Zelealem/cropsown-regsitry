@@ -11,13 +11,6 @@ SECTIONS = (PACKAGE_DIR / "meta_data" / "register-metadata" / "g2p_register_sect
 COMPAT = (PACKAGE_DIR / "native_schema_compat.sql").read_text(encoding="utf-8")
 
 
-def test_existing_farmer_references_accept_a_farmer_without_fayda_id():
-    # Add-only column migration never relaxes NOT NULL, so the compat step does.
-    statement = "ALTER TABLE IF EXISTS public.g2p_farmer_references ALTER COLUMN uid DROP NOT NULL;"
-    assert statement in COMPAT
-    manual = PACKAGE_DIR.parents[2] / "ci" / "migrations" / "20261203_farmer_reference_uid_nullable.sql"
-    assert "ALTER COLUMN uid DROP NOT NULL" in manual.read_text(encoding="utf-8")
-
 # field -> register list it must read (codes carry the list name as a prefix)
 LISTED_FIELDS = {
     "plot_category": "PLOT_CATEGORY",

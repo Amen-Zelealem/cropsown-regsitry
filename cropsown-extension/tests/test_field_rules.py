@@ -151,22 +151,6 @@ def test_actual_domain_entry_rejects_bad_fields_before_section_branching(
     )
 
 
-def test_managed_snapshot_name_whitespace_is_frozen_canonically_without_touching_other_values():
-    onboarding = importlib.import_module(PACKAGE + ".farmer_reference.onboarding")
-    source = {
-        "first_name": "  Abebe  ",
-        "first_name_amh": "  አበበ  ",
-        "email": " keep spaces ",
-    }
-    snapshot = onboarding._json_profile(source)
-    assert snapshot == {
-        "first_name": "Abebe",
-        "first_name_amh": "አበበ",
-        "email": " keep spaces ",
-    }
-    assert source["first_name"] == "  Abebe  "
-
-
 @pytest.mark.parametrize(
     "fake_delete",
     [
