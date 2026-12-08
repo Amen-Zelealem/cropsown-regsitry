@@ -20,6 +20,8 @@ SEASON_PREFIXES = ("CROP_SEASON_", "SEASON_")
 COMMODITY_LABELS = {
     "CROP_MARJORAM_OREGANO": "Marjoram / oregano",
     "CROP_LEMON_SCENTED_EUCALYPTUS": "Lemon-scented eucalyptus",
+    "CROP_COW_PEA_FORAGE": "Cow pea",
+    "CROP_FORAGE_SOYABEAN": "Forage Soyabean",
 }
 
 
