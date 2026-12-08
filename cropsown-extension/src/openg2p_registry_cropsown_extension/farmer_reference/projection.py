@@ -52,6 +52,11 @@ def _mirror(domain_row, farmer):
                 "link_foundational_id": uid, "farmer_name": name}
     if hasattr(domain_row, "farmer_reference_status"):
         proposed["farmer_reference_status"] = "Farmer reference linked"
+    if hasattr(domain_row, "link_internal_record_id"):
+        # The Farmer register is the master register of Crop Sown: the platform
+        # finds a record's parent through link_internal_record_id, so it carries
+        # the same approved Farmer as farmer_uuid (checked above).
+        proposed["link_internal_record_id"] = farmer.internal_record_id
     fin = getattr(farmer, "fayda_fin", None)
     if fin and getattr(domain_row, "last_authentication_status", None) != "SUCCESS":
         proposed["fayda_fin"] = fin
