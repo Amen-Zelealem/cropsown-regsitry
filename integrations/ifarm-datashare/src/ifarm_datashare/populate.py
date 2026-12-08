@@ -8,6 +8,7 @@ from urllib import error, request
 
 from .models import DatashareEvent
 from .audit import Auditor
+from .locations import KebeleCodes
 from .records import RecordLedger, RecordState
 from .registry_intake import (
     OPTIONAL_SECTIONS_BY_SHARE_ID,
@@ -54,6 +55,8 @@ class EventPopulator:
         self.direct_bearer_token = direct_bearer_token
         self.direct_retry_attempts = direct_retry_attempts
         self.registry_submitter = registry_submitter
+        table = registry_submitter.config.kebele_codes if registry_submitter else None
+        self.kebele_codes = KebeleCodes.load(table) if table else None
         self.drafts_directory = drafts_directory or direct_directory.parent / "drafts"
         self.auditor = auditor
         self.ledger = RecordLedger(records_directory or direct_directory.parent / "records")
@@ -91,6 +94,9 @@ class EventPopulator:
             event, translations = apply_value_maps(
                 fill_production_season(event), submitter.config.value_maps
             )
+            if self.kebele_codes is not None:
+                event, moved = self.kebele_codes.translate(event)
+                translations = translations + moved
 
         issue = farmer_identity_issue(event)
         resolved = False

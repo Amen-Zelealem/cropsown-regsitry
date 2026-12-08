@@ -28,6 +28,7 @@ registry_api:
   farmer_lookup: false
   missing_farmer_id: hold
   finalize: true
+  # kebele_codes: ./data/kebele_codes.csv
   value_maps:
     commodity: &crops {Adzuki bean: CROP_ADZUKI_BEAN, African marigold: CROP_AFRICAN_MARIGOLD, Alfalfa: CROP_ALFALFA, Amaranth: CROP_AMARANTH,
         Anchote: CROP_ANCHOTE, Andropogon: CROP_ANDROPOGON, Avocado: avocado, Banana: banana, Basil: CROP_BASIL,

@@ -5,6 +5,9 @@
 ARG PYTHON_IMAGE=python:3.11-slim
 FROM ${PYTHON_IMAGE}
 
+# Same openg2p-data commit as docker/db-seed, so kebele codes match the registry's locations.
+ARG OPENG2P_DATA_REF=6fd66b59b792980e32121587c33252b9d43275d0
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
@@ -16,6 +19,7 @@ COPY integrations/ifarm-datashare/pyproject.toml /app/pyproject.toml
 COPY integrations/ifarm-datashare/src/ /app/src/
 RUN pip install "/app[kafka]" \
     && rm -rf /app \
+    && python -m ifarm_datashare.locations --ref "${OPENG2P_DATA_REF}" /usr/share/ifarm-datashare/kebele_codes.csv \
     && python -c "import confluent_kafka, ifarm_datashare; print('confluent-kafka', confluent_kafka.version()[0])" \
     && useradd --uid 1000 --create-home --shell /usr/sbin/nologin ifarm \
     && mkdir -p /data /etc/ifarm-datashare \

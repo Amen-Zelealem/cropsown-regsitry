@@ -18,7 +18,7 @@ spec:
         app.kubernetes.io/name: ifarm-datashare
       annotations:
         # Bump when config.yaml changes so the pod restarts with the new config.
-        ifarm-datashare/config-revision: "2"
+        ifarm-datashare/config-revision: "3"
     spec:
       securityContext:
         runAsNonRoot: true

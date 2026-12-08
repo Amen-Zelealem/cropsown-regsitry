@@ -51,6 +51,7 @@ data:
         token_url: "<keycloak-base-url>/realms/staff/protocol/openid-connect/token"
         client_id: "ifarm-datashare"
       bearer_token: ""
+      kebele_codes: /usr/share/ifarm-datashare/kebele_codes.csv
       value_maps:
         commodity: &crops {Adzuki bean: CROP_ADZUKI_BEAN, African marigold: CROP_AFRICAN_MARIGOLD, Alfalfa: CROP_ALFALFA, Amaranth: CROP_AMARANTH,
             Anchote: CROP_ANCHOTE, Andropogon: CROP_ANDROPOGON, Avocado: avocado, Banana: banana, Basil: CROP_BASIL,

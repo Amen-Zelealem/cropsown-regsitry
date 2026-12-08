@@ -252,3 +252,16 @@ def test_state_written_without_section_list_still_loads(tmp_path: Path):
     path.parent.mkdir(parents=True)
     path.write_text(json.dumps({"record_version": 1, "event_id": "e", "state": "draft"}), encoding="utf-8")
     assert RecordLedger(tmp_path).load(event).optional_sections == []
+
+
+def test_a_kebele_table_in_the_config_translates_what_is_sent(tmp_path):
+    table = tmp_path / "kebele.csv"
+    table.write_text("old_code,code,woreda\n100109888001,ET07011004,ET070110\n", encoding="utf-8")
+    registry = Registry(kebele_codes=str(table))
+    populator = EventPopulator(tmp_path / "a", tmp_path / "d", registry_submitter=registry)
+    event = _event(1, "planned")
+    event.record["cs_sowing_details"][0].update(kebele="100109888001", woreda="ET070110")
+
+    populator.populate(event, require_approval=False)
+
+    assert registry.intakes["sub-1"]["sections"]["sowing"][0]["kebele"] == "ET07011004"

@@ -126,6 +126,7 @@ class RegistryIntakeConfig:
     token_url: str | None = None
     client_id: str | None = None
     client_secret: str | None = None
+    kebele_codes: str | None = None
 
 
 def parse_registry_intake_config(
@@ -158,6 +159,7 @@ def parse_registry_intake_config(
         token_url=str(auth.get("token_url") or "").strip() or None,
         client_id=str(auth.get("client_id") or "").strip() or None,
         client_secret=os.environ.get(CLIENT_SECRET_ENV, "").strip() or None,
+        kebele_codes=str(raw.get("kebele_codes") or "").strip() or None,
     )
 
 

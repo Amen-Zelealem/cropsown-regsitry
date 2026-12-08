@@ -43,6 +43,36 @@ and complete row values remain in the archive for restoration through native
 administration. Existing AWE policy/task rows are unchanged. No geographic IAM
 or data-policy assignment is removed.
 
+## Staff portal roles approve
+
+A role on the staff portal client grants nothing in the approval workflow engine by
+itself. AWE gives a stage's tasks only to the users its approver rules resolve, and
+the staff portal shows **Approve** and **Reject** only on a task assigned to the
+signed-in user. With only the named-officer rules above, a user given Data
+Supervisor (or Intake Validator, or Data Validator) on
+`cropsown-registry-staff-portal` was never assigned a task and saw no buttons.
+
+`awe_meta_data/70_staff_role_approvers.sql` adds AWE `role` rules
+(`{"role": "<role>", "client": "cropsown-registry-staff-portal"}`) following the
+OpenG2P registry roles: the validator verifies, the Data Supervisor approves the
+verified record.
+
+| Policy | Stage 1 | Stage 2 |
+| --- | --- | --- |
+| `registry.change_request.cropsown.default` | Data Validator | Data Supervisor |
+| `registry.change_request.cropsown-farmer.default` (and `.verified-update-skips-review`) | Data Validator | Data Supervisor |
+| `registry.intake_form.cropsown.default` | Intake Validator | Data Supervisor |
+
+AWE looks up the role's holders through Keycloak when the stage starts, with its
+`awe-admin-resolver` service account (the OpenG2P AWE chart grants it `view-users`
+and `view-clients`). The named officer and `admin` rules stay, and a stage still
+completes on one decision. Giving a person the role is therefore enough: no seed
+or AWE change is needed per user. Tasks already open keep the approvers they were
+given when their stage started; a role granted later applies to stages that start
+after it. A user who holds only Data Supervisor sees the buttons once stage 1 is
+decided; a user who also holds the stage 1 role can decide both stages
+(`forbid_repeat_approvers` is `false`).
+
 ## No approval outside a task
 
 Core also exposes two staff calls that apply a change on one user's say-so,

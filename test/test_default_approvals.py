@@ -19,8 +19,10 @@ def test_all_domain_and_reference_policies_complete_on_the_named_officer_or_admi
         for stage, reviewer in zip(policy["stages"], ("alex.carter", "nina.patel")):
             assert stage["mode"] == "any-n" and stage["mode_value"] == 1
             assert stage["on_empty"] == "block"
-            assert stage["rules"] == [{"rule_type": "user", "rule_value": {"user_id": reviewer},
-                                       "kind": "approver", "required": False}, ADMIN_RULE]
+            assert stage["rules"][:2] == [{"rule_type": "user", "rule_value": {"user_id": reviewer},
+                                           "kind": "approver", "required": False}, ADMIN_RULE]
+            # The staff portal role rules (test_staff_role_approvers.py) follow the named officer and admin.
+            assert all(rule["rule_type"] == "role" for rule in stage["rules"][2:])
 
 
 def test_seeds_match_the_declared_policies_and_move_older_databases_in_place():
@@ -28,7 +30,8 @@ def test_seeds_match_the_declared_policies_and_move_older_databases_in_place():
     seeds = package / "awe_meta_data"
     assert sorted(p.name for p in seeds.iterdir() if p.is_file()) == [
         "10_approval_policy.sql", "20_approval_stage.sql", "30_approver_rule.sql",
-        "40_callback_secret.sql.tpl", "50_either_officer_or_admin.sql", "60_verified_update_skips_review.sql"]
+        "40_callback_secret.sql.tpl", "50_either_officer_or_admin.sql", "60_verified_update_skips_review.sql",
+        "70_staff_role_approvers.sql"]
     stage_sql = (seeds / "20_approval_stage.sql").read_text()
     rule_sql = (seeds / "30_approver_rule.sql").read_text()
     assert "Officers" not in stage_sql and stage_sql.count("'Stage 1 officers'") == stage_sql.count("'Stage 2 officers'") == 3
