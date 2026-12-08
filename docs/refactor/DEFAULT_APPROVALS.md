@@ -27,8 +27,6 @@ New `.default` policy keys isolate these definitions from old geographic policy
 versions. Only the extension-owned future-request bindings are reset, retaining
 their IDs. Existing policies, stages, tasks, decisions, assignments and IAM/DP
 grants are neither edited nor deleted. Existing open tasks retain their policy.
-The former geographic seed/administration examples are retained under
-`configuration/deferred-geographic/` and are not included in the seed image.
 
 Farmer itself already inherits the native two-stage defaults. No upstream
 OpenG2P source or chart dependency was changed. Chart/seed promotion gates are

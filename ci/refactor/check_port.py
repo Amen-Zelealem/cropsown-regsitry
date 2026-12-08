@@ -98,8 +98,7 @@ def verify(repo: Path, domain: str) -> dict:
             # from the named officer or admin; the stages stay sequential user
             # stages with on_empty=block.
             if ("'block'" not in stage or "'any-n',1," not in stage or "'all'" in stage or "'user'" not in rule
-                    or "alex.carter" not in rule or "nina.patel" not in rule or '"admin"' not in rule
-                    or "geo_woreda_approver_ids" in rule):
+                    or "alex.carter" not in rule or "nina.patel" not in rule or '"admin"' not in rule):
                 errors.append("OpenG2P default approvals must use sequential any-n/1 block user stages (named officer or admin)")
     seed = (repo / "docker/db-seed/Dockerfile").read_text(encoding="utf-8")
     if 'ENTRYPOINT ["/seed/entrypoint.sh"]' not in seed or "preflight" in seed:

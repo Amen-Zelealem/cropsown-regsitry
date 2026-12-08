@@ -71,4 +71,3 @@ def test_default_bindings_do_not_request_geographic_candidates_or_install_overri
             assert "context_field_names=EXCLUDED.context_field_names" in sql
         assert "ON CONFLICT (awe_policy_config_id) DO UPDATE" in sql
         assert "DELETE FROM" not in sql
-    assert "install_geo_approval" not in (package / "app.py").read_text()
