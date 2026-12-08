@@ -32,7 +32,7 @@ class G2PInfestation:
     pest_name: Mapped[str] = mapped_column(String, nullable=True)             # Typed text (zz-oan/97j_pest_name_text.sql)
     weed_name: Mapped[str] = mapped_column(String, nullable=True)             # Attribute lookup (WEED)
     disease_name: Mapped[str] = mapped_column(String, nullable=True)          # Attribute lookup (CROP_DISEASE)
-    disease_type: Mapped[str] = mapped_column(String, nullable=True)
+    disease_type: Mapped[list[str]] = mapped_column(JSONB, nullable=True)     # Attribute lookup (CROP_DISEASE), several allowed
     disease_control_method: Mapped[str] = mapped_column(String, nullable=True)
     disease_frequency_of_application: Mapped[str] = mapped_column(String, nullable=True)
 

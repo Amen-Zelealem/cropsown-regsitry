@@ -273,7 +273,7 @@ Import configuration: `file_import_to_crop_sowing_intake`.
 | `infestation_<n>_weedicide_type` | `cs_infestation_details` | No | `pre_emergent`, `post_emergent`, `systemic`, `contact`, `graminicide`, `broadleaf`, `sedge`, `aquatic`, `foliar`, `soil`. Weed rows. |
 | `infestation_<n>_weedicide_name` | `cs_infestation_details` | No | Text. Weed rows. |
 | `infestation_<n>_weedicide_frequency` | `cs_infestation_details` | No | Text. Weed rows. |
-| `infestation_<n>_disease_type` | `cs_infestation_details` | No | Code from the CROP_DISEASE list. Disease rows. |
+| `infestation_<n>_disease_type` | `cs_infestation_details` | No | Codes from the CROP_DISEASE list; several separated by a semicolon. Disease rows. |
 | `infestation_<n>_disease_name` | `cs_infestation_details` | No | Text. Disease rows. |
 | `infestation_<n>_disease_control_method` | `cs_infestation_details` | No | `chemical_spray`, `hand_picking`, `early_harvesting`. Disease rows. |
 | `infestation_<n>_fungicide_type` | `cs_infestation_details` | No | `fungicide`, `bactericide`. Disease rows. |

@@ -12,6 +12,19 @@ def field_type(value):
     if value.startswith(("FLOAT","NUMERIC","DECIMAL")): return "number"
     return {"INTEGER":"integer","BOOLEAN":"boolean","DATETIME":"datetime","DATE":"date","JSONB":"json","JSON":"json"}.get(value,value.lower())
 
+def disease_list_transition(register, field, models):
+    # G2R-801 upgrades the legacy scalar to a list in every persisted model.
+    return (
+        register in ["Infestation"]
+        and field["field_name"] == "disease_type"
+        and field["data_type"] == "string"
+        and all(
+            model["columns"].get("disease_type", {}).get("type") == "JSONB"
+            for model in models.values()
+        )
+    )
+
+
 def paths(value):
     found = set()
     if isinstance(value,dict):
@@ -102,7 +115,11 @@ def main(domain):
             "type_mismatches":[{"field":field["field_name"],"live":field["data_type"],
                 "target":models["G2PRegister"]["columns"][field["field_name"]]["type"]}
                 for field in entry["fields"]["fields"] if field["field_name"] in models["G2PRegister"]["columns"] and
-                field_type(models["G2PRegister"]["columns"][field["field_name"]]["type"]) != field["data_type"]],
+                field_type(models["G2PRegister"]["columns"][field["field_name"]]["type"]) != field["data_type"] and
+                not disease_list_transition(name, field, models)],
+            "verified_disease_list_transition": any(
+                disease_list_transition(name, field, models) for field in entry["fields"]["fields"]
+            ),
             "added_register_fields":sorted(set(models["G2PRegister"]["columns"])-fields)})
     sections = {row["section_id"]:row for row in target["metadata"]["g2p_register_sections"]}
     for entry in live["registers"]:

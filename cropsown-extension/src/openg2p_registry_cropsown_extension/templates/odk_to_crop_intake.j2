@@ -758,10 +758,16 @@
       {% endif %}
     {% endfor %}
     {% set itype_val = itype_vals | join(',') %}
-    {#- Disease type: the CROP_DISEASE code the form sends (the pack's code, kept as it is);
+    {#- Disease type: several CROP_DISEASE codes may be ticked (select_multiple, space separated); sent as a comma list.
+        Each is the code the form sends (the pack's code, kept as it is);
         an older form's code (RUST) is read as its new one (rust). -#}
     {% set raw_dtype = (dis.get('disease_type') or '') | trim %}
-    {% set dtype_val = disease_map.get(raw_dtype | upper, raw_dtype) %}
+    {% set dtype_codes = [] %}
+    {% for dt in raw_dtype.replace(',', ' ').split() %}
+      {% set code = disease_map.get(dt | upper, dt) %}
+      {% if code not in dtype_codes %}{% set _ = dtype_codes.append(code) %}{% endif %}
+    {% endfor %}
+    {% set dtype_val = dtype_codes | join(',') %}
     {
       "land_id": {{ (inf.get('infestation_land_info_id') or '') | trim | tojson }},
       "commodity": {{ (crop_val) | trim | tojson }},

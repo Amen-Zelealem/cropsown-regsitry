@@ -8,6 +8,9 @@ the git log and the pull requests.
 
 ### Added
 
+- An infestation row can name several diseases: Disease type is a list of CROP_DISEASE codes (a jsonb column, a multi-select on the
+  form, a select_multiple question on the Sowing ODK form, semicolon separated in file import). Existing text columns are
+  converted by `native_schema_compat.sql`.
 - Staff portal roles approve through the workflow engine: Data Validator (change requests) or Intake Validator
   (intake) at stage 1 and Data Supervisor at stage 2, as AWE role rules on the staff portal client
   (`awe_meta_data/70_staff_role_approvers.sql`). Before, only the named officers and `admin` were ever assigned an

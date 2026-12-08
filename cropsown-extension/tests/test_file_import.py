@@ -322,6 +322,12 @@ def test_cultivation_land_prep_methods_and_fin_identity():
     assert result['crop_farmer_lookup'][0]['fayda_fan_id'] is None
 
 
+def test_infestation_disease_type_takes_several_codes():
+    result = render('sowing', {**BASE, 'land_id': 'L1', 'area_sown': '1', 'commodity': 'maize', 'sowing_date': '2025-06-01',
+                               'infestation_1_land_id': 'L1', 'infestation_1_disease_type': 'rust; wilt'})
+    assert result['cs_infestation_details'][0]['disease_type'] == ['rust', 'wilt']
+
+
 def test_sowing_and_harvest_cluster_status_are_lists_and_headers_ignore_case():
     sowing = render('sowing', {**BASE, 'Land_ID': ' L1 ', 'cluster_land_id': 'C1', 'cluster_status': 'cluster; independent'})
     assert sowing['cs_sowing_details'][0] == {'land_id': 'L1', 'cluster_land_id': 'C1',

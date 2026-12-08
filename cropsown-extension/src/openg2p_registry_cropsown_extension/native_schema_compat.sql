@@ -28,6 +28,19 @@ BEGIN
         'ELSE to_jsonb(string_to_array(regexp_replace(btrim(land_prep_method), '' *, *'', '','', ''g''), '','')) END', tbl);
     END IF;
   END LOOP;
+  -- Disease type on an infestation row is a multi-select, so the mapped column is jsonb
+  -- (same conversion as land_prep_method above). Skipped when already jsonb.
+  FOREACH tbl IN ARRAY ARRAY['g2p_register_infestations', 'g2p_register_history_infestations', 'g2p_intake_form_infestations'] LOOP
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+        WHERE table_schema='public' AND table_name=tbl AND column_name='disease_type'
+          AND data_type IN ('character varying', 'text')) THEN
+      EXECUTE format(
+        'ALTER TABLE public.%I ALTER COLUMN disease_type TYPE jsonb USING CASE '
+        'WHEN disease_type IS NULL OR btrim(disease_type) = '''' THEN NULL '
+        'WHEN left(btrim(disease_type), 1) = ''['' THEN CAST(disease_type AS jsonb) '
+        'ELSE to_jsonb(string_to_array(regexp_replace(btrim(disease_type), '' *, *'', '','', ''g''), '','')) END', tbl);
+    END IF;
+  END LOOP;
   -- A farmer without a Fayda ID has no uid (Farmer-ID-only reference). Databases
   -- created before that keep uid NOT NULL, which add-only column migration never
   -- relaxes. No-op when already nullable.

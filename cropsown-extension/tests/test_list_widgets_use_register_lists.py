@@ -55,6 +55,12 @@ def test_listed_selects_read_the_register_list():
         assert source["params"]["attribute_id"] == LISTED_FIELDS[field], field
 
 
+def test_disease_type_text_column_is_converted_to_a_list():
+    assert "disease_type TYPE jsonb" in COMPAT
+    for table in ("g2p_register_infestations", "g2p_register_history_infestations", "g2p_intake_form_infestations"):
+        assert table in COMPAT
+
+
 def test_land_prep_method_text_column_is_converted_to_a_list():
     assert "land_prep_method TYPE jsonb" in COMPAT
     for table in ("g2p_register_cultivations", "g2p_register_history_cultivations", "g2p_intake_form_cultivations"):
