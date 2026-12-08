@@ -41,6 +41,13 @@ the git log and the pull requests.
   status, approved through the Farmer register's approval policy; the Crop records that name the farmer then say
   "Farmer inactive in the Farmer Registry".
 
+### Fixed
+
+- A field's validation message shows its sentence in the registry's language instead of its key: a wrong Farmer
+  ID said `validation_farmer_id`, an early date `validation_sowing_date_min`. The pinned widget package shows a
+  schema's `patternMessage` / `minDateMessage` as it is, so the staff UI override translates `validation_*` keys in
+  every widget error (`ui/staff-ui/overrides/src/oan/validationMessages.ts`). Platform code is unchanged.
+
 ### Known issues
 
 - 13 search fields of the Harvest, Infestation, Planning, Production and Sowing registers are not columns, so they
