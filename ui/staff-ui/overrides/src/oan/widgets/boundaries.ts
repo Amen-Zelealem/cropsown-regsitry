@@ -130,3 +130,114 @@ export function loadBoundaries(url: string): Promise<BoundaryUnit[]> {
     }
     return units;
 }
+
+/**
+ * The polygons of a chosen location, by its Master Data id. First the unit
+ * itself (a woreda in the woreda file, a region in the region file), then the
+ * units whose parent it is (a zone: its woredas, by the boundary file's parent
+ * property). Gen1 codes (openg2p-data #97) do not nest, so these match ids
+ * exactly. Only for an older pack whose codes nest (ET04 > ET0408 > ET040801):
+ * the units whose code starts with the id, else the one whose code starts the
+ * id, the longest (a kebele: its woreda). None when the id matches nothing.
+ */
+export function unitsOf(
+    units: BoundaryUnit[],
+    id: string,
+    pcodeProperty = 'pcode',
+    parentProperty = 'parent_pcode',
+): BoundaryUnit[] {
+    if (!id) return [];
+    const code = (unit: BoundaryUnit) => String(unit.properties[pcodeProperty] ?? '');
+    const own = units.filter((unit) => code(unit) === id);
+    if (own.length) return own;
+    const children = units.filter((unit) => String(unit.properties[parentProperty] ?? '') === id);
+    if (children.length) return children;
+    const within = units.filter((unit) => code(unit) !== '' && code(unit).startsWith(id));
+    if (within.length) return within;
+    let best: BoundaryUnit | null = null;
+    for (const unit of units) {
+        const own = code(unit);
+        if (own && id.startsWith(own) && (!best || own.length > code(best).length)) best = unit;
+    }
+    return best ? [best] : [];
+}
+
+/**
+ * The boundary file of another level: the configured URL with its `level` query
+ * parameter set (/api/master-data/geo-boundary?level=woreda -> ?level=zone).
+ * Null when the URL has no `level` parameter, so only the configured file is used.
+ */
+export function boundaryUrl(url: string, level: string): string | null {
+    const [path, query = ''] = url.split('?', 2);
+    const params = new URLSearchParams(query);
+    if (!params.has('level') || !level) return null;
+    params.set('level', level);
+    return `${path}?${params.toString()}`;
+}
+
+/** One box around the units: [west, south, east, north], or null for none. */
+export function extent(units: BoundaryUnit[]): [number, number, number, number] | null {
+    if (!units.length) return null;
+    const box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const { bbox } of units) {
+        box[0] = Math.min(box[0], bbox[0]);
+        box[1] = Math.min(box[1], bbox[1]);
+        box[2] = Math.max(box[2], bbox[2]);
+        box[3] = Math.max(box[3], bbox[3]);
+    }
+    return box;
+}
+
+type Load = (url: string) => Promise<BoundaryUnit[]>;
+const quietly = (load: Load, url: string) => load(url).catch(() => [] as BoundaryUnit[]);
+
+/** The `level` query parameter of a boundary URL ('' when it has none). */
+export function levelOf(url: string): string {
+    return new URLSearchParams(url.split('?', 2)[1] ?? '').get('level') ?? '';
+}
+
+/**
+ * The unit under a point: in the configured file (the woredas), else in the
+ * files of the levels above it, nearest first (`levelsUp`: zone, region). Not
+ * every unit has a polygon (openg2p-data #97 drew 613 of 1184 woredas), so a
+ * pin on an undrawn woreda still finds its zone or region.
+ */
+export async function unitUnderPin(
+    url: string,
+    levelsUp: string[],
+    lat: number,
+    lon: number,
+    load: Load = loadBoundaries,
+): Promise<BoundaryUnit | null> {
+    const sources = [url, ...levelsUp.map((level) => boundaryUrl(url, level)).filter((source): source is string => !!source)];
+    for (const source of sources) {
+        const found = unitAt(await quietly(load, source), lat, lon);
+        if (found) return found;
+    }
+    return null;
+}
+
+/**
+ * The box of a chosen location: its deepest level that has polygons, read
+ * from that level's own file (a region from the region file), else from the
+ * configured file (a zone without its own polygon: its woredas). A kebele, which
+ * has none, shows its woreda. Null when nothing in the chain is drawn.
+ */
+export async function areaOf(
+    chain: { level?: string; level_mnemonic?: string; level_value_id: string }[],
+    url: string,
+    pcodeProperty = 'pcode',
+    parentProperty = 'parent_pcode',
+    load: Load = loadBoundaries,
+): Promise<[number, number, number, number] | null> {
+    for (let i = chain.length - 1; i >= 0; i--) {
+        const id = String(chain[i]!.level_value_id ?? '');
+        if (!id) continue;
+        const level = String(chain[i]!.level_mnemonic ?? chain[i]!.level ?? '').toLowerCase();
+        for (const source of new Set([boundaryUrl(url, level) ?? url, url])) {
+            const box = extent(unitsOf(await quietly(load, source), id, pcodeProperty, parentProperty));
+            if (box) return box;
+        }
+    }
+    return null;
+}

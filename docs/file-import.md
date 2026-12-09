@@ -29,10 +29,10 @@ Import configuration: `file_import_to_crop_planning_intake`.
 | `fayda_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | A 12-digit FIN or a 16-digit FAN, digits only (spaces are dropped) |
 | `crop_year` | Production Season (`cs_intake_season`) | Yes | Four-digit year, for example 2026 |
 | `production_season` | Production Season (`cs_intake_season`) | Yes | Code from the CROP_SEASON list below. |
-| `region` | Location (`cs_cropsown_location`) and the plot row | No | Master Data geo unit id (P-code), for example ET04 |
-| `zone` | Location (`cs_cropsown_location`) and the plot row | No | Master Data geo unit id (P-code), for example ET0404 |
-| `woreda` | Location (`cs_cropsown_location`) and the plot row | No | Master Data geo unit id (P-code), for example ET040404 |
-| `kebele` | Location (`cs_cropsown_location`) and the plot row | No | Master Data geo unit id (P-code), for example ET040404888003 |
+| `region` | Location (`cs_cropsown_location`) and the plot row | No | Master Data geo unit id (Gen1 code), for example ET04 |
+| `zone` | Location (`cs_cropsown_location`) and the plot row | No | Master Data geo unit id (Gen1 code), for example ET0404 |
+| `woreda` | Location (`cs_cropsown_location`) and the plot row | No | Master Data geo unit id (Gen1 code), for example ET040404 |
+| `kebele` | Location (`cs_cropsown_location`) and the plot row | No | Master Data geo unit id (Gen1 code), for example 40404888003 |
 | `latitude` | Location (`cs_cropsown_location`) and the plot row | No | Decimal degrees; needs the longitude too |
 | `longitude` | Location (`cs_cropsown_location`) and the plot row | No | Decimal degrees; needs the latitude too |
 | `land_id` | `cs_planning_details` | Yes | Plain text, as on the land certificate; only spaces is refused. |
@@ -81,10 +81,10 @@ Import configuration: `file_import_to_crop_planning_intake`.
 | `cluster_<n>_start_gc` | `cs_cluster_details` | No | YYYY-MM-DD |
 | `cluster_<n>_end_gc` | `cs_cluster_details` | No | YYYY-MM-DD |
 | `cluster_<n>_establishing_date` | `cs_cluster_details` | No | YYYY-MM-DD, between `cluster_<n>_start_gc` and `cluster_<n>_end_gc`. |
-| `cluster_<n>_region` | `cs_cluster_details` | No | Master Data geo unit id (P-code), for example ET04 |
-| `cluster_<n>_zone` | `cs_cluster_details` | No | P-code, for example ET0404 |
-| `cluster_<n>_woreda` | `cs_cluster_details` | No | P-code, for example ET040404 |
-| `cluster_<n>_kebele` | `cs_cluster_details` | No | P-code, for example ET040404888003 |
+| `cluster_<n>_region` | `cs_cluster_details` | No | Master Data geo unit id (Gen1 code), for example ET04 |
+| `cluster_<n>_zone` | `cs_cluster_details` | No | Gen1 code, for example ET0404 |
+| `cluster_<n>_woreda` | `cs_cluster_details` | No | Gen1 code, for example ET040404 |
+| `cluster_<n>_kebele` | `cs_cluster_details` | No | Gen1 code, for example 40404888003 |
 | `cluster_<n>_sub_kebele` | `cs_cluster_details` | No | Text |
 | `cluster_<n>_agro_ecological_zone` | `cs_cluster_details` | No | Code from the AGRO_ECOLOGICAL_ZONE list |
 | `cluster_<n>_latitude` | `cs_cluster_details` | No | Latitude in decimal degrees |
@@ -160,10 +160,10 @@ Import configuration: `file_import_to_crop_cultivation_intake`.
 | `plot_category` | `cs_cultivation_details` | No | Code from the PLOT_CATEGORY list. Read when `is_planning_record_created` is not yes. |
 | `ownership_type` | `cs_cultivation_details` | No | Code from the LAND_OWNERSHIP_TYPE list. Read when `is_planning_record_created` is not yes. |
 | `soil_fertility_type` | `cs_cultivation_details` | No | Code from the SOIL_FERTILITY list. Read when `is_planning_record_created` is not yes. |
-| `region` | `cs_cultivation_details` | No | The land's Region: Master Data geo unit id (P-code), for example ET04. Read when `is_planning_record_created` is not yes. |
-| `zone` | `cs_cultivation_details` | No | The land's Zone: P-code, for example ET0404. Read when `is_planning_record_created` is not yes. |
-| `woreda` | `cs_cultivation_details` | No | The land's Woreda: P-code, for example ET040404. Read when `is_planning_record_created` is not yes. |
-| `kebele` | `cs_cultivation_details` | No | The land's Kebele: P-code, for example ET040404888003. Read when `is_planning_record_created` is not yes. |
+| `region` | `cs_cultivation_details` | No | The land's Region: Master Data geo unit id (Gen1 code), for example ET04. Read when `is_planning_record_created` is not yes. |
+| `zone` | `cs_cultivation_details` | No | The land's Zone: Gen1 code, for example ET0404. Read when `is_planning_record_created` is not yes. |
+| `woreda` | `cs_cultivation_details` | No | The land's Woreda: Gen1 code, for example ET040404. Read when `is_planning_record_created` is not yes. |
+| `kebele` | `cs_cultivation_details` | No | The land's Kebele: Gen1 code, for example 40404888003. Read when `is_planning_record_created` is not yes. |
 | `latitude` | `cs_cultivation_details` | No | The land's latitude in decimal degrees, for example 9.0301. Read when `is_planning_record_created` is not yes. |
 | `longitude` | `cs_cultivation_details` | No | The land's longitude in decimal degrees, for example 38.7469. Read when `is_planning_record_created` is not yes. |
 | `crop_latitude` | `cs_cultivation_details` | No | The crop's latitude in decimal degrees. |
@@ -176,10 +176,10 @@ Import configuration: `file_import_to_crop_cultivation_intake`.
 | `cluster_<n>_start_gc` | `cs_cultivation_cluster_details` | No | YYYY-MM-DD |
 | `cluster_<n>_end_gc` | `cs_cultivation_cluster_details` | No | YYYY-MM-DD |
 | `cluster_<n>_establishing_date` | `cs_cultivation_cluster_details` | No | YYYY-MM-DD, between `cluster_<n>_start_gc` and `cluster_<n>_end_gc`. |
-| `cluster_<n>_region` | `cs_cultivation_cluster_details` | No | Master Data geo unit id (P-code), for example ET04 |
-| `cluster_<n>_zone` | `cs_cultivation_cluster_details` | No | P-code, for example ET0404 |
-| `cluster_<n>_woreda` | `cs_cultivation_cluster_details` | No | P-code, for example ET040404 |
-| `cluster_<n>_kebele` | `cs_cultivation_cluster_details` | No | P-code, for example ET040404888003 |
+| `cluster_<n>_region` | `cs_cultivation_cluster_details` | No | Master Data geo unit id (Gen1 code), for example ET04 |
+| `cluster_<n>_zone` | `cs_cultivation_cluster_details` | No | Gen1 code, for example ET0404 |
+| `cluster_<n>_woreda` | `cs_cultivation_cluster_details` | No | Gen1 code, for example ET040404 |
+| `cluster_<n>_kebele` | `cs_cultivation_cluster_details` | No | Gen1 code, for example 40404888003 |
 | `cluster_<n>_sub_kebele` | `cs_cultivation_cluster_details` | No | Text |
 | `cluster_<n>_agro_ecological_zone` | `cs_cultivation_cluster_details` | No | Code from the AGRO_ECOLOGICAL_ZONE list |
 | `cluster_<n>_latitude` | `cs_cultivation_cluster_details` | No | Latitude in decimal degrees |
@@ -242,10 +242,10 @@ Import configuration: `file_import_to_crop_sowing_intake`.
 | `ownership_type` | `cs_sowing_details` | No | Code from the LAND_OWNERSHIP_TYPE list. Read when `is_land_recorded` is not yes. |
 | `land_area` | `cs_sowing_details` | No | Number, digits and an optional decimal point. Read when `is_land_recorded` is not yes. |
 | `soil_fertility_type` | `cs_sowing_details` | No | Code from the SOIL_FERTILITY list. Read when `is_land_recorded` is not yes. |
-| `region` | `cs_sowing_details` | No | The land's Region: Master Data geo unit id (P-code), for example ET04. Read when `is_land_recorded` is not yes. |
-| `zone` | `cs_sowing_details` | No | The land's Zone: P-code, for example ET0404. Read when `is_land_recorded` is not yes. |
-| `woreda` | `cs_sowing_details` | No | The land's Woreda: P-code, for example ET040404. Read when `is_land_recorded` is not yes. |
-| `kebele` | `cs_sowing_details` | No | The land's Kebele: P-code, for example ET040404888003. Read when `is_land_recorded` is not yes. |
+| `region` | `cs_sowing_details` | No | The land's Region: Master Data geo unit id (Gen1 code), for example ET04. Read when `is_land_recorded` is not yes. |
+| `zone` | `cs_sowing_details` | No | The land's Zone: Gen1 code, for example ET0404. Read when `is_land_recorded` is not yes. |
+| `woreda` | `cs_sowing_details` | No | The land's Woreda: Gen1 code, for example ET040404. Read when `is_land_recorded` is not yes. |
+| `kebele` | `cs_sowing_details` | No | The land's Kebele: Gen1 code, for example 40404888003. Read when `is_land_recorded` is not yes. |
 | `latitude` | `cs_sowing_details` | No | The land's latitude in decimal degrees. Read when `is_land_recorded` is not yes. |
 | `longitude` | `cs_sowing_details` | No | The land's longitude in decimal degrees. Read when `is_land_recorded` is not yes. |
 | `is_cluster_land_recorded` | `cs_sowing_details` | No | "Is planning record created?" for the Land ID (cluster): yes or no (also true/false, 1/0). yes keeps only the Land ID (cluster), which must be in the farmer's Cluster or Cultivation cluster records of the same crop year and season; no keeps the cluster location columns below. |
@@ -325,10 +325,10 @@ Import configuration: `file_import_to_crop_harvesting_intake`.
 | `ownership_type` | `cs_harvest_details` | No | Code from the LAND_OWNERSHIP_TYPE list. Read when `is_land_recorded` is not yes. |
 | `land_area` | `cs_harvest_details` | No | Number, digits and an optional decimal point. Read when `is_land_recorded` is not yes. |
 | `soil_fertility_type` | `cs_harvest_details` | No | Code from the SOIL_FERTILITY list. Read when `is_land_recorded` is not yes. |
-| `region` | `cs_harvest_details` | No | The land's Region: Master Data geo unit id (P-code), for example ET04. Read when `is_land_recorded` is not yes. |
-| `zone` | `cs_harvest_details` | No | The land's Zone: P-code, for example ET0404. Read when `is_land_recorded` is not yes. |
-| `woreda` | `cs_harvest_details` | No | The land's Woreda: P-code, for example ET040404. Read when `is_land_recorded` is not yes. |
-| `kebele` | `cs_harvest_details` | No | The land's Kebele: P-code, for example ET040404888003. Read when `is_land_recorded` is not yes. |
+| `region` | `cs_harvest_details` | No | The land's Region: Master Data geo unit id (Gen1 code), for example ET04. Read when `is_land_recorded` is not yes. |
+| `zone` | `cs_harvest_details` | No | The land's Zone: Gen1 code, for example ET0404. Read when `is_land_recorded` is not yes. |
+| `woreda` | `cs_harvest_details` | No | The land's Woreda: Gen1 code, for example ET040404. Read when `is_land_recorded` is not yes. |
+| `kebele` | `cs_harvest_details` | No | The land's Kebele: Gen1 code, for example 40404888003. Read when `is_land_recorded` is not yes. |
 | `latitude` | `cs_harvest_details` | No | The land's latitude in decimal degrees. Read when `is_land_recorded` is not yes. |
 | `longitude` | `cs_harvest_details` | No | The land's longitude in decimal degrees. Read when `is_land_recorded` is not yes. |
 | `is_cluster_land_recorded` | `cs_harvest_details` | No | "Is planning record created?" for the Land ID (cluster): yes or no (also true/false, 1/0). yes keeps only the Land ID (cluster), which must be in the farmer's Cluster or Cultivation cluster records of the same crop year and season; no keeps the cluster location columns below. |

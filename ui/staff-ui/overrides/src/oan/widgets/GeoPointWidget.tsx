@@ -10,21 +10,16 @@ import {
     useWidgetContext,
     type WidgetRootState,
 } from '@openg2p/registry-widgets';
-import { loadBoundaries, unitAt } from './boundaries';
+import { levelOf, unitUnderPin } from './boundaries';
+import { levelsAbove, masterDataChain, type GeoLevel, type HierarchyEntry } from './geoChain';
 
 type Config = Record<string, any>;
 
 type Boundaries = {
     url: string;
     pcodeProperty?: string;
+    parentProperty?: string;
     geoSource: { service: string; method?: string; levelsEndpoint: string; valuesEndpoint: string };
-};
-type HierarchyEntry = {
-    level_id: string;
-    level: string;
-    level_mnemonic: string;
-    level_value_id: string;
-    level_value_mnemonic: string;
 };
 type Handler = (service: string, endpoint: string, method: string, params: Record<string, unknown>) => Promise<unknown>;
 
@@ -132,45 +127,17 @@ const parseHierarchy = (raw: unknown): HierarchyEntry[] => {
     }
 };
 
-/**
- * The unit's chain from the country down, as the geo hierarchy widget saves it,
- * with Master Data's names. A country pack's P-codes nest (a child's code
- * starts with its parent's), so at each level the unit is the child of the
- * previous one whose code starts the boundary's P-code; the chain ends at the
- * unit itself. Ancestors come from Master Data, never from the boundary file,
- * so a unit moved to a new parent gets the new one.
- */
-async function masterDataChain(request: Handler, source: Boundaries['geoSource'], pcode: string) {
-    const method = source.method ?? 'POST';
-    const levels = payload(await request(source.service, source.levelsEndpoint, method, { current_page: 1, page_size: 100 }));
-    const chain: HierarchyEntry[] = [];
-    let parentLevel: string | null = null;
-    let parent = '';
-    while (parent !== pcode) {
-        const level = levels.find((item) => (item.parent_level_id ?? null) === parentLevel);
-        if (!level) break;
-        const values = payload(
-            await request(source.service, source.valuesEndpoint, method, {
-                current_page: 1,
-                page_size: 500,
-                level_id: level.level_id,
-                parent_level_value_id: parent,
-            }),
-        );
-        const value = values.find((item) => pcode.startsWith(String(item.level_value_id)));
-        if (!value) break;
-        chain.push({
-            level_id: level.level_id,
-            level: level.level_mnemonic,
-            level_mnemonic: level.level_mnemonic,
-            level_value_id: value.level_value_id,
-            level_value_mnemonic: value.level_value_mnemonic ?? value.level_value_id,
-        });
-        parentLevel = level.level_id;
-        parent = value.level_value_id;
+// Master Data's levels and the values under each parent, read once per page.
+const geoReads = new Map<string, Promise<GeoRow[]>>();
+function geoRead(request: Handler, source: Boundaries['geoSource'], endpoint: string, params: Record<string, unknown>) {
+    const key = JSON.stringify([source.service, endpoint, params]);
+    let rows = geoReads.get(key);
+    if (!rows) {
+        rows = request(source.service, endpoint, source.method ?? 'POST', params).then(payload);
+        rows.catch(() => geoReads.delete(key));
+        geoReads.set(key, rows);
     }
-    // Only a chain that reached the unit: a partial one would be a guess.
-    return parent === pcode ? chain : [];
+    return rows;
 }
 
 async function elevationAt(urlTemplate: string, lat: number, lon: number): Promise<number | null> {
@@ -196,8 +163,11 @@ async function elevationAt(urlTemplate: string, lat: number, lon: number): Promi
  * With "bounds" the map stays inside the country. With "boundaries" the pin
  * also fills the location hierarchy: "url" serves one level's polygons (Master
  * Data's, seeded from the country pack), the polygon under the pin gives a
- * P-code, its chain from the country down is read from Master Data, and the
- * chain is saved where the geo hierarchy widget keeps it. That widget then
+ * unit id (a woreda, or where no woreda is drawn its zone or region, from the
+ * same URL with another "level"), its chain from the country down is read from
+ * Master Data by id (geoChain.ts: Gen1 codes do not nest, so the polygon's
+ * parent, "parentProperty", helps find it), and the chain is saved where the
+ * geo hierarchy widget keeps it. That widget then
  * shows it and asks only for the levels below (the kebele, which has no
  * polygons). Where there is no polygon, nothing is filled.
  *
@@ -209,6 +179,7 @@ async function elevationAt(urlTemplate: string, lat: number, lon: number): Promi
  *                        minZoom, maxZoom, height, elevationUrl ("...{lat}...{lon}..."),
  *                        bounds: [[south, west], [north, east]],
  *                        boundaries: {url, pcodeProperty (default "pcode"),
+ *                                     parentProperty (default "parent_pcode"),
  *                                     geoSource: {service, method, levelsEndpoint, valuesEndpoint}}}
  */
 export function GeoPointWidget({ config }: { config: Config }) {
@@ -312,16 +283,26 @@ export function GeoPointWidget({ config }: { config: Config }) {
             const rowLevels = row && Object.keys(row.levels).length > 0 ? row.levels : null;
             if (!boundaries?.url || !(paths.hierarchy || rowLevels) || !dataSourceRequestHandler) return;
             try {
-                const unit = unitAt(await loadBoundaries(boundaries.url), point.lat, point.lon);
-                // A unit without a polygon (a woreda created since the boundaries were cut).
+                const request = dataSourceRequestHandler as Handler;
+                const source = boundaries.geoSource;
+                const levels = (await geoRead(request, source, source.levelsEndpoint, { current_page: 1, page_size: 100 })) as GeoLevel[];
+                // The woreda under the pin, else (an undrawn woreda) its zone or region.
+                const unit = await unitUnderPin(boundaries.url, levelsAbove(levels, levelOf(boundaries.url)), point.lat, point.lon);
                 if (!unit) {
                     setStatus(label('oan_map_no_boundaries'));
                     return;
                 }
                 const pcode = String(unit.properties[boundaries.pcodeProperty ?? 'pcode'] ?? '');
-                const chain = pcode
-                    ? await masterDataChain(dataSourceRequestHandler as Handler, boundaries.geoSource, pcode)
-                    : [];
+                // Its parent in the boundary file helps find it in Master Data (Gen1 codes do not nest).
+                const hint = String(unit.properties[boundaries.parentProperty ?? 'parent_pcode'] ?? '');
+                const valuesOf = (levelId: string, parent: string) =>
+                    geoRead(request, source, source.valuesEndpoint, {
+                        current_page: 1,
+                        page_size: 500,
+                        level_id: levelId,
+                        parent_level_value_id: parent,
+                    });
+                const chain = pcode ? await masterDataChain(levels, valuesOf, pcode, hint ? [hint] : []) : [];
                 const last = chain[chain.length - 1];
                 if (!last) {
                     setStatus(label('oan_map_no_boundaries'));

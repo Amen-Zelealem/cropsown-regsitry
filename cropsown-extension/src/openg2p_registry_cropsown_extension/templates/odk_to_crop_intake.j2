@@ -21,13 +21,19 @@
 {%- endmacro %}
 {#- A Yes/No answer as JSON: true, false or null. -#}
 {% macro yes_no(value) -%}{{ 'true' if value == 'yes' else ('false' if value == 'no' else 'null') }}{%- endmacro %}
-{#- A Region / Zone / Woreda / Kebele answer as the Master Data P-code. -#}
+{#- A Region / Zone / Woreda / Kebele answer as the Master Data geo unit id. Since
+    openg2p-data #97 the kebele ids are Gen1's own codes (10101888001, 140101101001,
+    01010496_pula_new), so a kebele code is kept as given. Only the two older shapes of a
+    Gen1 code are turned back into it: ET + 12 digits (what this transform wrote for the
+    previous geography: ET010101888001 -> 10101888001) and 12 digits with a leading zero
+    (010101888001 -> 10101888001). A Gen1 numeric id never starts with 0. -#}
 {% macro place(value, level, region_map) -%}
 {%- set v = value or '' -%}
 {%- if level == 'region' -%}{{ region_map.get(v | lower, v | replace('REGION_', '')) }}
 {%- elif level == 'kebele' -%}
-{%- set k = v | replace('KEBELE_', '') -%}
-{{ k if (k == '' or k.startswith('ET')) else ('ET' ~ k if k | length == 12 else ('ET0' ~ k if k | length == 11 else k)) }}
+{%- set k = (v | replace('KEBELE_', '')) | trim -%}
+{%- if k[:2] == 'ET' and k[2:].isdigit() and k | length == 14 -%}{%- set k = k[2:] -%}{%- endif -%}
+{{ k[1:] if (k.isdigit() and k | length == 12 and k[:1] == '0') else k }}
 {%- else -%}{{ v | replace(level | upper ~ '_', '') }}{%- endif -%}
 {%- endmacro %}
 {#- Sowing / Harvest row: the Land ID of each Cluster status, "Is planning record
@@ -175,20 +181,11 @@
 {% set woreda_val = raw_woreda | replace('WOREDA_', '') %}
 
 {% set raw_kebele = address_info.get('kebele_display_id') or address_info.get('kebele_id') or farmer_id.get('kebele_display_id') or farmer_id.get('kebele_id') or '' %}
-{% set raw_kebele_code = raw_kebele | replace('KEBELE_', '') %}
-  {% if raw_kebele_code == '' or raw_kebele_code.startswith('ET') %}
-  {% set kebele_val = raw_kebele_code %}
-  {% elif raw_kebele_code | length == 12 %}
-  {% set kebele_val = 'ET' ~ raw_kebele_code %}
-  {% elif raw_kebele_code | length == 11 %}
-  {% set kebele_val = 'ET0' ~ raw_kebele_code %}
-  {% else %}
-  {% set kebele_val = raw_kebele_code %}
-  {% endif %}
+{% set kebele_val = place(raw_kebele, 'kebele', region_map) | trim %}
 
-{#- The administrative units are Master Data geo unit ids (P-codes: ET03, ET0303,
-    ET030303, ET030303001001), as the staff portal's geo-hierarchy widget writes
-    them; geo_code_hierarchy_json carries the chain so the widget can show it. -#}
+{#- The administrative units are Master Data geo unit ids (Gen1 codes since openg2p-data #97:
+    ET03, ET0303, ET030303 or 100106, 30303101001; they do not nest), as the staff portal's
+    geo-hierarchy widget writes them; geo_code_hierarchy_json carries the chain so the widget can show it. -#}
 {% set ns_geo = namespace(items=[]) %}
 {% for lid, lvl, val in [('l1', 'region', reg_val), ('l2', 'zone', zone_val), ('l3', 'woreda', woreda_val), ('l4', 'kebele', kebele_val)] %}
   {% if val %}{% set ns_geo.items = ns_geo.items + [{'level_id': lid, 'level': lvl, 'level_mnemonic': lvl, 'level_value_id': val}] %}{% endif %}
@@ -273,16 +270,7 @@
     {% set raw_pworeda = p.get('woreda_name_id') or p.get('woreda') or '' %}
     {% set p_woreda = raw_pworeda | replace('WOREDA_', '') %}
     {% set raw_pk = p.get('kebele_id') or p.get('planning_kebele_id') or p.get('kebele') or '' %}
-    {% set raw_pk_code = raw_pk | replace('KEBELE_', '') %}
-      {% if raw_pk_code == '' or raw_pk_code.startswith('ET') %}
-      {% set p_kebele = raw_pk_code %}
-      {% elif raw_pk_code | length == 12 %}
-      {% set p_kebele = 'ET' ~ raw_pk_code %}
-      {% elif raw_pk_code | length == 11 %}
-      {% set p_kebele = 'ET0' ~ raw_pk_code %}
-      {% else %}
-      {% set p_kebele = raw_pk_code %}
-      {% endif %}
+    {% set p_kebele = place(raw_pk, 'kebele', region_map) | trim %}
     {% set p_gps = p.get('planning_gps') if p.get('planning_gps') is mapping else {} %}
     {% set p_coords = p_gps.get('coordinates', []) if p_gps else [] %}
     {% if p_coords | length > 0 and p_coords[0] is iterable and p_coords[0] is not string and p_coords[0] is not mapping %}
@@ -371,16 +359,7 @@
     {% set raw_cw = c.get('cluster_woreda_id') or '' %}
     {% set c_woreda = raw_cw | replace('WOREDA_', '') %}
     {% set raw_ck = c.get('cluster_kebele_id') or '' %}
-    {% set raw_ck_code = raw_ck | replace('KEBELE_', '') %}
-      {% if raw_ck_code == '' or raw_ck_code.startswith('ET') %}
-      {% set c_kebele = raw_ck_code %}
-      {% elif raw_ck_code | length == 12 %}
-      {% set c_kebele = 'ET' ~ raw_ck_code %}
-      {% elif raw_ck_code | length == 11 %}
-      {% set c_kebele = 'ET0' ~ raw_ck_code %}
-      {% else %}
-      {% set c_kebele = raw_ck_code %}
-      {% endif %}
+    {% set c_kebele = place(raw_ck, 'kebele', region_map) | trim %}
     {% set raw_cwsrc_value = c.get('water_resource_id') or c.get('cluster_water_resource_id') or '' %}
     {% set raw_cwsrc = raw_cwsrc_value | lower %}
     {% set c_wsrc = raw_cwsrc_value %}
@@ -495,16 +474,7 @@
     {% set p_reg = region_map.get(raw_preg, (p.get('region_name_id') or '') | replace('REGION_', '')) %}
     {% set p_zone = (p.get('zone_name_id') or '') | replace('ZONE_', '') %}
     {% set p_woreda = (p.get('woreda_name_id') or '') | replace('WOREDA_', '') %}
-    {% set raw_pk_code = (p.get('kebele_id') or '') | replace('KEBELE_', '') %}
-      {% if raw_pk_code == '' or raw_pk_code.startswith('ET') %}
-      {% set p_kebele = raw_pk_code %}
-      {% elif raw_pk_code | length == 12 %}
-      {% set p_kebele = 'ET' ~ raw_pk_code %}
-      {% elif raw_pk_code | length == 11 %}
-      {% set p_kebele = 'ET0' ~ raw_pk_code %}
-      {% else %}
-      {% set p_kebele = raw_pk_code %}
-      {% endif %}
+    {% set p_kebele = place((p.get('kebele_id') or ''), 'kebele', region_map) | trim %}
     {% set raw_crop = (cd.get('crop_name_id') or '') | lower %}
     {% set crop_val = crop_map.get(raw_crop, cd.get('crop_name_id') or '') %}
     {% set raw_ccat = (cd.get('crop_category_id') or '') | lower %}
@@ -585,16 +555,7 @@
     {% set raw_cw = c.get('cluster_woreda_id') or '' %}
     {% set c_woreda = raw_cw | replace('WOREDA_', '') %}
     {% set raw_ck = c.get('cluster_kebele_id') or '' %}
-    {% set raw_ck_code = raw_ck | replace('KEBELE_', '') %}
-      {% if raw_ck_code == '' or raw_ck_code.startswith('ET') %}
-      {% set c_kebele = raw_ck_code %}
-      {% elif raw_ck_code | length == 12 %}
-      {% set c_kebele = 'ET' ~ raw_ck_code %}
-      {% elif raw_ck_code | length == 11 %}
-      {% set c_kebele = 'ET0' ~ raw_ck_code %}
-      {% else %}
-      {% set c_kebele = raw_ck_code %}
-      {% endif %}
+    {% set c_kebele = place(raw_ck, 'kebele', region_map) | trim %}
     {% set raw_cwsrc_value = c.get('water_resource_id') or c.get('cluster_water_resource_id') or '' %}
     {% set raw_cwsrc = raw_cwsrc_value | lower %}
     {% set c_wsrc = raw_cwsrc_value %}
