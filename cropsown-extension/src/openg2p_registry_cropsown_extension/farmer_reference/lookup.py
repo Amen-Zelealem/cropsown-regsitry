@@ -210,13 +210,22 @@ class FarmerLookup:
         check = "the answer's header"
         try:
             header, message = body["header"], body["message"]
-            if (header.get("version") != "1.0.0" or header.get("is_msg_encrypted", False) is not False or
-                    header["status"] != "succ" or header["sender_id"] != cfg.source_id or
-                    header["receiver_id"] != cfg.sender_id or header["action"] != "search" or
-                    header["message_id"] != request["header"]["message_id"] or
-                    message["transaction_id"] != request["message"]["transaction_id"] or
-                    header["meta"]["signature_validation"] != "enabled" or
-                    header["meta"]["consent_enforcement"] != "enabled"):
+            failed = [name for name, bad in (
+                ("version", header.get("version") != "1.0.0"),
+                ("is_msg_encrypted", header.get("is_msg_encrypted", False) is not False),
+                ("status", header.get("status") != "succ"),
+                ("sender_id", header.get("sender_id") != cfg.source_id),
+                ("receiver_id", header.get("receiver_id") != cfg.sender_id),
+                ("action", header.get("action") != "search"),
+                ("message_id", header.get("message_id") != request["header"]["message_id"]),
+                ("transaction_id", message.get("transaction_id") != request["message"]["transaction_id"]),
+                ("signature_validation", (header.get("meta") or {}).get("signature_validation") != "enabled"),
+                ("consent_enforcement", (header.get("meta") or {}).get("consent_enforcement") != "enabled")) if bad]
+            if failed:
+                # Protocol constants only: which header fields differ, and the Farmer Registry's own status words.
+                reason = " ".join(f"{key}={str(header.get(key))[:60]}" for key in
+                                  ("status", "status_reason_code", "status_reason_message") if header.get(key))
+                check = "the answer's header: " + ",".join(failed) + (" (" + reason + ")" if reason else "")
                 raise ValueError
             check = "the answer's time"
             age = (now - _timestamp(header["message_ts"])).total_seconds()
