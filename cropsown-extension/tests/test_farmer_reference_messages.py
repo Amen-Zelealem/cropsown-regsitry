@@ -6,3 +6,11 @@ def test_a_system_failure_names_its_reason_without_any_farmer_value():
     text = explain("FARMER_REFERENCE_LOOKUP_UNAVAILABLE", {"farmer_id": "FR-0000000001"}, "ConnectError")
     assert text.endswith("(reason: ConnectError)") and "FR-0000000001" not in text
     assert "(reason" not in explain("FARMER_REFERENCE_LOOKUP_UNAVAILABLE", {"farmer_id": "FR-0000000001"})
+
+
+def test_a_rejected_answer_names_the_check_that_failed():
+    from openg2p_registry_cropsown_extension.farmer_reference.messages import explain
+
+    text = explain("FARMER_REFERENCE_RESPONSE_REJECTED", {"farmer_id": "FR-0000000001"}, "the answer's header")
+    assert text.endswith("(reason: the answer's header)")
+    assert "(reason: source contract incomplete)" in explain("FARMER_REFERENCE_SOURCE_CONTRACT_INCOMPLETE")

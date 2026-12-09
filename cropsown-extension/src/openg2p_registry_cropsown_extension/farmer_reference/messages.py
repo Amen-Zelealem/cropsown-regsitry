@@ -66,6 +66,8 @@ def explain(code: str, identity: Mapping | None = None, detail: str | None = Non
     if code in MESSAGES:
         return MESSAGES[code].format(ids=_ids(identity)) + suffix
     if code in UNAVAILABLE:
+        if not detail:
+            suffix = " (reason: " + code.removeprefix("FARMER_REFERENCE_").lower().replace("_", " ") + ")"
         return "The Farmer Registry's answer about the farmer could not be verified. " + _TRY_AGAIN + suffix
     return ("The farmer could not be checked. Nothing was submitted. "
             f"Tell the administrator the reference {code}")

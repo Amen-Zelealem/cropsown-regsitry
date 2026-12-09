@@ -207,6 +207,7 @@ class FarmerLookup:
                     algorithms=[cfg.source_algorithm])
         except (jwt.PyJWTError, ValueError, TypeError, KeyError) as error:
             raise FarmerReferenceError("FARMER_REFERENCE_RESPONSE_SIGNATURE_INVALID", type(error).__name__) from None
+        check = "the answer's header"
         try:
             header, message = body["header"], body["message"]
             if (header.get("version") != "1.0.0" or header.get("is_msg_encrypted", False) is not False or
@@ -217,16 +218,20 @@ class FarmerLookup:
                     header["meta"]["signature_validation"] != "enabled" or
                     header["meta"]["consent_enforcement"] != "enabled"):
                 raise ValueError
+            check = "the answer's time"
             age = (now - _timestamp(header["message_ts"])).total_seconds()
             if not -cfg.clock_skew_seconds <= age <= cfg.max_age_seconds:
                 raise ValueError
+            check = "the search response"
             responses = message["search_response"]
             if not isinstance(responses, list) or len(responses) != 1:
                 raise ValueError
             item = responses[0]
+            check = "the search result status"
             if (item["status"] != "succ" or item["reference_id"] !=
                     request["message"]["search_request"][0]["reference_id"]):
                 raise ValueError
+            check = "the returned records"
             records = item["data"]["reg_records"]
             if isinstance(records, list) and not records:
                 raise FarmerReferenceError("FARMER_REFERENCE_NOT_FOUND")
@@ -235,8 +240,9 @@ class FarmerLookup:
             record = records[0]
         except FarmerReferenceError:
             raise
-        except (TypeError, KeyError, ValueError):
-            raise FarmerReferenceError("FARMER_REFERENCE_RESPONSE_REJECTED") from None
+        except (TypeError, KeyError, ValueError) as error:
+            missing = f" (no {error.args[0]})" if isinstance(error, KeyError) and error.args else ""
+            raise FarmerReferenceError("FARMER_REFERENCE_RESPONSE_REJECTED", check + missing) from None
         declared = intake_identity({"farmer_id": farmer_id, "fayda_fan_id": uid, "fayda_fin": fin})
         actual = {"farmer_id": normalize_farmer_id(_at(record, contract.farmer_id))}
         # Both Fayda IDs are collected when the record has them; a declared one must be there.
