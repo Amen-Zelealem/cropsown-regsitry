@@ -10,7 +10,15 @@ import re
 
 
 class FarmerReferenceError(ValueError):
-    """Stable diagnostic code (or a sentence) without personal values."""
+    """Stable diagnostic code (or a sentence) without personal values.
+
+    ``detail`` is an optional short technical reason for the administrator (a setting name, a status
+    code or an exception class); it never holds a Farmer value, a key or a token.
+    """
+
+    def __init__(self, code, detail=None):
+        super().__init__(code)
+        self.detail = detail
 
 
 def normalize_farmer_id(value: object) -> str:

@@ -173,8 +173,10 @@ class FarmerLookup:
                         if len(raw) > MAX_RESPONSE_BYTES:
                             raise FarmerReferenceError("FARMER_REFERENCE_RESPONSE_TOO_LARGE")
             body = json.loads(raw)
-        except (httpx.HTTPError, ValueError):
-            raise FarmerReferenceError("FARMER_REFERENCE_LOOKUP_UNAVAILABLE") from None
+        except (httpx.HTTPError, ValueError) as error:
+            status = getattr(getattr(error, "response", None), "status_code", None)
+            raise FarmerReferenceError("FARMER_REFERENCE_LOOKUP_UNAVAILABLE",
+                                       f"{type(error).__name__}" + (f" {status}" if status else "")) from None
         return self.verify_response(body, request, declared.get("farmer_id"), declared.get("fayda_fan_id"),
                                     fin=declared.get("fayda_fin"))
 
@@ -203,8 +205,8 @@ class FarmerLookup:
                 attached = f"{left}.{base64url_encode(signed).decode('ascii')}.{right}"
                 jwt.api_jws.PyJWS().decode_complete(attached, cfg.source_public_key,
                     algorithms=[cfg.source_algorithm])
-        except (jwt.PyJWTError, ValueError, TypeError, KeyError):
-            raise FarmerReferenceError("FARMER_REFERENCE_RESPONSE_SIGNATURE_INVALID") from None
+        except (jwt.PyJWTError, ValueError, TypeError, KeyError) as error:
+            raise FarmerReferenceError("FARMER_REFERENCE_RESPONSE_SIGNATURE_INVALID", type(error).__name__) from None
         try:
             header, message = body["header"], body["message"]
             if (header.get("version") != "1.0.0" or header.get("is_msg_encrypted", False) is not False or

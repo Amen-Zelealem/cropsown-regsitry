@@ -46,8 +46,8 @@ async def farmer_problem(record, lookup=None):
         seconds = getattr(getattr(client, "config", None), "timeout_seconds", None) or 8.0
         await asyncio.wait_for(call, seconds)
     except FarmerReferenceError as error:
-        return issue_code(str(error)), messages.explain(str(error), declared_ids)
+        return issue_code(str(error)), messages.explain(str(error), declared_ids, getattr(error, "detail", None))
     except Exception as error:  # noqa: BLE001 - signing, transport or timeout: Validate must answer
         _logger.warning("Farmer lookup failed: %s", type(error).__name__)
-        return "LOOKUP_UNAVAILABLE", messages.explain("FARMER_REFERENCE_LOOKUP_UNAVAILABLE", declared_ids)
+        return "LOOKUP_UNAVAILABLE", messages.explain("FARMER_REFERENCE_LOOKUP_UNAVAILABLE", declared_ids, type(error).__name__)
     return None

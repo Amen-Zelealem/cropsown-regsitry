@@ -25,7 +25,7 @@ def _pem(name):
 def required(name):
     value = (setting(name) or "").strip()
     if not value:
-        raise FarmerReferenceError("FARMER_REFERENCE_LOOKUP_CONFIGURATION_REQUIRED")
+        raise FarmerReferenceError("FARMER_REFERENCE_LOOKUP_CONFIGURATION_REQUIRED", "REGISTRY_FARMER_REFERENCE_" + name + " is not set")
     return value
 
 
@@ -40,5 +40,8 @@ def configured_lookup():
             algorithm=setting("SIGNING_ALGORITHM", "RS256"),
             source_algorithm=setting("SOURCE_ALGORITHM", "RS256"))
         return FarmerLookup(config)
-    except (OSError, ValueError, TypeError):
-        raise FarmerReferenceError("FARMER_REFERENCE_LOOKUP_CONFIGURATION_REQUIRED") from None
+    except FarmerReferenceError:
+        raise
+    except (OSError, ValueError, TypeError) as error:
+        raise FarmerReferenceError("FARMER_REFERENCE_LOOKUP_CONFIGURATION_REQUIRED",
+                                   "the lookup settings and key files: " + type(error).__name__) from None
