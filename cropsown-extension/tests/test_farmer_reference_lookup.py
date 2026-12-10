@@ -40,10 +40,11 @@ def lookup():
 
 
 def record(**changes):
-    row = {"internal_record_id": "uuid-1", "functional_record_id": FARMER, "foundational_id": FIN,
-           "last_approved_at": "2026-10-01T00:00:00Z", "record_status": "ACTIVE"}
-    row.update(changes)
-    return row
+    """The Farmer Registry's record: its "farmer_reference" block, plus the personal-details block."""
+    block = {"source_record_id": "uuid-1", "farmer_id": FARMER, "fin": FIN, "fan": None,
+             "approved_at": "2026-10-01T00:00:00Z", "record_status": "ACTIVE"}
+    block.update(changes)
+    return {"farmer_personal_details": {}, "farmer_reference": block}
 
 
 def answer(request, records, *, status="succ", key=SOURCE_KEY, kid="farmer-kid", mutate=None):
@@ -75,10 +76,11 @@ def consent(request):
     return jwt.decode(criteria(request)["authorize"]["consent_jws"], options={"verify_signature": False})
 
 
-def test_a_farmer_id_is_searched_as_an_idtype_value_query_of_type_fid():
+def test_a_farmer_id_is_searched_as_an_expression_on_the_farmer_id():
     request = lookup().build_request(FARMER)
-    assert criteria(request)["query_type"] == "idtype-value"
-    assert criteria(request)["query"] == {"type": "FID", "value": FARMER}
+    assert criteria(request)["query_type"] == "expression"
+    assert criteria(request)["query"] == {"type": "expression", "value": {"expression": {"query": {
+        "functional_record_id": {"$eq": FARMER}, "record_status": {"$eq": "ACTIVE"}}}}}
     assert consent(request)["subject_id"] == {"type": "farmer_id", "value": FARMER}
 
 
@@ -124,7 +126,7 @@ def test_a_fayda_id_entered_must_be_the_farmers():
 
 
 def test_a_fan_is_checked_too():
-    records = [record(foundational_id=FAN)]
+    records = [record(fin=None, fan=FAN)]
     assert verify(uid=FAN, records=records).identity["fayda_fan_id"] == FAN
     with pytest.raises(FarmerReferenceError, match="IDENTITY_MISMATCH"):
         verify(uid="9999999999999999", records=records)
@@ -132,7 +134,7 @@ def test_a_fan_is_checked_too():
 
 def test_a_record_of_another_farmer_is_a_mismatch():
     with pytest.raises(FarmerReferenceError, match="IDENTITY_MISMATCH"):
-        verify(records=[record(functional_record_id="FR-0000000001")])
+        verify(records=[record(farmer_id="FR-0000000001")])
 
 
 def test_no_record_means_the_farmer_is_not_found():
@@ -163,7 +165,7 @@ def test_an_answer_changed_after_signing_is_refused():
     request = client.build_request(FARMER)
     body = answer(request, [record()])
     tampered = copy.deepcopy(body)
-    tampered["message"]["search_response"][0]["data"]["reg_records"][0]["functional_record_id"] = "FR-0000000001"
+    tampered["message"]["search_response"][0]["data"]["reg_records"][0]["farmer_reference"]["farmer_id"] = "FR-0000000001"
     with pytest.raises(FarmerReferenceError, match="SIGNATURE_INVALID"):
         client.verify_response(tampered, request, FARMER, None)
 

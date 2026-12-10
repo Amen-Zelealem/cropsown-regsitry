@@ -39,12 +39,16 @@ def detached_sign(value: bytes, key: str, algorithm: str, kid: str) -> str:
 @dataclass(frozen=True)
 class RecordContract:
     """Where the Farmer Registry's record carries what the link needs."""
-    source_id: str = "internal_record_id"
-    farmer_id: str = "functional_record_id"
-    uid: str = "foundational_id"
-    fin: str = "foundational_id"
-    approved_at: str = "last_approved_at"
-    status: str = "record_status"
+    # Paths in the Farmer Registry's answer: the "farmer_reference" block of its DCI search response.
+    source_id: str = "farmer_reference.source_record_id"
+    farmer_id: str = "farmer_reference.farmer_id"
+    uid: str = "farmer_reference.fan"
+    fin: str = "farmer_reference.fin"
+    approved_at: str = "farmer_reference.approved_at"
+    status: str = "farmer_reference.record_status"
+    # Column names the Farmer Registry searches on (not paths in its answer).
+    status_query_field: str = "record_status"
+    farmer_id_query_field: str = "functional_record_id"
     uid_query_field: str = "foundational_id"
     fin_query_field: str = "foundational_id"
 
@@ -127,8 +131,11 @@ class FarmerLookup:
         timestamp = now.isoformat()
         if declared.get("farmer_id"):
             subject_type, subject = "farmer_id", declared["farmer_id"]
-            query_type = "idtype-value"
-            query = {"type": "FID", "value": subject}
+            # The same expression search as for a Fayda ID, on the Farmer ID: the Farmer Registry answers it
+            # with the whole record (the ID-type search returns another shape).
+            query_type = "expression"
+            query = {"type": "expression", "value": {"expression": {"query": {
+                self.contract.farmer_id_query_field: {"$eq": subject}, self.contract.status_query_field: {"$eq": "ACTIVE"}}}}}
         else:
             # Fayda ID alone (resolving a Farmer ID): an expression on the Fayda ID.
             field_name = "fayda_fan_id" if declared.get("fayda_fan_id") else "fayda_fin"
@@ -136,7 +143,7 @@ class FarmerLookup:
             query_field = self.contract.uid_query_field if field_name == "fayda_fan_id" else self.contract.fin_query_field
             query_type = "expression"
             query = {"type": "expression", "value": {"expression": {"query": {
-                query_field: {"$eq": subject}, self.contract.status: {"$eq": "ACTIVE"}}}}}
+                query_field: {"$eq": subject}, self.contract.status_query_field: {"$eq": "ACTIVE"}}}}}
         consent = {
             "@context": "https://openg2p.org/contexts/consent_object.jsonld",
             "@type": "ConsentObject", "jti": uuid4().hex, "aud": cfg.consent_audience,
