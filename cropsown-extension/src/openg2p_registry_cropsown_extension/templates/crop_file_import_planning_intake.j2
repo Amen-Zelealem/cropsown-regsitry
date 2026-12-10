@@ -69,11 +69,18 @@
 {% set lookup = {'farmer_id': farmer_id, 'fayda_fin': fayda_id if fayda_id | length == 12 else none, 'fayda_fan_id': fayda_id if fayda_id | length == 16 else none, 'status': 'DRAFT', 'lifecycle_stage': 'PLANNING'} %}
 {% set sections = {'crop_farmer_lookup': [lookup], 'cs_intake_season': [{'crop_year': crop_year, 'production_season': production_season}], 'cs_planning_details': [record]} %}
 
-{#- The administrative units are Master Data geo unit ids (P-codes: ET04, ET0404, ET040404, ET040404888003),
-    as the staff portal's geo-hierarchy widget writes them; geo_code_hierarchy_json carries the chain. -#}
+{#- The administrative units are Master Data geo unit ids, Gen1's own codes since openg2p-data #97 (ET04, ET0404,
+    ET040404 or 100106, 40404888003), as the staff portal's geo-hierarchy widget writes them; geo_code_hierarchy_json
+    carries the chain. Only an ET-style code is upper-cased (et04 -> ET04): some Gen1 kebele ids are lower case
+    (03113151299_pula_new) and must stay as they are. The older shapes of a Gen1 kebele code become it, as in
+    odk_to_crop_intake.j2: ET + 12 digits (ET040404888003 -> 40404888003) and 12 digits with a leading zero. -#}
+{% macro geo_code(value) -%}{%- set raw = (value or '') | trim -%}
+{%- set raw = (raw | upper) if (raw[:2] | lower == 'et' and raw[2:].isdigit()) else raw -%}
+{%- if raw[:2] == 'ET' and raw[2:].isdigit() and raw | length == 14 -%}{%- set raw = raw[2:] -%}{%- endif -%}
+{{ raw[1:] if (raw.isdigit() and raw | length == 12 and raw[:1] == '0') else raw }}{%- endmacro %}
 {% set geo = {} %}
 {% set hierarchy = [] %}
-{% for level_id, level in [('l1', 'region'), ('l2', 'zone'), ('l3', 'woreda'), ('l4', 'kebele')] %}{% set code = cell.get(level, '') | upper %}{% if code %}
+{% for level_id, level in [('l1', 'region'), ('l2', 'zone'), ('l3', 'woreda'), ('l4', 'kebele')] %}{% set code = geo_code(cell.get(level, '')) | trim %}{% if code %}
   {% set _ = geo.update({level: code}) %}{% set _ = record.update({level: code}) %}
   {% set _ = hierarchy.append({'level_id': level_id, 'level': level, 'level_mnemonic': level, 'level_value_id': code}) %}
 {% endif %}{% endfor %}
@@ -105,7 +112,7 @@
     {% if value %}
       {% set ns.given = true %}
       {% if kind == 'text' %}{% set _ = item.update({field: value}) %}
-      {% elif kind == 'geo' %}{% set _ = item.update({field: value | upper}) %}
+      {% elif kind == 'geo' %}{% set _ = item.update({field: geo_code(value) | trim}) %}
       {% elif kind in ['number', 'number_text'] %}
         {% if not value.replace('.', '', 1).isdigit() %}{{ fail('column ' ~ column ~ ' must be a number, got ' ~ value) }}{% endif %}
         {% set _ = item.update({field: (value if kind == 'number_text' else value | float)}) %}

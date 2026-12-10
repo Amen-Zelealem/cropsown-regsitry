@@ -39,12 +39,3 @@ class DomainFactoryTests(unittest.IsolatedAsyncioTestCase):
     def test_register_without_a_service_has_no_hook(self):
         self.assertIsNone(self.factory.get_domain_service("NoSuchRegister"))
 
-    async def test_post_ingest_mirrors_only_the_crop_sown_register(self):
-        service = self.service_module.G2PRegisterDomainServiceCropSown()
-        projection = importlib.import_module(PACKAGE + ".register_domain.services.farmer_name_projection")
-        row, session = object(), object()
-        with patch.object(projection, "refresh_crop_name_on_ingest", AsyncMock()) as mirror:
-            await service.post_ingest("c9ee1d48-93b5-52d5-a8fc-280266a39c10", row, session)
-            mirror.assert_not_awaited()
-            await service.post_ingest(self.service_module.CROP_SOWN_REGISTER_ID, row, session)
-            mirror.assert_awaited_once_with(session, row)

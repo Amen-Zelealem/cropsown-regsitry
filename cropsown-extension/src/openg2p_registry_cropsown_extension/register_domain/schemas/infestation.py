@@ -1,12 +1,15 @@
 from datetime import date
 from typing import Optional, List
 
+from pydantic import field_validator
+
 from openg2p_registry_core.schemas import (
     G2PRegisterBaseSchema,
     G2PRegisterHistorySchema,
     G2PIntakeFormSchemaBase,
 )
 from ..models.enums import GrowthStageEnum, SeverityLevelEnum
+from .cultivation import _coerce_str_list
 
 
 class G2PSchemaInfestation:
@@ -23,9 +26,10 @@ class G2PSchemaInfestation:
     pest_name: Optional[str] = None
     weed_name: Optional[str] = None
     disease_name: Optional[str] = None
-    disease_type: Optional[str] = None
+    disease_type: Optional[List[str]] = None
     disease_control_method: Optional[str] = None
     disease_frequency_of_application: Optional[str] = None
+    _coerce_disease_type = field_validator("disease_type", mode="before")(_coerce_str_list)
     pest_type: Optional[str] = None
     pesticide_name: Optional[str] = None
     pesticide_type: Optional[str] = None

@@ -39,7 +39,6 @@ helm template cropsown-connector connector-chart -n crop -f "$dir/current.json" 
 test "$(grep -c 'kind: Job' "$dir/defs.yaml")" -eq 1
 grep -q 'helm.sh/hook: post-install,post-upgrade' "$dir/defs.yaml"
 grep -q 'name: cropsown-connector-definitions$' "$dir/defs.yaml"
-grep -q 'farmer-registry.farmer-profile.changed.v1' "$dir/defs.yaml"
 test "$(grep -c 'name: CD_[0-9]*_AUTH_EMAIL$' "$dir/defs.yaml")" -eq 4
 helm lint connector-chart -f "$dir/current.json" -f definitions.staging.yaml > /dev/null
 if grep -q 'CONNECTOR_ADMIN_AUTH_CLIENT_SECRET' "$dir/out.yaml"; then echo "FAIL: a client secret reference is rendered" >&2; exit 1; fi
@@ -68,7 +67,7 @@ token_url=$(sed -n 's/^ *tokenUrl: *//p' definitions.staging.yaml)
 issuer=${token_url%/protocol/openid-connect/token}
 test -n "$issuer"
 test "$(grep -A1 'name: CONNECTOR_ADMIN_AUTH_ISSUER$' "$staging" | grep -c "value: \"$issuer\"")" -ge 3 || { echo "FAIL: staging API does not expect issuer $issuer" >&2; exit 1; }
-# The Farmer-reference receivers sign the registry payload: api, worker and beat carry the kid and
+# The connector signs the registry payload: api, worker and beat carry the kid and
 # the key from the crop lookup Secret, or every delivery is dead-lettered unsigned.
 test "$(grep -A1 'name: CONNECTOR_SIGNING_KID$' "$staging" | grep -c 'value: "crop-lookup-ed25519-')" -ge 3 || { echo "FAIL: staging connector has no signing kid" >&2; exit 1; }
 test "$(grep -A5 'name: CONNECTOR_SIGNING_KEY_PEM$' "$staging" | grep -c 'name: crop-farmer-lookup-signing-ed25519$')" -ge 3 || { echo "FAIL: staging connector has no signing key" >&2; exit 1; }

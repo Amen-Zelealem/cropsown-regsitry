@@ -74,6 +74,14 @@ def test_disease_type_is_kept_as_the_crop_disease_code():
     assert render([{'land_info_id': 'L1'}], [{'infestation_land_info_id': 'L1'}])['cs_infestation_details'][0]['disease_type'] == ''
 
 
+def test_several_diseases_are_kept_as_a_list_of_codes():
+    # select_multiple answers arrive space separated; each is read as its current code, once, in order.
+    row = lambda value: render([{'land_info_id': 'L1'}], [{'infestation_land_info_id': 'L1',
+                                                           'disease': {'disease_type': value}}])['cs_infestation_details'][0]
+    assert row('rust wilt')['disease_type'] == 'rust,wilt'
+    assert row('RUST wilt rust')['disease_type'] == 'rust,wilt'
+
+
 def test_one_infestation_type_is_stored_as_its_single_code():
     # The Sowing form asks Type of Infestation as one answer (select_one), as the web form's single select.
     inc = render([{'land_info_id': 'L1'}], [{'infestation_land_info_id': 'L1', 'infestation_type_ids': 'weed',

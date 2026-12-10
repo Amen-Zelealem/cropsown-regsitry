@@ -17,7 +17,6 @@ from ...farmer_reference.profile import FarmerReferenceError, normalize_uid
 
 class G2PSchemaCropSown:
     fayda_fin: Optional[str] = None
-    farmer_reference_status: Optional[str] = None
     identity_verification_id: Optional[str] = None
     last_authentication_status: Optional[str] = None
     last_authenticated_on: Optional[str] = None
@@ -27,7 +26,6 @@ class G2PSchemaCropSown:
     rejection_reason: Optional[str] = None
     edit_count: Optional[int] = None
     # Farmer (identified, held in the farmer registry)
-    farmer_uuid: Optional[str] = None
     farmer_id: Optional[str] = None
     fayda_fan_id: Optional[str] = None
     farmer_name: Optional[str] = None

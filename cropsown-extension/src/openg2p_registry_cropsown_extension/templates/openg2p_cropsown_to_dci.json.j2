@@ -101,7 +101,6 @@
         {%- endif %}
       ],
       "farmer_id": {{ (crop_sown.get('farmer_id') or '') | tojson }},
-      "farmer_uuid": {{ (crop_sown.get('farmer_uuid') or '') | tojson }},
       "demographic_info": {
         "name": {
           "@type": "Name",

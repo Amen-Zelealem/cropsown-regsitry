@@ -27,8 +27,6 @@ New `.default` policy keys isolate these definitions from old geographic policy
 versions. Only the extension-owned future-request bindings are reset, retaining
 their IDs. Existing policies, stages, tasks, decisions, assignments and IAM/DP
 grants are neither edited nor deleted. Existing open tasks retain their policy.
-The former geographic seed/administration examples are retained under
-`configuration/deferred-geographic/` and are not included in the seed image.
 
 Farmer itself already inherits the native two-stage defaults. No upstream
 OpenG2P source or chart dependency was changed. Chart/seed promotion gates are
@@ -36,11 +34,8 @@ separate and remain closed; this source change does not claim a live reset.
 
 Restored databases also contain competing legacy bindings. The native resolver
 uses a single result per scope, so these must be reconciled during the reset.
-The registered extension migration creates `g2p_approval_binding_archive`.
-Seeding snapshots original configurations before edits, resets future routing,
-and retains the canonical binding ID for duplicate scopes. Retired metadata IDs
-and complete row values remain in the archive for restoration through native
-administration. Existing AWE policy/task rows are unchanged. No geographic IAM
+Seeding resets future routing and retains the canonical binding ID for duplicate scopes. (The
+`g2p_approval_binding_archive` snapshot table was removed with the Farmer-reference tables.) Existing AWE policy/task rows are unchanged. No geographic IAM
 or data-policy assignment is removed.
 
 ## Staff portal roles approve
@@ -129,8 +124,8 @@ registry.change_request.<registry>-farmer.verified-update-skips-review
 ```
 
 (`<registry>` is `cropsown` or `livestock`) and seed. The other policy is seeded by
-`awe_meta_data/60_verified_update_skips_review.sql` and is inert until a binding
-names it. It has the same two stages and approvers; each stage carries
+`awe_meta_data/60_verified_update_skips_review.sql` (removed; the policy is no longer seeded) and was inert until a binding
+named it. It has the same two stages and approvers; each stage carries
 
 ```json
 {"and": [{"==": [{"var": "change_type"}, "UPDATE"]}, {"==": [{"var": "source"}, "farmer-registry"]}]}

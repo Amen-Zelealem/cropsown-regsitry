@@ -12,6 +12,19 @@ def field_type(value):
     if value.startswith(("FLOAT","NUMERIC","DECIMAL")): return "number"
     return {"INTEGER":"integer","BOOLEAN":"boolean","DATETIME":"datetime","DATE":"date","JSONB":"json","JSON":"json"}.get(value,value.lower())
 
+def disease_list_transition(register, field, models):
+    # G2R-801 upgrades the legacy scalar to a list in every persisted model.
+    return (
+        register in ["Infestation"]
+        and field["field_name"] == "disease_type"
+        and field["data_type"] == "string"
+        and all(
+            model["columns"].get("disease_type", {}).get("type") == "JSONB"
+            for model in models.values()
+        )
+    )
+
+
 def paths(value):
     found = set()
     if isinstance(value,dict):
@@ -102,7 +115,11 @@ def main(domain):
             "type_mismatches":[{"field":field["field_name"],"live":field["data_type"],
                 "target":models["G2PRegister"]["columns"][field["field_name"]]["type"]}
                 for field in entry["fields"]["fields"] if field["field_name"] in models["G2PRegister"]["columns"] and
-                field_type(models["G2PRegister"]["columns"][field["field_name"]]["type"]) != field["data_type"]],
+                field_type(models["G2PRegister"]["columns"][field["field_name"]]["type"]) != field["data_type"] and
+                not disease_list_transition(name, field, models)],
+            "verified_disease_list_transition": any(
+                disease_list_transition(name, field, models) for field in entry["fields"]["fields"]
+            ),
             "added_register_fields":sorted(set(models["G2PRegister"]["columns"])-fields)})
     sections = {row["section_id"]:row for row in target["metadata"]["g2p_register_sections"]}
     for entry in live["registers"]:
@@ -152,7 +169,7 @@ def main(domain):
         "This verifies effective application metadata against native rc.614 ORM/DDL and seed results. Physical New Dev database columns, portal rendering, business-rule parity, restored-data upgrade and full live integration are not certified.","",
         "The Farmer identity pair is captured on the domain root. The retired sibling Farmer intake mapping is intentionally replaced by the separately approved reference dependency. All Farmer register sections and field names remain.","",
         "Crop's legacy registry-database lookup SQL is preserved as a Master Data administration prerequisite in the central Helm repository; it is not executed against a registry. Existing shared values are not changed.","",
-        "The live Crop FARMER_REFERENCE_CHANGED_V1 pipeline configuration requires an explicit port and remains a promotion blocker. Livestock MY_DATA_MODEL is upstream example content and is intentionally not added to the domain extension.","",
+        "The Crop registry no longer receives Farmer change notices; it only validates and links a Farmer ID. Livestock MY_DATA_MODEL is upstream example content and is intentionally not added to the domain extension.","",
         "No records, approvals, identity grants, environment settings or runtime workloads were modified."]
     (folder / "VERIFICATION.md").write_bytes(("\n".join(lines)+"\n").encode("utf-8"))
     print(json.dumps({"registry":domain,"fields":report["field_count"],"all_live_register_fields_present":report["all_live_register_fields_present"],

@@ -24,10 +24,6 @@ BEGIN
    ELSIF node->>'widget-data-path' = 'fa120001-0000-4000-8000-000000000001.fayda_fan_id' THEN
      result := result || '{"widget-required":false}'::jsonb;
    END IF;
-   IF jsonb_typeof(node->'widgets')='array' AND (node->'widgets')::text LIKE '%6b06a95a-9a6c-5a33-a33d-c1625716c59c.farmer_id%'
-      AND NOT jsonb_path_exists(node->'widgets','lax $.** ? (@."widget-id" == "farmer_reference_status")') THEN
-     result := jsonb_set(result,'{widgets}',result->'widgets' || jsonb_build_array('{"widget": "display", "widget-id": "farmer_reference_status", "widget-type": "display", "widget-label": "Farmer reference", "widget-readonly": true, "widget-required": false, "widget-data-path": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.farmer_reference_status"}'::jsonb));
-   END IF;
    IF jsonb_typeof(node->'widgets')='array' AND (node->'widgets')::text LIKE '%fa120001-0000-4000-8000-000000000001.farmer_id%'
       AND NOT jsonb_path_exists(node->'widgets','lax $.** ? (@."widget-data-path" == "fa120001-0000-4000-8000-000000000001.fayda_fin")') THEN
      result := jsonb_set(result,'{widgets}',result->'widgets' || jsonb_build_array('{"widget": "display", "widget-id": "farmer_reference_fin", "widget-type": "display", "widget-label": "Fayda FIN", "widget-readonly": true, "widget-required": false, "widget-data-path": "fa120001-0000-4000-8000-000000000001.fayda_fin"}'::jsonb));

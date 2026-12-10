@@ -8,6 +8,9 @@ the git log and the pull requests.
 
 ### Added
 
+- An infestation row can name several diseases: Disease type is a list of CROP_DISEASE codes (a jsonb column, a multi-select on the
+  form, a select_multiple question on the Sowing ODK form, semicolon separated in file import). Existing text columns are
+  converted by `native_schema_compat.sql`.
 - Staff portal roles approve through the workflow engine: Data Validator (change requests) or Intake Validator
   (intake) at stage 1 and Data Supervisor at stage 2, as AWE role rules on the staff portal client
   (`awe_meta_data/70_staff_role_approvers.sql`). Before, only the named officers and `admin` were ever assigned an
@@ -37,6 +40,13 @@ the git log and the pull requests.
 - A farmer deactivated (or reactivated) in the Farmer Registry gets a change request here that sets the Farmer's
   status, approved through the Farmer register's approval policy; the Crop records that name the farmer then say
   "Farmer inactive in the Farmer Registry".
+
+### Fixed
+
+- A field's validation message shows its sentence in the registry's language instead of its key: a wrong Farmer
+  ID said `validation_farmer_id`, an early date `validation_sowing_date_min`. The pinned widget package shows a
+  schema's `patternMessage` / `minDateMessage` as it is, so the staff UI override translates `validation_*` keys in
+  every widget error (`ui/staff-ui/overrides/src/oan/validationMessages.ts`). Platform code is unchanged.
 
 ### Known issues
 

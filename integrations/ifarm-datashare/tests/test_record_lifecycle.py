@@ -262,7 +262,7 @@ def test_state_written_without_section_list_still_loads(tmp_path: Path):
 
 def test_a_kebele_table_in_the_config_translates_what_is_sent(tmp_path):
     table = tmp_path / "kebele.csv"
-    table.write_text("old_code,code,woreda\n100109888001,ET07011004,ET070110\n", encoding="utf-8")
+    table.write_text("old_code,kebele,woreda,zone,region\n100109888001,ET07011004,ET070110,ET0701,ET07\n", encoding="utf-8")
     registry = Registry(kebele_codes=str(table))
     populator = EventPopulator(tmp_path / "a", tmp_path / "d", registry_submitter=registry)
     event = _event(1, "planned")

@@ -21,7 +21,7 @@ from openg2p_fastapi_common.schemas import (
     G2PResponseStatus,
 )
 from openg2p_registry_core.errors import G2PRegistryErrorCodes, G2PRegistryException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ..register_domain.services.identity_verification import (
     OANRegistrantAuthenticationService,
@@ -34,9 +34,9 @@ PERMISSION = "register:authenticate"
 
 
 class StartPayload(BaseModel):
-    register_id: str
-    foundational_id: str | None = None
-    internal_record_id: str | None = None
+    register_id: str = Field(max_length=64)
+    foundational_id: str | None = Field(default=None, max_length=32, pattern=r"^[0-9 ]*$")
+    internal_record_id: str | None = Field(default=None, max_length=64)
 
 
 class StartBody(G2PRequestBody):
@@ -48,7 +48,7 @@ class StartRequest(G2PRequest):
 
 
 class ResultPayload(BaseModel):
-    verification_id: str
+    verification_id: str = Field(max_length=128)
 
 
 class ResultBody(G2PRequestBody):

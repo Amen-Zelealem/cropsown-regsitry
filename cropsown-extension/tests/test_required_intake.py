@@ -271,8 +271,8 @@ def test_an_incomplete_partner_intake_is_refused_at_submit():
 # ------------------------------------------------------- the real service --
 def test_the_installed_intake_service_checks_before_its_farmer_lookup():
     pytest.importorskip("openg2p_fastapi_common")
-    native = importlib.import_module("openg2p_registry_cropsown_extension.farmer_reference.native")
-    cls = native.ReferenceIntakeService
+    intake = importlib.import_module("openg2p_registry_cropsown_extension.register_domain.services.crop_intake_service")
+    cls = intake.CropIntakeService
     names = [c.__name__ for c in cls.__mro__]
     assert names.index("RequiredFieldsMixin") < names.index("DirectApprovalClosed") < names.index(
         "G2PIntakeFormDataService")

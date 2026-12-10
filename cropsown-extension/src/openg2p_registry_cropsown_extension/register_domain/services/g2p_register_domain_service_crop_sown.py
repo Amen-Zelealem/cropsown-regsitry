@@ -88,8 +88,13 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
         if await self._oan_reuse_existing_parent(register_row, session):
             # Reused an existing parent; this just-created root was retired.
             return
-        from .farmer_name_projection import refresh_crop_name_on_ingest
-        await refresh_crop_name_on_ingest(session, register_row)
+        await self._link_local_farmer(register_row, session)
+
+    async def _link_local_farmer(self, crop, session) -> None:
+        """Parent link to the local Farmer with this Farmer ID, when exactly one is active."""
+        from ...farmer_reference.link import link_local_farmer
+        from ..models import G2PRegisterFarmer
+        await link_local_farmer(session, G2PRegisterFarmer, crop)
 
     async def _oan_reuse_existing_parent(self, register_row, session) -> bool:
         """Parent reuse. If an ACTIVE Crop Sown parent already exists for the same
@@ -169,7 +174,6 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
                 validation_error("; ".join(problems))
         section_id = kwargs.get("section_id")
         for record in records:
-            record.pop("farmer_reference_status", None)
             sec_id = section_id or record.get("section_id") or record.get("_section_id")
 
             if "latitude" in record and record["latitude"] is not None:
@@ -620,7 +624,7 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
         is refused while the farmer has another active record for the crop year, or
         while the linked Farmer is not ACTIVE.
         """
-        from ..models import G2PRegisterCropSown, G2PRegisterFarmer
+        from ..models import G2PRegisterCropSown
         from openg2p_registry_core.services.g2p_register_change_request_service import G2PRegisterChangeRequestService
 
         record = await session.get(G2PRegisterCropSown, change_request.internal_record_id)
@@ -646,10 +650,12 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
         if not reopening:
             return
         await self._check_unique_farmer_per_year(change_request, session)
-        farmer = await session.get(G2PRegisterFarmer, record.farmer_uuid) if record.farmer_uuid else None
-        if farmer is None or farmer.record_status != "ACTIVE":
+        from ...farmer_reference.validate import farmer_problem
+        problem = await farmer_problem(record)
+        if problem:
             validation_error(
-                "This crop sown record cannot be reactivated: its farmer is not active in the Farmer Registry."
+                "This crop sown record cannot be reactivated: its farmer is not active in the Farmer Registry. "
+                + problem[1]
             )
 
     async def _check_immutable_header_season_and_year(
@@ -1316,9 +1322,8 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
         if record is None:
             return
 
+        await self._link_local_farmer(record, session)
         section_mnemonic = await self._resolve_section_mnemonic(change_request, session)
-        from .farmer_name_projection import refresh_crop_name_on_ingest
-        await refresh_crop_name_on_ingest(session, record)
         new_stage = _SECTION_LIFECYCLE_STAGE_MAP.get(section_mnemonic)
         if new_stage:
             record.lifecycle_stage = new_stage

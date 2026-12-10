@@ -1,17 +1,17 @@
 {
-  "version": "2026.12.04.4",
+  "version": "2026.12.08.2",
   "media_rows": {
     "crop_name.csv": 153,
     "seed_variety.csv": 794,
     "region.csv": 14,
-    "zone.csv": 125,
-    "woreda.csv": 1362,
-    "kebele.csv": 19535
+    "zone.csv": 131,
+    "woreda.csv": 1184,
+    "kebele.csv": 19942
   },
   "forms": [
     {
       "form_id": "crop_sown_registry_plan",
-      "version": "2026.12.04.4",
+      "version": "2026.12.08.2",
       "workbook": "crop_sown_registry_plan.xlsx",
       "media": [
         "crop_name.csv",
@@ -39,7 +39,7 @@
     },
     {
       "form_id": "crop_sown_registry_prep",
-      "version": "2026.12.04.4",
+      "version": "2026.12.08.2",
       "workbook": "crop_sown_registry_prep.xlsx",
       "media": [
         "crop_name.csv",
@@ -69,7 +69,7 @@
     },
     {
       "form_id": "crop_sown_registry_sown",
-      "version": "2026.12.04.4",
+      "version": "2026.12.08.2",
       "workbook": "crop_sown_registry_sown.xlsx",
       "media": [
         "crop_name.csv",
@@ -104,7 +104,7 @@
     },
     {
       "form_id": "crop_sown_registry_harvest",
-      "version": "2026.12.04.4",
+      "version": "2026.12.08.2",
       "workbook": "crop_sown_registry_harvest.xlsx",
       "media": [
         "crop_name.csv",

@@ -29,15 +29,7 @@ allowlist remain required. The profile adds only approved FIN. Notifications may
 carry FIN or the existing FAN contract; they still trigger current-source lookup,
 UPDATE CR and independent target approval, never demographic application.
 
-No-match/unavailable lookup saves `g2p_farmer_pending_lookups` with the original
-identity, attempt count, next retry and diagnostic. A visible, server-owned intake
-status explains that linking is pending. Native business finalization/approval
-continues, but ingestion is held without an invented Farmer or consumed ingest
-attempt. The registered extension workflow service retries approved pending
-intakes, then creates/reuses the real Farmer ADD CR. Farmer approval releases the
-original domain queue entry without recreating the business intake or decisions.
-An identity mismatch is refused; unresolved or rejected dependencies never activate
-new live domain records.
+An unknown farmer or an unreachable Farmer Registry is reported on Validate and refused on Submit; nothing is stored or held (see ONBOARDING.md).
 
 Advisory transaction locks and source constraints retain one reference/ADD for
 concurrent submissions. Signed FIN/FAN aliases of the same immutable source person

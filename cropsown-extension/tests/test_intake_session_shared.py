@@ -61,7 +61,7 @@ def test_the_save_shares_its_session_and_submission_while_it_runs():
 
     session = SaveSession()
     service = crop_intake_service.CropIntakeService.__new__(crop_intake_service.CropIntakeService)
-    parent = crop_intake_service.ReferenceIntakeService
+    parent = crop_intake_service.CropIntakeService.__mro__[1]
     with patch.object(parent, "save_intake_form_submission_with_session", platform_save):
         asyncio.run(service.save_intake_form_submission_with_session(
             "sub-1", section_id="s", section_payload=[], section_register_id="r", form_id="f",
@@ -156,12 +156,13 @@ def test_outside_a_save_a_check_opens_its_own_session_as_before():
     assert opened and seen == {"session": "own"}
 
 
-def test_the_worker_installs_the_crop_intake_service_after_the_farmer_reference_one():
-    tree = ast.parse((PACKAGE / "farmer_reference" / "worker.py").read_text(encoding="utf-8"))
+def test_the_celery_worker_installs_the_crop_intake_service():
+    tree = ast.parse((PACKAGE / "intake_worker.py").read_text(encoding="utf-8"))
     calls = [node.value.func.id for node in tree.body
              if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call)
              and isinstance(node.value.func, ast.Name)]
     imports = {alias.asname or alias.name: node.module for node in tree.body
                if isinstance(node, ast.ImportFrom) for alias in node.names}
-    assert imports.get("install_crop_intake", "").endswith("register_domain.services.crop_intake_service")
-    assert calls.index("install") < calls.index("install_crop_intake")
+    assert imports.get("install", "").endswith("register_domain.services.crop_intake_service")
+    assert calls == ["install"]
+    assert "openg2p_registry_extensions.intake_worker" in (PACKAGE.parents[2] / "docker/celery/Dockerfile").read_text()

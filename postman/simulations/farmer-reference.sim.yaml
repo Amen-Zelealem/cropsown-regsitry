@@ -1,5 +1,0 @@
-simulation: oan-farmer-reference
-routing: path
-mocks:
-  - routeKey: farmer
-    path: ../mocks/farmer-reference/config.yaml

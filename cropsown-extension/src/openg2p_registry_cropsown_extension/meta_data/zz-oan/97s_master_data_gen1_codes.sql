@@ -314,11 +314,7 @@ INSERT INTO codelist_stored (column_name, list_id, register) VALUES
   ('marital_status', 'MARITAL_STATUS', 'farmers'),
   ('education_level', 'EDUCATION_LEVEL', 'farmers'),
   ('source_of_income', 'SOURCE_OF_INCOME', 'farmers'),
-  ('farming_type', 'FARMING_TYPE', 'farmers'),
-  ('farmer_gender', 'GENDER', 'crop_sowns'),
-  ('farmer_marital_status', 'MARITAL_STATUS', 'crop_sowns'),
-  ('farmer_education_level', 'EDUCATION_LEVEL', 'crop_sowns'),
-  ('farmer_language_spoken', 'LANGUAGE', 'crop_sowns')
+  ('farming_type', 'FARMING_TYPE', 'farmers')
 ON CONFLICT DO NOTHING;
 
 CREATE TEMP TABLE codelist_labels (old_code text, new_code text, PRIMARY KEY (old_code, new_code));

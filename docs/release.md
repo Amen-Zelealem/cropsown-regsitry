@@ -51,7 +51,7 @@ The script does not move the other copies of the version, so move them by hand w
 - the test image, `ci/refactor/profile-tests.Dockerfile`;
 - the platform images `ci/pipelines/dev.groovy` runs directly (the port check and the chart prefetch);
 - the refactor checks and probes in `ci/refactor/` (`check_port.py`, `metadata_probe.py`,
-  `notification_pipeline_probe.py`, `rehearse_metadata.py`, `verify_onboarding.py`).
+  `rehearse_metadata.py`).
 
 `grep -rn 'rc\.[0-9]' Jenkinsfile ci/pipelines ci/refactor docker` lists them. No test checks these copies yet.
 

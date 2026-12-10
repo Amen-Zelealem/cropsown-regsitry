@@ -7,8 +7,10 @@ import builtins
 import importlib.util
 import io
 import itertools
+import os
 import re
 import sys
+import time
 import types
 from pathlib import Path
 
@@ -26,11 +28,19 @@ def loader():
     saved = {name: sys.modules.get(name) for name in stubs}
     sys.modules.update(stubs)
     try:
+        # The loader counts its time budget from the container's start; a long CI session would
+        # otherwise have used it up before these tests run.
+        saved_started = os.environ.get("INTAKE_SEED_STARTED_AT")
+        os.environ["INTAKE_SEED_STARTED_AT"] = str(time.time())
         spec = importlib.util.spec_from_file_location("crop_sample_loader", SEED / "load_sample_data.py")
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         yield module
     finally:
+        if saved_started is None:
+            os.environ.pop("INTAKE_SEED_STARTED_AT", None)
+        else:
+            os.environ["INTAKE_SEED_STARTED_AT"] = saved_started
         for name, module in saved.items():
             if module is None:
                 sys.modules.pop(name, None)
@@ -50,8 +60,8 @@ def test_loader_signs_in_like_the_portal_and_never_writes_to_the_database():
     # The read-only session is the real guard: the database refuses a write whatever the text says.
     assert "readonly=True" in code
     assert "backfill_functional_ids" not in code and "ensure_farmer" not in code and "def link" not in code
-    # The Farmer reference is only read, and no Farmer ID is invented or read from the pack.
-    assert "FROM g2p_farmer_references" in code
+    # The Farmer ID comes from the app's own Farmer Registry lookup; nothing reads the removed reference tables.
+    assert "/oan/farmer-reference/resolve" in code and "g2p_farmer_" not in code
     assert "farmer_ids.json" not in code and not re.search(r"FR-\d", source)
     for required in ("/auth/start_authentication_transaction", "kc-form-login", "/auth/callback",
                      "/intake-form-data/finalize_intake_form_submission", "/awe/submit_task_decision",
@@ -88,7 +98,7 @@ PEOPLE = [
      "birth_date": "1988-02-29", "phone": "+251911000002", "national_id": "721996394985",
      "geo_pcode": "ET01010102", "latitude": 14.4, "longitude": 37.7},
 ]
-# The Farmer IDs the Farmer registry generated, as the Farmer references in this registry carry them.
+# The Farmer IDs the Farmer Registry generated, as its lookup returns them.
 REFERENCES = {"502628318720": "FR-209610506580", "721996394985": "FR-579834743732"}
 CROPS = [
     {"individual_id": "ETH-IND-0001", "production_season": "SEASON_MEHER", "location": {"latitude": 14.4,
@@ -189,10 +199,10 @@ class FakeRegistry:
         return submission_id in self.unprocessed
 
     def farmer_reference(self, fayda_id, birth_date, gender, individual_id=None):
-        self.looked_up.append((fayda_id, birth_date, gender))
+        self.looked_up.append(fayda_id)
         if fayda_id not in self.references:
             raise loader_module().ReferencePending(f"no farmer reference for Fayda number {fayda_id} yet")
-        return {"reference_id": f"ref-{fayda_id}", "farmer_id": self.references[fayda_id], "local_farmer_id": "local"}
+        return {"farmer_id": self.references[fayda_id]}
 
     def stage_intakes(self, form_id, fin, year, root):
         return self.previous.get((form_id, fin), [])
@@ -234,7 +244,15 @@ def run(loader, registry):
     calls, submitted = [], []
     runner = loader.Loader.__new__(loader.Loader)
     runner.registry, runner.approve_timeout, runner.ingest_timeout, runner.year = registry, 5, 5, YEAR
-    runner.submitter = types.SimpleNamespace(username="alex.carter")
+    def resolve(path, payload, once=False):
+        # The staff API's Farmer Registry lookup, answered from the fake registry.
+        assert path == "/oan/farmer-reference/resolve" and len(payload) == 1
+        try:
+            return registry.farmer_reference(payload.get("fayda_fan_id") or payload.get("fayda_fin"), None, None)
+        except loader.ReferencePending as exc:
+            raise RuntimeError(f"{path} as alex.carter: 200 FARMER_REFERENCE_NOT_FOUND {exc}") from None
+
+    runner.submitter = types.SimpleNamespace(username="alex.carter", post=resolve)
     runner.approvers = [FakeApprover("alex.carter", 1, registry, calls), FakeApprover("nina.patel", 2, registry, calls)]
     runner.forms = {form: (f"form-{number}", "register", {}) for number, (form, _, _) in enumerate(loader.STAGES, 1)}
 
@@ -256,9 +274,9 @@ def run(loader, registry):
 def test_every_farmer_is_found_by_fayda_number_and_every_stage_intake_approved_at_stage_1_then_stage_2(loader):
     registry = FakeRegistry()
     done, submitted, calls = run(loader, registry)
-    assert done == {**dict.fromkeys(loader.COUNTERS, 0), "farmers referenced": 2, "intakes submitted": SUBMITTED,
+    assert done == {**dict.fromkeys(loader.COUNTERS, 0), "farmers found in the Farmer Registry": 2, "intakes submitted": SUBMITTED,
                     "intakes approved and in the register": SUBMITTED}
-    assert registry.looked_up == [("502628318720", "1984-08-06", "MALE"), ("721996394985", "1988-02-29", "FEMALE")]
+    assert registry.looked_up == ["502628318720", "721996394985"]
     assert [s[1] for s in submitted] == [REFERENCES["502628318720"]] * FIRST + [REFERENCES["721996394985"]] * SECOND
     decisions = [c for c in calls if c[1] == "/awe/submit_task_decision"]
     assert decisions == [("alex.carter", "/awe/submit_task_decision"),
@@ -266,20 +284,20 @@ def test_every_farmer_is_found_by_fayda_number_and_every_stage_intake_approved_a
     assert [t for t, _ in registry.waited] == ["g2p_register_crop_sowns"] * SUBMITTED
 
 
-def test_a_person_without_a_farmer_reference_waits_for_the_next_run_and_the_others_load(loader):
+def test_a_person_not_in_the_farmer_registry_waits_for_the_next_run_and_the_others_load(loader):
     registry = FakeRegistry(references={"721996394985": REFERENCES["721996394985"]})
     done, submitted, _ = run(loader, registry)
-    assert done["farmers waiting for their farmer reference"] == 1 and done["farmers failed"] == 0
-    assert done["farmers referenced"] == 1
+    assert done["farmers waiting for the Farmer Registry"] == 1 and done["farmers failed"] == 0
+    assert done["farmers found in the Farmer Registry"] == 1
     assert done["intakes left for the next run"] == FIRST
     assert {s[1] for s in submitted} == {REFERENCES["721996394985"]}
 
 
-def test_nobody_is_loaded_before_their_farmer_reference_arrives(loader):
+def test_nobody_is_loaded_before_they_are_in_the_farmer_registry(loader):
     registry = FakeRegistry(references={})
     done, submitted, calls = run(loader, registry)
-    assert submitted == [] and calls == [] and done["farmers waiting for their farmer reference"] == 2
-    assert done["farmers failed"] == 0 and done["farmers referenced"] == 0
+    assert submitted == [] and calls == [] and done["farmers waiting for the Farmer Registry"] == 2
+    assert done["farmers failed"] == 0 and done["farmers found in the Farmer Registry"] == 0
     assert done["intakes left for the next run"] == FIRST + SECOND
 
 
@@ -291,115 +309,54 @@ def test_a_rerun_skips_approved_stages_and_resumes_waiting_ones(loader):
     })
     registry.pending = ["sub-wait"]
     done, submitted, _ = run(loader, registry)
-    assert done == {**dict.fromkeys(loader.COUNTERS, 0), "farmers referenced": 2, "intakes submitted": RERUN_SUBMITTED,
+    assert done == {**dict.fromkeys(loader.COUNTERS, 0), "farmers found in the Farmer Registry": 2, "intakes submitted": RERUN_SUBMITTED,
                     "intakes resumed at approval": 1, "intakes already approved": 1,
                     "intakes approved and in the register": 4}
     assert [s[0] for s in submitted] == ["3", "4", "1"]
     assert ("g2p_register_crop_sowns", cultivation) in registry.waited
 
 
-class ReadOnlyRegistry:
-    """Registry.farmer_reference over scripted query answers: the reference rows, then the farmer copy."""
+class Submitter:
+    """The staff session of the loader, answering the Farmer Registry lookup from a script."""
+    username = "alex.carter"
 
-    def __init__(self, loader, references, copy=None):
-        self.statements, self.references, self.copy = [], references, copy
-        self.farmer_reference = loader.Registry.farmer_reference.__get__(self)
+    def __init__(self, answer):
+        self.answer, self.sent = answer, []
 
-    def rows(self, sql, params=()):
-        self.statements.append((" ".join(sql.split()), params))
-        if "FROM g2p_farmer_references" in sql:
-            return self.references
-        return [self.copy] if self.copy else []
-
-
-def test_an_approved_reference_gives_its_generated_farmer_id_by_fayda_number(loader):
-    registry = ReadOnlyRegistry(loader, [("ref-1", "FR-209610506580", "local-1", "APPROVED", "src-ref-1")],
-                                copy=("1984-08-06", "MALE"))
-    got = registry.farmer_reference("502628318720", "1984-08-06", "MALE")
-    assert got == {"reference_id": "ref-1", "farmer_id": "FR-209610506580", "local_farmer_id": "local-1"}
-    assert registry.statements[0][1] == ("502628318720",)  # found by the Fayda number, never by name
-    assert all(sql.startswith("SELECT") for sql, _ in registry.statements)
+    def post(self, path, payload, once=False):
+        self.sent.append((path, payload))
+        if isinstance(self.answer, Exception):
+            raise self.answer
+        return self.answer
 
 
-def test_a_missing_or_pending_reference_is_pending_not_failed(loader):
-    with pytest.raises(loader.ReferencePending, match="no farmer reference"):
-        ReadOnlyRegistry(loader, []).farmer_reference("502628318720", "1984-08-06", "MALE")
-    with pytest.raises(loader.ReferencePending, match="PENDING, not APPROVED"):
-        ReadOnlyRegistry(loader, [("ref-1", "FR-1", "local-1", "PENDING", "src-ref-1")]).farmer_reference(
-            "502628318720", None, None)
-    with pytest.raises(loader.ReferencePending, match="not in the register yet"):
-        ReadOnlyRegistry(loader, [("ref-1", "FR-1", "local-1", "APPROVED", "src-ref-1")]).farmer_reference(
-            "502628318720", None, None)
+def resolver(loader, answer):
+    runner = loader.Loader.__new__(loader.Loader)
+    runner.submitter = Submitter(answer)
+    return runner
 
 
-@pytest.mark.parametrize("rows, copy, message", [
-    ([("ref-1", "FR-1", "local-1", "REJECTED", "src-ref-1")], None, "REJECTED, not APPROVED"),
-    ([("ref-1", "FR-1", "local-1", "APPROVED", "src-ref-1"), ("ref-2", "FR-2", "local-2", "APPROVED", "src-ref-2")], None, "more than one"),
-    ([("ref-1", "FR-1", "local-1", "APPROVED", "src-ref-1")], ("1990-01-01", "MALE"), "birth date"),
-    ([("ref-1", "FR-1", "local-1", "APPROVED", "src-ref-1")], ("1984-08-06", "FEMALE"), "gender"),
-])
-def test_a_wrong_or_ambiguous_reference_is_refused(loader, rows, copy, message):
-    with pytest.raises(RuntimeError, match=message) as error:
-        ReadOnlyRegistry(loader, rows, copy).farmer_reference("502628318720", "1984-08-06", "MALE")
-    assert not isinstance(error.value, loader.ReferencePending)
+def test_a_fayda_number_is_resolved_through_the_apps_own_farmer_registry_lookup(loader):
+    runner = resolver(loader, {"farmer_id": "FR-209610506580"})
+    assert runner.resolve_farmer("502628318720") == {"farmer_id": "FR-209610506580"}
+    assert runner.resolve_farmer("0012 3456 7890 1234") == {"farmer_id": "FR-209610506580"}
+    assert runner.submitter.sent == [
+        ("/oan/farmer-reference/resolve", {"fayda_fin": "502628318720"}),
+        ("/oan/farmer-reference/resolve", {"fayda_fan_id": "0012345678901234"})]
 
 
-def test_gender_is_compared_by_its_first_letter_and_a_date_by_its_day(loader):
-    registry = ReadOnlyRegistry(loader, [("ref-1", "FR-1", "local-1", "APPROVED", "src-ref-1")],
-                                copy=("1984-08-06 00:00:00", "m"))
-    assert registry.farmer_reference("502628318720", "1984-08-06", "MALE")["farmer_id"] == "FR-1"
+@pytest.mark.parametrize("code", ["FARMER_REFERENCE_NOT_FOUND", "FARMER_REFERENCE_SOURCE_NOT_APPROVED",
+                                  "FARMER_REFERENCE_IDENTITY_MISMATCH"])
+def test_a_person_the_farmer_registry_does_not_have_yet_is_pending_not_failed(loader, code):
+    runner = resolver(loader, RuntimeError(f"/oan/farmer-reference/resolve as alex.carter: 200 {code} {code}"))
+    with pytest.raises(loader.ReferencePending):
+        runner.resolve_farmer("502628318720")
 
 
-def test_the_reference_is_looked_up_in_the_configured_farmer_source_only(loader, monkeypatch):
-    monkeypatch.delenv("FARMER_REFERENCE_SOURCE_SYSTEM", raising=False)
-    monkeypatch.delenv("COSS_FARMER_SOURCE_ID", raising=False)
-    monkeypatch.setenv("REGISTRY_FARMER_REFERENCE_SOURCE_ID", "farmer-source")
-    registry = ReadOnlyRegistry(loader, [("ref-1", "FR-209610506580", "local-1", "APPROVED", "src-1")],
-                                copy=("1984-08-06", "MALE"))
-    registry.farmer_reference("502628318720", "1984-08-06", "MALE", "ETH-IND-0001")
-    sql, params = registry.statements[0]
-    assert "source_system = %s" in sql and params == ("502628318720", "farmer-source")
-    assert "ORDER BY (state = 'APPROVED') DESC" in sql
-
-
-def test_the_old_source_id_name_is_still_read(loader, monkeypatch):
-    monkeypatch.delenv("FARMER_REFERENCE_SOURCE_SYSTEM", raising=False)
-    monkeypatch.delenv("REGISTRY_FARMER_REFERENCE_SOURCE_ID", raising=False)
-    monkeypatch.setenv("COSS_FARMER_SOURCE_ID", "farmer-source")
-    registry = ReadOnlyRegistry(loader, [("ref-1", "FR-209610506580", "local-1", "APPROVED", "src-1")],
-                                copy=("1984-08-06", "MALE"))
-    registry.farmer_reference("502628318720", "1984-08-06", "MALE", "ETH-IND-0001")
-    assert registry.statements[0][1] == ("502628318720", "farmer-source")
-
-
-def test_a_reference_an_earlier_loader_wrote_is_not_a_farmer_reference(loader, monkeypatch):
-    monkeypatch.delenv("FARMER_REFERENCE_SOURCE_SYSTEM", raising=False)
-    monkeypatch.delenv("COSS_FARMER_SOURCE_ID", raising=False)
-    monkeypatch.delenv("REGISTRY_FARMER_REFERENCE_SOURCE_ID", raising=False)
-    stale = ("ref-old", "FR-STALE", "local-old", "APPROVED", "ETH-IND-0001")  # source record id = the individual
-    with pytest.raises(loader.ReferencePending, match="earlier sample loader"):
-        ReadOnlyRegistry(loader, [stale]).farmer_reference("502628318720", None, None, "ETH-IND-0001")
-    real = ("ref-new", "FR-209610506580", "local-new", "APPROVED", "uuid-in-farmer-registry")
-    got = ReadOnlyRegistry(loader, [stale, real], copy=("1984-08-06", "MALE")).farmer_reference(
-        "502628318720", "1984-08-06", "MALE", "ETH-IND-0001")
-    assert got["farmer_id"] == "FR-209610506580"
-
-
-def test_references_of_one_farmer_from_two_sources_agree_and_pending_never_wins_over_approved(loader):
-    rows = [("ref-1", "FR-1", "local-1", "APPROVED", "a"), ("ref-2", "FR-1", "local-2", "APPROVED", "b")]
-    assert ReadOnlyRegistry(loader, rows, copy=("1984-08-06", "MALE")).farmer_reference(
-        "502628318720", "1984-08-06", "MALE")["farmer_id"] == "FR-1"
-    rows = [("ref-1", "FR-1", "local-1", "PENDING", "a"), ("ref-2", "FR-1", "local-2", "APPROVED", "b")]
-    assert ReadOnlyRegistry(loader, rows, copy=("1984-08-06", "MALE")).farmer_reference(
-        "502628318720", "1984-08-06", "MALE")["reference_id"] == "ref-2"
-
-
-@pytest.mark.parametrize("copy, message", [((None, "MALE"), "no birth date"), (("1984-08-06", None), "no gender"),
-                                           (("1984-08-06", ""), "no gender")])
-def test_a_missing_birth_date_or_gender_on_the_farmer_is_a_mismatch(loader, copy, message):
-    registry = ReadOnlyRegistry(loader, [("ref-1", "FR-1", "local-1", "APPROVED", "src")], copy=copy)
-    with pytest.raises(RuntimeError, match=message) as error:
-        registry.farmer_reference("502628318720", "1984-08-06", "MALE")
+@pytest.mark.parametrize("answer", [RuntimeError("... 200 FARMER_REFERENCE_LOOKUP_UNAVAILABLE ..."), {}])
+def test_an_unreachable_registry_or_an_empty_answer_fails_the_person_not_the_run(loader, answer):
+    with pytest.raises(RuntimeError) as error:
+        resolver(loader, answer).resolve_farmer("502628318720")
     assert not isinstance(error.value, loader.ReferencePending)
 
 
@@ -483,12 +440,16 @@ def test_other_statuses_are_returned_and_lasting_failures_raise(loader, monkeypa
         loader.fetch(opener, request)
 
 
-def test_tls_checks_follow_the_chart_setting(loader, monkeypatch):
+def test_tls_is_verified_unless_the_chart_explicitly_opts_out(loader, monkeypatch):
     import ssl
+    monkeypatch.delenv("INTAKE_SEED_VERIFY_TLS", raising=False)
+    context = loader.tls_context()
+    assert context.verify_mode == ssl.CERT_REQUIRED and context.check_hostname
+    for value in ("true", "", "no", "0"):
+        monkeypatch.setenv("INTAKE_SEED_VERIFY_TLS", value)
+        assert loader.tls_context().verify_mode == ssl.CERT_REQUIRED, value
     monkeypatch.setenv("INTAKE_SEED_VERIFY_TLS", "false")
     assert loader.tls_context().verify_mode == ssl.CERT_NONE
-    monkeypatch.delenv("INTAKE_SEED_VERIFY_TLS")
-    assert loader.tls_context().verify_mode == ssl.CERT_REQUIRED
 
 
 def test_the_task_is_found_on_a_later_page(loader):
@@ -537,7 +498,7 @@ def test_one_failing_farmer_does_not_stop_the_others(loader):
 
     registry.farmer_reference = farmer_reference
     done, submitted, _ = run(loader, registry)
-    assert done["farmers failed"] == 1 and done["farmers referenced"] == 1 and submitted
+    assert done["farmers failed"] == 1 and done["farmers found in the Farmer Registry"] == 1 and submitted
 
 
 def test_a_request_sent_once_is_not_retried(loader):

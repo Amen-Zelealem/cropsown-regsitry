@@ -1,7 +1,7 @@
 -- An intake identifies its farmer by the Farmer ID and one Fayda ID (FIN or FAN,
 -- or Verify with Fayda); everything else about the farmer comes from the Farmer
 -- Registry. The Farmer Identity section holds only those, with the verification
--- and the reference status beside them. Crop year and season move to their own
+-- beside them. Crop year and season move to their own
 -- Production Season section, bound right after Farmer Identity on every intake
 -- that uses it. The farmer's name is not asked for at intake.
 -- Runs last, on the sections as the earlier files leave them; rerunning it is a no-op.
@@ -63,7 +63,7 @@ BEGIN
               'widgets', pg_temp.oan_widgets(ui, ARRAY['farmer_id', 'fayda_fin', 'fayda_fan_id'])),
             jsonb_build_object('panel-id', 'vertical_panel_' || section_mnemonic || '_verification',
               'panel-orientation', 'vertical',
-              'widgets', pg_temp.oan_widgets(ui, ARRAY['identity_verification', 'farmer_reference_status']))))))
+              'widgets', pg_temp.oan_widgets(ui, ARRAY['identity_verification']))))))
     WHERE section_id = s.src;
 
     -- Bind Production Season right after Farmer Identity wherever Farmer Identity
@@ -90,8 +90,8 @@ DO $$ BEGIN
       CROSS JOIN LATERAL jsonb_path_query(s.section_ui_schema, 'strict $.**') w
       WHERE s.section_id IN ('cropsown_intake_record_section_01', 'cropsown_common_intake_record_section_01')
         AND jsonb_typeof(w) = 'object' AND w ? 'widget'
-      GROUP BY s.section_id HAVING count(*) <> 5) THEN
-    RAISE EXCEPTION 'Each Crop intake identity section must contain exactly five widgets without duplicates';
+      GROUP BY s.section_id HAVING count(*) <> 4) THEN
+    RAISE EXCEPTION 'Each Crop intake identity section must contain exactly four widgets without duplicates';
   END IF;
   IF EXISTS (SELECT 1 FROM g2p_register_sections s,
       jsonb_path_query(s.section_ui_schema, 'strict $.** ? (exists (@."widget"))') w

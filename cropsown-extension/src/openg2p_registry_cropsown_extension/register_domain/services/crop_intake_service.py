@@ -1,21 +1,33 @@
-"""Expose the current intake submission_id to section-save validation.
+"""The intake and change-request services of the Crop registry.
 
-The platform calls ``validate_domain_attributes`` (and therefore the cross-section
-checks) WITHOUT a DB session during a section save ("Next"), and the child-section
-payload carries no submission/record id. So checks like season-consistency cannot
-resolve the parent / Production Season on the Next button.
+CropIntakeService adds to the platform's intake service:
 
-This subclass stashes the ``submission_id`` (a parameter of the save method) in a
-ContextVar for the duration of the save; ``resolve_production_season`` reads it and
-opens its own session. We SUBCLASS the farmer-reference ``ReferenceIntakeService``
-(we do not edit it) so all of its finalize/approve behaviour is preserved, then
-register our subclass ahead of it in the component registry.
+- the submission_id and the save's session, exposed to section-save validation. The
+  platform calls ``validate_domain_attributes`` WITHOUT a DB session during a section
+  save ("Next") and the child-section payload carries no submission id, so checks such
+  as season consistency could not find the parent. The save stashes both in ContextVars;
+- the one Farmer check: the Farmer ID must exist in the Farmer Registry (a signed lookup,
+  farmer_reference/validate.py), on Validate and on Submit. The record keeps the IDs it
+  was submitted with as its link; nothing is created for the farmer;
+- the required-field, Fayda-ID and direct-approval guards.
 """
 from contextvars import ContextVar
+from pathlib import Path
 
+import httpx
 from openg2p_fastapi_common.context import component_registry
+from openg2p_registry_core.errors import G2PRegistryErrorCodes, G2PRegistryException
+from openg2p_registry_core.services.g2p_register_change_request_service import G2PRegisterChangeRequestService
+from openg2p_registry_core.services.intake_form_data_service import G2PIntakeFormDataService
+from sqlalchemy import select
 
-from ...farmer_reference.native import G2PIntakeFormDataService, ReferenceIntakeService
+from ...direct_approval import DirectApprovalClosed
+from ...farmer_reference import messages
+from ...farmer_reference.configuration import setting
+from ...farmer_reference.profile import FarmerReferenceError, intake_identity
+from ...farmer_reference.validate import farmer_problem
+from ...fayda_id_view import FaydaIdMixin
+from ...required_intake import RequiredFieldsMixin
 
 # Set for the duration of a single section save; read by resolve_production_season.
 submission_ctx: ContextVar[str | None] = ContextVar("oan_crop_submission_id", default=None)
@@ -28,9 +40,46 @@ session_ctx: ContextVar[object | None] = ContextVar("oan_crop_intake_session", d
 # save_intake_form_submission_with_session(submission_id, section_id, section_payload,
 # section_register_id, form_id, register_id, created_by, session, documents=None)
 _SESSION_ARG = 6  # index of session in *args (after submission_id)
+_SEASON_SECTIONS = {"cs_intake_season", "cs_common_intake_season"}
 
 
-class CropIntakeService(ReferenceIntakeService):
+ROW_REQUIRED_CODE = "CROPSOWN_INTAKE_ROW_REQUIRED"
+ROW_REQUIRED = ("The Crop Sown intake must hold exactly one crop record, so the farmer and the season cannot be "
+                "checked. Check the intake form and submit again")
+
+
+class CropIntakeRowError(Exception):
+    """A Crop Sown submission without exactly one root row: never finalised unchecked."""
+
+
+def _refuse(message):
+    raise G2PRegistryException(code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1], message=message)
+
+
+async def service_bearer():
+    """A service token for ingestion workers, which have no signed-in user, so the
+    approval workflow can still be started for what they submit."""
+    try:
+        url = setting("AWE_TOKEN_URL")
+        from urllib.parse import urlsplit
+        parsed = urlsplit(url)
+        if (parsed.username or parsed.password or parsed.query or parsed.fragment or
+                not parsed.hostname or parsed.scheme not in {"http", "https"}):
+            raise ValueError
+        secret = Path(setting("AWE_CLIENT_SECRET_FILE")).read_text().strip()
+        async with httpx.AsyncClient(timeout=8, follow_redirects=False) as client:
+            response = await client.post(url, data={"grant_type": "client_credentials",
+                "client_id": setting("AWE_CLIENT_ID"), "client_secret": secret})
+            response.raise_for_status()
+            token = response.json()["access_token"]
+        if not isinstance(token, str) or not token.strip():
+            raise ValueError
+        return token
+    except (TypeError, KeyError, ValueError, OSError, httpx.HTTPError):
+        _refuse("Your sign-in could not be used to start the approval. Sign in again and try again")
+
+
+class CropIntakeService(FaydaIdMixin, RequiredFieldsMixin, DirectApprovalClosed, G2PIntakeFormDataService):
     async def save_intake_form_submission_with_session(self, submission_id, *args, **kwargs):
         session = kwargs.get("session", args[_SESSION_ARG] if len(args) > _SESSION_ARG else None)
         token = submission_ctx.set(submission_id)
@@ -43,20 +92,98 @@ class CropIntakeService(ReferenceIntakeService):
             session_ctx.reset(session_token)
             submission_ctx.reset(token)
 
+    async def _crop_root(self, submission_id, session):
+        """(root intake row, sections) of a Crop Sown submission; (None, None) for any other
+        register. A Crop Sown submission without exactly one root row raises CropIntakeRowError."""
+        from ..models import G2PIntakeFormCropSown
+        submission = await self._get_submission_or_error(submission_id, session)
+        definition = await self._get_register_definition(submission.register_id, session)
+        if definition.register_mnemonic != "CropSown":
+            return None, None
+        root = G2PIntakeFormCropSown
+        rows = (await session.execute(select(root).where(root.submission_id == submission_id))).scalars().all()
+        if len(rows) != 1:
+            raise CropIntakeRowError
+        return rows[0], await self._get_form_sections(submission.form_id, session)
+
+    @staticmethod
+    def _season_problem(row, sections):
+        from .g2p_register_domain_service_crop_sown import validate_production_season_fields
+        if any(section.section_mnemonic in _SEASON_SECTIONS for section in sections):
+            try:
+                validate_production_season_fields({"crop_year": row.crop_year,
+                                                   "production_season": row.production_season})
+            except G2PRegistryException as error:
+                return "SUBMISSION_INCOMPLETE", error.message
+        return None
+
+    async def validate_submission_for_approval_with_session(self, submission_id, session):
+        """Validate also checks what Submit checks: the production season and the Farmer,
+        looked up read only, so one Validate lists every problem."""
+        from openg2p_registry_core.schemas.intake_form import IntakeSubmissionValidationIssue
+
+        result = await super().validate_submission_for_approval_with_session(submission_id, session)
+        try:
+            row, sections = await self._crop_root(submission_id, session)
+        except CropIntakeRowError:
+            result.issues.append(IntakeSubmissionValidationIssue(code=ROW_REQUIRED_CODE, message=ROW_REQUIRED + "."))
+            result.is_valid = False
+            return result
+        if row is not None:
+            problems = [self._season_problem(row, sections), await farmer_problem(row)]
+            for problem in problems:
+                if problem:
+                    code, sentence = problem
+                    result.issues.append(IntakeSubmissionValidationIssue(
+                        code=code, message=sentence if sentence[-1:] in ".!?" else sentence + "."))
+            result.is_valid = not result.issues
+        return result
+
+    async def finalize_submission_with_session(self, submission_id, session, finalized_by=None,
+                                                bearer_token=None, requester_sub=None):
+        await self.ensure_form_complete(submission_id, session)
+        try:
+            row, sections = await self._crop_root(submission_id, session)
+        except CropIntakeRowError:
+            _refuse(ROW_REQUIRED)
+        if row is not None:
+            try:
+                declared = intake_identity({key: getattr(row, key, None)
+                                            for key in ("farmer_id", "fayda_fin", "fayda_fan_id")})
+            except FarmerReferenceError as error:
+                _refuse(messages.explain(str(error)))
+            if not declared.get("farmer_id"):
+                _refuse(messages.explain("FARMER_REFERENCE_FARMER_ID_REQUIRED"))
+            for field, value in declared.items():
+                setattr(row, field, value)
+            problem = self._season_problem(row, sections) or await farmer_problem(row)
+            if problem:
+                _refuse(problem[1])
+            await session.flush()
+        if not bearer_token:
+            # Ingestion workers have no human bearer; a narrowly scoped service
+            # account submits the normal intake policy, never an admin fallback.
+            bearer_token = await service_bearer()
+        return await super().finalize_submission_with_session(submission_id, session, finalized_by,
+            bearer_token=bearer_token, requester_sub=requester_sub)
+
+
+class CropChangeRequestService(DirectApprovalClosed, G2PRegisterChangeRequestService):
+    """Change requests are decided in their approval task, never approved directly."""
+
+
+def _register(extension, base):
+    """Put one instance of ``extension`` ahead of ``base`` in the component registry."""
+    if any(isinstance(item, extension) for item in component_registry):
+        return
+    first = next((index for index, item in enumerate(component_registry) if isinstance(item, base)),
+                 len(component_registry))
+    component_registry.insert(first, extension())
+
 
 def install():
-    """Swap CropIntakeService ahead of ReferenceIntakeService / the base intake
-    service in the shared component registry. Idempotent; run from app.py AFTER
-    ``farmer_reference.runtime.install()``."""
-    if any(isinstance(item, CropIntakeService) for item in component_registry):
-        return
-    # Remove the farmer-reference instance so lookups resolve to ours (a subclass).
-    for item in [i for i in component_registry if isinstance(i, ReferenceIntakeService)]:
-        component_registry.remove(item)
-    instance = CropIntakeService()
-    first = next(
-        (index for index, item in enumerate(component_registry)
-         if isinstance(item, G2PIntakeFormDataService)),
-        len(component_registry),
-    )
-    component_registry.insert(first, instance)
+    """Register the services ahead of the platform's. Idempotent; called by the API
+    (app.py) and by the Celery worker (intake_worker.py), so ODK and other ingested
+    intakes get the same checks as the web form."""
+    _register(CropIntakeService, G2PIntakeFormDataService)
+    _register(CropChangeRequestService, G2PRegisterChangeRequestService)

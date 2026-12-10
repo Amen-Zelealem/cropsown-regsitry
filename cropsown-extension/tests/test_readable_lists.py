@@ -230,7 +230,7 @@ def test_the_sample_loader_uses_the_new_form_names_and_keeps_its_record_ids():
 @unittest.skipUnless(os.environ.get("FARMER_TEST_DATABASE_URL"), "Requires disposable PostgreSQL")
 class ReadableListsReplayTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        self.fixture = importlib.import_module("test_farmer_reference_native").NativeReferenceTests()
+        self.fixture = importlib.import_module("native_db_fixture").NativeDbFixture()
         await self.fixture.asyncSetUp()
 
     async def asyncTearDown(self):
@@ -294,7 +294,6 @@ class ReadableListsReplayTests(unittest.IsolatedAsyncioTestCase):
         assert self.labels(sections, "water_source_method") == ["Water application method"]
         assert self.labels(sections, "water_source_frequency") == ["Watering frequency"]
         assert self.labels(sections, "reference") == ["Cluster reference"]
-        assert self.labels(sections, "farmer_reference_status") == ["Farmer registry status"]
         assert self.labels(sections, "fayda_fan_id") == ["Fayda FAN ID"]
         assert self.labels(sections, "fayda_fin") == ["Fayda FIN"]
         assert self.labels(sections, "fayda_id") == ["Fayda ID (FAN or FIN)"]

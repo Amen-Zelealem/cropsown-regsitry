@@ -14,7 +14,7 @@ from openg2p_fastapi_common.schemas import (
     G2PResponseHeader,
     G2PResponseStatus,
 )
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ..farmer_reference.configuration import configured_lookup
 from ..farmer_reference.profile import FarmerReferenceError
@@ -27,8 +27,8 @@ UNAVAILABLE = "FARMER_REFERENCE_LOOKUP_UNAVAILABLE"
 
 
 class ResolvePayload(BaseModel):
-    fayda_fan_id: str | None = None
-    fayda_fin: str | None = None
+    fayda_fan_id: str | None = Field(default=None, max_length=32, pattern=r"^[0-9 ]*$")
+    fayda_fin: str | None = Field(default=None, max_length=32, pattern=r"^[0-9 ]*$")
 
 
 class ResolveBody(G2PRequestBody):

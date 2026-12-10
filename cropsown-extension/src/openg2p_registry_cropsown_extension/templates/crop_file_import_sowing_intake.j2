@@ -99,16 +99,17 @@
     The file column is the field with the infestation_<n>_ prefix (infestation_1_land_id -> land_id); a field already named
     infestation_* drops that part (infestation_type -> infestation_1_type). A group with any value becomes one row and needs its Land ID; blank
     groups are skipped. Read-only fields are left to the registry. -#}
-{% set child = {"section": "cs_infestation_details", "label": "Infestation", "prefix": "infestation_", "strip": "infestation_", "count": 3, "kinds": {"text": ["land_id", "cluster_name", "commodity", "infestation_type", "pest_type", "pest_name", "pesticide_method", "pesticide_name", "pesticide_frequency", "weed_type", "weed_name", "weedicide_name", "weedicide_frequency", "disease_type", "disease_name", "fungicide_name", "disease_frequency_of_application", "growth_stage", "severity_level", "estimated_damage_pct"], "date": ["observation_date"]}, "choices": {"cluster_status": ["CLUSTERED", "INDEPENDENT"], "pesticide_type": ["insecticide", "fungicide", "herbicide", "rodenticide", "bactericide", "nematicide", "acaricide", "molluscicide", "termiticide", "avicide", "piscicide", "algicide", "virucide"], "weed_control_method": ["chemical_spray", "hand_picking", "early_harvesting"], "weedicide_type": ["pre_emergent", "post_emergent", "systemic", "contact", "graminicide", "broadleaf", "sedge", "aquatic", "foliar", "soil"], "disease_control_method": ["chemical_spray", "hand_picking", "early_harvesting"], "fungicide_type": ["fungicide", "bactericide"]}, "aliases": {"CLUSTER": "CLUSTERED"}, "season": false} %}
+{% set child = {"section": "cs_infestation_details", "label": "Infestation", "prefix": "infestation_", "strip": "infestation_", "count": 3, "kinds": {"text": ["land_id", "cluster_name", "commodity", "infestation_type", "pest_type", "pest_name", "pesticide_method", "pesticide_name", "pesticide_frequency", "weed_type", "weed_name", "weedicide_name", "weedicide_frequency", "disease_name", "fungicide_name", "disease_frequency_of_application", "growth_stage", "severity_level", "estimated_damage_pct"], "date": ["observation_date"], "list": ["disease_type"]}, "choices": {"cluster_status": ["CLUSTERED", "INDEPENDENT"], "pesticide_type": ["insecticide", "fungicide", "herbicide", "rodenticide", "bactericide", "nematicide", "acaricide", "molluscicide", "termiticide", "avicide", "piscicide", "algicide", "virucide"], "weed_control_method": ["chemical_spray", "hand_picking", "early_harvesting"], "weedicide_type": ["pre_emergent", "post_emergent", "systemic", "contact", "graminicide", "broadleaf", "sedge", "aquatic", "foliar", "soil"], "disease_control_method": ["chemical_spray", "hand_picking", "early_harvesting"], "fungicide_type": ["fungicide", "bactericide"]}, "aliases": {"CLUSTER": "CLUSTERED"}, "season": false} %}
 {% set child_rows = [] %}
 {% for n in range(1, child.count + 1) %}
   {% set item = {} %}{% set ns = namespace(given=false) %}
-  {% for kind in ['text', 'geo', 'number_text', 'number', 'integer', 'date'] %}{% for field in child.kinds.get(kind, []) %}
+  {% for kind in ['text', 'list', 'geo', 'number_text', 'number', 'integer', 'date'] %}{% for field in child.kinds.get(kind, []) %}
     {% set column = child.prefix ~ n ~ '_' ~ (field[child.strip | length:] if field.startswith(child.strip) else field) %}
     {% set value = cell.get(column, '') %}
     {% if value %}
       {% set ns.given = true %}
       {% if kind == 'text' %}{% set _ = item.update({field: value}) %}
+      {% elif kind == 'list' %}{% set _ = item.update({field: value.replace(',', ';').split(';') | map('trim') | reject('equalto', '') | list}) %}
       {% elif kind == 'geo' %}{% set _ = item.update({field: value | upper}) %}
       {% elif kind in ['number', 'number_text'] %}
         {% if not value.replace('.', '', 1).isdigit() %}{{ fail('column ' ~ column ~ ' must be a number, got ' ~ value) }}{% endif %}

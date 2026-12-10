@@ -30,7 +30,7 @@ def test_seeds_match_the_declared_policies_and_move_older_databases_in_place():
     seeds = package / "awe_meta_data"
     assert sorted(p.name for p in seeds.iterdir() if p.is_file()) == [
         "10_approval_policy.sql", "20_approval_stage.sql", "30_approver_rule.sql",
-        "40_callback_secret.sql.tpl", "50_either_officer_or_admin.sql", "60_verified_update_skips_review.sql",
+        "40_callback_secret.sql.tpl", "50_either_officer_or_admin.sql",
         "70_staff_role_approvers.sql"]
     stage_sql = (seeds / "20_approval_stage.sql").read_text()
     rule_sql = (seeds / "30_approver_rule.sql").read_text()
@@ -72,3 +72,11 @@ def test_default_bindings_do_not_request_geographic_candidates_or_install_overri
         assert "ON CONFLICT (awe_policy_config_id) DO UPDATE" in sql
         assert "DELETE FROM" not in sql
     assert "install_geo_approval" not in (package / "app.py").read_text()
+
+
+def test_the_binding_reset_keeps_the_farmer_binding_and_needs_no_archive_table():
+    package = next(ROOT.glob("*-extension/src/openg2p_registry_*_extension"))
+    reset = (package / "meta_data/register-metadata/zzzzzzzzz_default_binding_reset.sql").read_text()
+    assert "approval_binding_archive" not in reset
+    assert reset.count("c.awe_policy_config_id <> 'd7114c08-d44a-5977-a6b7-e3ca91ad582d'") == 1
+    assert not (package / "meta_data/register-metadata/00_archive_approval_bindings.sql").exists()

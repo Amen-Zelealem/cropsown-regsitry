@@ -29,8 +29,8 @@ is the hub, and all seven crop lines link straight to it.
 
 There is **no Farmer register**. This registry is not the system of record for
 farmers, and the ERD's `Farmer identification` box holds nothing but identifiers,
-so those live on the crop sown record itself: `farmer_uuid`, `farmer_id`,
-`fayda_fan_id` and a denormalised `farmer_name`. The Fayda FAN is also mirrored
+so those live on the crop sown record itself: `farmer_id` (the link, checked against
+the Farmer Registry), `fayda_fan_id`/`fayda_fin` (optional) and a denormalised `farmer_name`. The Fayda FAN is also mirrored
 into the platform's `link_foundational_id`, the column that exists for "this
 record belongs to a person held elsewhere".
 

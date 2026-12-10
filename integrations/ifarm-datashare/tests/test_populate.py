@@ -236,7 +236,8 @@ def test_registry_unreachable_during_lookup_raises_for_retry(tmp_path: Path):
 
 def test_a_kebele_table_in_the_config_translates_what_is_sent(tmp_path: Path):
     table = tmp_path / "kebele.csv"
-    table.write_text("old_code,code,woreda\n100109888001,ET07011004,ET070110\n", encoding="utf-8")
+    table.write_text("old_code,kebele,woreda,zone,region,legacy_woreda,legacy_zone,legacy_region\n"
+                     "100109888001,100109888001,100109,ET1001,ET10,ET070110,ET0701,ET07\n", encoding="utf-8")
     submitter = FakeSubmitter()
     submitter.config = replace(submitter.config, kebele_codes=str(table))
     payload = _payload(COMPLETE)
@@ -244,4 +245,5 @@ def test_a_kebele_table_in_the_config_translates_what_is_sent(tmp_path: Path):
 
     _populator(tmp_path, submitter).populate(DatashareEvent.from_dict(payload), require_approval=False)
 
-    assert submitter.submitted[0].record["cs_harvest_details"][0]["kebele"] == "ET07011004"
+    row = submitter.submitted[0].record["cs_harvest_details"][0]
+    assert (row["kebele"], row["woreda"]) == ("100109888001", "100109")

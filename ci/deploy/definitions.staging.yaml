@@ -14,48 +14,15 @@ connectorDefinitions:
     clientId: registry-connector
     # Read at run time with the Job's ServiceAccount (grant in ci/k8s/connector-definitions-rbac.yaml).
     clientSecret: {namespace: commons, name: registry-connector, key: client_secret}
-  # Rows to delete when present (by name). The Farmer-reference receiver below moves here at the
-  # end of the topic rename, after the Farmer registry publishes the new topic only and the old
-  # topic's lag is 0.
-  retired: []
+  # Rows to delete when present (by name). The Crop registry no longer receives Farmer change
+  # notices: it only validates a Farmer ID with a signed lookup, so both receivers are retired.
+  retired:
+    - Approved Farmer reference refresh v1
+    - Farmer registry farmer-profile changed v1 receiver
   definitions:
     # Every data_model_mnemonic here must be a data model the registry's seed defines
     # (cropsown-extension meta_data; ci/deploy/tests/test_apply_definitions.py checks it). The ODK forms
     # use ODK_TO_CROP_INTAKE, which replaced CSR_DATA_MODEL (meta_data/zz-oan/20_odk_to_crop_intake.sql).
-    - name: Approved Farmer reference refresh v1
-      platform: internal_registry
-      transport_type: websub
-      data_model_mnemonic: FARMER_REFERENCE_CHANGED_V1
-      g2p_sender_id: Crop_sown_partner_internal
-      g2p_register_mnemonic: Farmer
-      auth_type: none
-      webhook_path_slug: farmer-reference-v1
-      webhook_verifier: hmac_sha256
-      webhook_secret_from: {secret: farmer-reference-websub-v1, key: hmac-secret, generate: true}
-      source_config:
-        hub_url: http://commons-services-websub.commons.svc.cluster.local
-        callback_url: http://cropsown-connector-api.crop.svc.cluster.local/webhook/by-slug/farmer-reference-v1
-        topics: [oan.farmer-reference.changed.v1]
-        websub_content_envelope: true
-        sign_registry_payload: true
-      validation_schema: {"type": "object", "required": ["event_id", "event_type", "farmer_id"], "anyOf": [{"required": ["fayda_fan_id"]}, {"required": ["fayda_fin"]}], "additionalProperties": false, "properties": {"event_id": {"type": "string", "minLength": 1, "maxLength": 256}, "event_type": {"enum": ["farmer_reference.changed.v1", "farmer-registry.farmer.changed.v1"]}, "farmer_id": {"type": "string", "pattern": "^FR-(?:[0-9]{10}|[0-9]{12})(?![\\s\\S])"}, "fayda_fan_id": {"type": "string", "pattern": "^[0-9]{16}$"}, "fayda_fin": {"type": "string", "pattern": "^[0-9]{12}$"}}}
-    - name: Farmer registry farmer-profile changed v1 receiver
-      platform: internal_registry
-      transport_type: websub
-      data_model_mnemonic: FARMER_REGISTRY_FARMER_PROFILE_CHANGED_V1
-      g2p_sender_id: Crop_sown_partner_internal
-      g2p_register_mnemonic: Farmer
-      auth_type: none
-      webhook_path_slug: farmer-registry-farmer-profile-changed-v1
-      webhook_verifier: hmac_sha256
-      webhook_secret_from: {secret: farmer-reference-websub-v1, key: hmac-secret, generate: true}
-      source_config:
-        hub_url: http://commons-services-websub.commons.svc.cluster.local
-        callback_url: http://cropsown-connector-api.crop.svc.cluster.local/webhook/by-slug/farmer-registry-farmer-profile-changed-v1
-        topics: [farmer-registry.farmer-profile.changed.v1]
-        websub_content_envelope: true
-        sign_registry_payload: true
-      validation_schema: {"type": "object", "required": ["event_id", "event_type", "farmer_id"], "anyOf": [{"required": ["fayda_fan_id"]}, {"required": ["fayda_fin"]}], "additionalProperties": false, "properties": {"event_id": {"type": "string", "minLength": 1, "maxLength": 256}, "event_type": {"enum": ["farmer_reference.changed.v1", "farmer-registry.farmer.changed.v1", "farmer-registry.farmer-profile.changed.v1"]}, "farmer_id": {"type": "string", "pattern": "^FR-(?:[0-9]{10}|[0-9]{12})(?![\\s\\S])"}, "fayda_fan_id": {"type": "string", "pattern": "^[0-9]{16}$"}, "fayda_fin": {"type": "string", "pattern": "^[0-9]{12}$"}}}
     - name: Crop Sown 1 - Planning
       platform: odk_central
       transport_type: odk_central

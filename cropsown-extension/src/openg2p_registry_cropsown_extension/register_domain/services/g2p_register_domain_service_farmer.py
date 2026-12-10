@@ -22,18 +22,9 @@ _SEARCH_FIELDS = [
 
 class G2PRegisterDomainServiceFarmer(G2PRegisterDomainService):
 
-    async def pre_approve(self, change_request, session):
-        from ...farmer_reference.native import guard_farmer_approval
-        await guard_farmer_approval(change_request, session)
-
-    async def post_approve(self, change_request, session):
-        from ...farmer_reference.native import record_native_decision
-        await record_native_decision(session, change_request.change_request_id, True)
-        # Stored Crop mirrors require their own domain approval. Farmer approval
-        # changes only this Farmer and releases already approved waiting intakes.
-
     async def post_ingest(self, register_id, register_row, session):
-        raise FarmerReferenceError("FARMER_REFERENCE_CHANGE_REQUEST_REQUIRED")
+        # Farmers are held in the Farmer Registry; this registry only links to them by Farmer ID.
+        validation_error("Farmers are registered in the Farmer Registry, not here. Enter the farmer's Farmer ID on the crop record")
 
     async def validate_domain_attributes(self, records: list[dict], session=None, **kwargs):
         from .field_rules import validate_record_fields

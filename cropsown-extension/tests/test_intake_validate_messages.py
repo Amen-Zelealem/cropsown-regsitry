@@ -17,8 +17,7 @@ PACKAGE = os.environ.get("REGISTRY_EXTENSION_MODULE", "openg2p_registry_cropsown
 messages = importlib.import_module(PACKAGE + ".register_domain.services.attribute_messages")
 rules = importlib.import_module(PACKAGE + ".register_domain.services.field_rules")
 required_intake = importlib.import_module(PACKAGE + ".required_intake")
-native = importlib.import_module(PACKAGE + ".farmer_reference.native")
-profile = importlib.import_module(PACKAGE + ".farmer_reference.profile")
+intake = importlib.import_module(PACKAGE + ".register_domain.services.crop_intake_service")
 from openg2p_registry_core.errors import G2PRegistryException
 
 META = Path(importlib.import_module(PACKAGE).__file__).parent / "meta_data"
@@ -137,202 +136,67 @@ def test_validate_is_valid_for_a_complete_form():
     assert result.is_valid and result.issues == []
 
 
-def _reference_service(problem):
-    service = object.__new__(native.ReferenceIntakeService)
-    async def fake(submission_id, session, season=True, farmer=True):
-        return problem if farmer else None
+def _crop_service(problem, row=object(), sections=()):
+    """The Crop intake service with its Farmer lookup and root-row read replaced."""
+    service = object.__new__(intake.CropIntakeService)
+    service._crop_root = AsyncMock(return_value=(row, list(sections)))
+    patcher = patch.object(intake, "farmer_problem", AsyncMock(return_value=problem))
+    return service, patcher
 
-    service._submission_problem = AsyncMock(side_effect=fake)
-    return service
 
-
-def _validate(service, base, session=None):
+def _validate(service, base):
     with patch.object(required_intake.RequiredFieldsMixin, "validate_submission_for_approval_with_session",
                       AsyncMock(return_value=base)):
-        return run(service.validate_submission_for_approval_with_session("s", session))
+        return run(service.validate_submission_for_approval_with_session("s", None))
 
 
-def test_validate_reports_a_farmer_who_cannot_be_linked():
-    service = _reference_service(("FARMER_NOT_FOUND", "No farmer with Farmer ID FR-000000000001 is in the Farmer Registry"))
-    result = _validate(service, SimpleNamespace(issues=[], is_valid=True))
+def test_validate_reports_a_farmer_who_cannot_be_found():
+    service, patcher = _crop_service(("FARMER_NOT_FOUND", "No farmer with Farmer ID FR-000000000001 is in the Farmer Registry"))
+    with patcher:
+        result = _validate(service, SimpleNamespace(issues=[], is_valid=True))
     assert not result.is_valid
+    assert result.issues[0].code == "FARMER_NOT_FOUND"
     assert result.issues[0].message == "No farmer with Farmer ID FR-000000000001 is in the Farmer Registry."
 
 
 def test_validate_is_valid_when_the_farmer_checks_out():
-    result = _validate(_reference_service(None), SimpleNamespace(issues=[], is_valid=True))
+    service, patcher = _crop_service(None)
+    with patcher:
+        result = _validate(service, SimpleNamespace(issues=[], is_valid=True))
     assert result.is_valid and result.issues == []
-
-
-def test_the_farmer_is_not_looked_up_while_the_form_is_still_incomplete():
-    service = _reference_service(("X", "anything"))
-    result = _validate(service, SimpleNamespace(issues=["missing"], is_valid=False))
-    assert [c.kwargs.get("season", True) for c in service._submission_problem.await_args_list] == [False]
-    assert result.issues[0] == "missing"
-
-
-class _Rows:
-    def __init__(self, rows):
-        self.rows = rows
-
-    def scalars(self):
-        return self
-
-    def all(self):
-        return self.rows
-
-
-class _Query:
-    def where(self, *args):
-        return self
-
-
-class _Dependency:
-    pass
-
-
-class _Live:
-    pass
-
-
-def _session(row, dependency=None, live=None):
-    async def get(model, key):
-        if model is _Dependency:
-            return dependency
-        return live if model is _Live else None
-
-    return SimpleNamespace(get=get, execute=AsyncMock(return_value=_Rows([row])))
-
-
-def _lookup_service(monkeypatch, lookup):
-    service = object.__new__(native.ReferenceIntakeService)
-    service._get_submission_or_error = AsyncMock(return_value=SimpleNamespace(register_id="r", form_id="f"))
-    service._get_register_definition = AsyncMock(return_value=SimpleNamespace(register_mnemonic="CropSown"))
-    service._get_form_sections = AsyncMock(return_value=[SimpleNamespace(section_mnemonic="cs_intake_season")])
-    models = SimpleNamespace(G2PIntakeFormCropSown=SimpleNamespace(submission_id=1), G2PRegisterCropSown=_Live)
-    monkeypatch.setattr(native, "domain_models", lambda: models)
-    monkeypatch.setattr(native, "select", lambda *a: _Query())
-    monkeypatch.setattr(native, "FarmerSubmissionDependency", _Dependency)
-    monkeypatch.setattr(native, "configured_lookup", lambda: SimpleNamespace(lookup=lookup))
-    return service
-
-
-def _row(**changes):
-    values = dict(internal_record_id="x", farmer_id="FR-123456789012", fayda_fin=None,
-                  fayda_fan_id="1234567890123456", crop_year=str(date.today().year), production_season="SEASON_MEHER")
-    values.update(changes)
-    return SimpleNamespace(**values)
-
-
-def test_an_unknown_farmer_is_explained_before_submit(monkeypatch):
-    service = _lookup_service(
-        monkeypatch, AsyncMock(side_effect=profile.FarmerReferenceError("FARMER_REFERENCE_NOT_FOUND")))
-    code, text = run(service._submission_problem("s", _session(_row())))
-    assert text.startswith("No farmer with Farmer ID FR-123456789012 and FAN 1234567890123456 is in the Farmer Registry")
-
-
-def test_a_wrong_pair_is_explained_before_submit(monkeypatch):
-    found = SimpleNamespace(profile={"farmer_id": "FR-123456789012", "fayda_fan_id": "9999999999999999"})
-    service = _lookup_service(monkeypatch, AsyncMock(return_value=found))
-    code, text = run(service._submission_problem("s", _session(_row())))
-    assert text.startswith("The Farmer ID and Fayda ID belong to different farmers in the Farmer Registry")
-
-
-def test_a_matching_pair_has_no_problem(monkeypatch):
-    found = SimpleNamespace(profile={"farmer_id": "FR-123456789012", "fayda_fan_id": "1234567890123456"})
-    service = _lookup_service(monkeypatch, AsyncMock(return_value=found))
-    assert run(service._submission_problem("s", _session(_row()))) is None
-
-
-def test_a_form_already_linked_to_a_farmer_is_left_to_submit(monkeypatch):
-    lookup = AsyncMock()
-    service = _lookup_service(monkeypatch, lookup)
-    assert run(service._submission_problem("s", _session(_row(), dependency=_Dependency()))) is None
-    lookup.assert_not_called()
-
-
-def test_a_missing_production_season_is_reported_before_any_lookup(monkeypatch):
-    lookup = AsyncMock()
-    service = _lookup_service(monkeypatch, lookup)
-    code, text = run(service._submission_problem("s", _session(_row(production_season=None))))
-    assert text and "season" in text.lower()
-    lookup.assert_not_called()
-
-
-def test_an_unreachable_registry_is_not_called_a_wrong_farmer(monkeypatch):
-    service = _lookup_service(
-        monkeypatch, AsyncMock(side_effect=profile.FarmerReferenceError("FARMER_REFERENCE_LOOKUP_UNAVAILABLE")))
-    code, text = run(service._submission_problem("s", _session(_row())))
-    assert text.startswith("The Farmer Registry could not be reached")
-
-
-def _problem(monkeypatch, lookup, **row):
-    return run(_lookup_service(monkeypatch, lookup)._submission_problem("s", _session(_row(**row))))
-
-
-def test_issue_codes_tell_the_causes_apart(monkeypatch):
-    err = profile.FarmerReferenceError
-    assert _problem(monkeypatch, AsyncMock(side_effect=err("FARMER_REFERENCE_NOT_FOUND")))[0] == "FARMER_NOT_FOUND"
-    assert _problem(monkeypatch, AsyncMock(side_effect=err("FARMER_REFERENCE_LOOKUP_UNAVAILABLE")))[0] == "LOOKUP_UNAVAILABLE"
-    assert _problem(monkeypatch, AsyncMock(side_effect=err("FARMER_REFERENCE_LOOKUP_CONFIGURATION_REQUIRED")))[0] == "LOOKUP_UNAVAILABLE"
-    assert _problem(monkeypatch, AsyncMock(side_effect=err("FARMER_REFERENCE_RESPONSE_SIGNATURE_INVALID")))[0] == "LOOKUP_UNAVAILABLE"
-    found = SimpleNamespace(profile={"farmer_id": "FR-123456789012", "fayda_fan_id": "9999999999999999"})
-    assert _problem(monkeypatch, AsyncMock(return_value=found))[0] == "FARMER_IDENTITY_MISMATCH"
-    assert _problem(monkeypatch, AsyncMock(), production_season=None)[0] == "SUBMISSION_INCOMPLETE"
-
-
-def test_a_signing_failure_is_answered_not_raised(monkeypatch):
-    code, text = _problem(monkeypatch, AsyncMock(side_effect=ValueError("bad key material")))
-    assert code == "LOOKUP_UNAVAILABLE"
-    assert text.startswith("The Farmer Registry could not be reached") and "bad key" not in text
-
-
-def test_a_lookup_that_never_answers_is_cut_off(monkeypatch):
-    async def never(*args, **kwargs):
-        await asyncio.sleep(60)
-
-    service = _lookup_service(monkeypatch, never)
-    monkeypatch.setattr(native, "configured_lookup",
-                        lambda: SimpleNamespace(lookup=never, config=SimpleNamespace(timeout_seconds=0.05)))
-    code, _ = run(service._submission_problem("s", _session(_row())))
-    assert code == "LOOKUP_UNAVAILABLE"
-
-
-def test_validate_files_the_issue_under_the_code_of_the_problem():
-    service = _reference_service(("FARMER_IDENTITY_MISMATCH", "The IDs belong to different farmers"))
-    result = _validate(service, SimpleNamespace(issues=[], is_valid=True))
-    assert result.issues[0].code == "FARMER_IDENTITY_MISMATCH"
-
-
-def _incomplete(*messages):
-    issues = [SimpleNamespace(code="SUBMISSION_INCOMPLETE", message=m) for m in messages]
-    return SimpleNamespace(issues=issues, is_valid=False)
 
 
 def test_an_incomplete_draft_with_an_unknown_farmer_reports_both():
-    service = _reference_service(("FARMER_NOT_FOUND", "No farmer with Farmer ID FR-000000000001 is in the Farmer Registry"))
-    result = _validate(service, _incomplete("Season details: fill in Production season.", "Planning: add at least one row."))
-    assert not result.is_valid
-    assert [i.code for i in result.issues] == ["SUBMISSION_INCOMPLETE", "SUBMISSION_INCOMPLETE", "FARMER_NOT_FOUND"]
+    service, patcher = _crop_service(("FARMER_NOT_FOUND", "No farmer with Farmer ID FR-000000000001 is in the Farmer Registry"))
+    issues = [SimpleNamespace(code="SUBMISSION_INCOMPLETE", message="Planning: add at least one row.")]
+    with patcher:
+        result = _validate(service, SimpleNamespace(issues=issues, is_valid=False))
+    assert [i.code for i in result.issues] == ["SUBMISSION_INCOMPLETE", "FARMER_NOT_FOUND"]
 
 
-def test_an_incomplete_draft_with_a_wrong_pair_reports_the_mismatch_too(monkeypatch):
-    found = SimpleNamespace(profile={"farmer_id": "FR-123456789012", "fayda_fan_id": "9999999999999999"})
-    service = _lookup_service(monkeypatch, AsyncMock(return_value=found))
-    result = _validate(service, _incomplete("Planning: add at least one row."), _session(_row()))
-    assert [i.code for i in result.issues] == ["SUBMISSION_INCOMPLETE", "FARMER_IDENTITY_MISMATCH"]
+def test_a_form_that_is_not_crop_sown_is_not_looked_up():
+    service, patcher = _crop_service(("FARMER_NOT_FOUND", "x"))
+    service._crop_root = AsyncMock(return_value=(None, None))
+    with patcher as lookup:
+        result = _validate(service, SimpleNamespace(issues=[], is_valid=True))
+    assert result.is_valid
+    lookup.assert_not_awaited()
 
 
-def test_a_complete_draft_with_a_good_farmer_is_still_valid(monkeypatch):
-    found = SimpleNamespace(profile={"farmer_id": "FR-123456789012", "fayda_fan_id": "1234567890123456"})
-    service = _lookup_service(monkeypatch, AsyncMock(return_value=found))
-    result = _validate(service, SimpleNamespace(issues=[], is_valid=True), _session(_row()))
-    assert result.is_valid and result.issues == []
+def test_submit_refuses_a_farmer_who_cannot_be_found():
+    row = SimpleNamespace(farmer_id="FR-123456789012", fayda_fin=None, fayda_fan_id=None)
+    service, patcher = _crop_service(("FARMER_NOT_FOUND", "No farmer with Farmer ID FR-123456789012 is in the Farmer Registry."), row)
+    service.ensure_form_complete = AsyncMock()
+    with patcher, pytest.raises(G2PRegistryException) as caught:
+        run(service.finalize_submission_with_session("s", None, bearer_token="t"))
+    assert caught.value.message.startswith("No farmer with Farmer ID FR-123456789012")
 
 
-def test_a_missing_or_malformed_id_is_not_looked_up(monkeypatch):
-    lookup = AsyncMock()
-    service = _lookup_service(monkeypatch, lookup)
-    assert run(service._submission_problem("s", _session(_row(farmer_id=None)), season=False)) is None
-    assert run(service._submission_problem("s", _session(_row(farmer_id="FR-12")), season=False)) is None
-    lookup.assert_not_called()
+def test_submit_without_a_farmer_id_is_refused_with_the_format_of_the_id():
+    row = SimpleNamespace(farmer_id=None, fayda_fin="001234567890", fayda_fan_id=None)
+    service, patcher = _crop_service(None, row)
+    service.ensure_form_complete = AsyncMock()
+    with patcher as lookup, pytest.raises(G2PRegistryException) as caught:
+        run(service.finalize_submission_with_session("s", None, bearer_token="t"))
+    assert "FR- followed by 10 or 12 digits" in caught.value.message
+    lookup.assert_not_awaited()
