@@ -4,7 +4,7 @@ description: OAN Crop Sown Registry for OpenAgriNet (OAN), developed in OAN repo
   reuses pinned OpenG2P platform templates. Component images have independent versions.
 type: application
 version: 0.0.0
-appVersion: 1.2.2-rc.614
+appVersion: 1.2.2-rc.625
 keywords:
 - oan
 - openagrinet
@@ -25,7 +25,7 @@ maintainers:
 dependencies:
 - name: openg2p-registry
   alias: registry
-  version: 1.2.2-rc.614
+  version: 1.2.2-rc.625
   repository: https://openg2p.github.io/openg2p-helm
 annotations:
   catalog.cattle.io/display-name: OAN Crop Sown Registry

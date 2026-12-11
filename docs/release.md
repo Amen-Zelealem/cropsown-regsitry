@@ -10,11 +10,11 @@ How a Crop Sown Registry version is numbered, built and promoted. Where each ver
 | Repository version | `version` in [`init.yaml`](../init.yaml) | `1.0.0` |
 | Build version: image tag and chart version | `<version>-<branch>.<BUILD_NUMBER>` ([`ci/image_names.py`](../ci/image_names.py)) | `1.0.0-develop.310` |
 | Staging version | the rc of a develop build, added by the staging promotion | |
-| OpenG2P platform (`rpVersion`) | `appVersion` and the `openg2p-registry` dependency in `helm/openg2p-cropsown-registry/Chart.yaml`, and `ARG RP_VERSION` in the platform Dockerfiles | `1.2.2-rc.614` |
+| OpenG2P platform (`rpVersion`) | `appVersion` and the `openg2p-registry` dependency in `helm/openg2p-cropsown-registry/Chart.yaml`, and `ARG RP_VERSION` in the platform Dockerfiles | `1.2.2-rc.625` |
 | Crop sown extension package | `__version__` in `cropsown-extension/src/openg2p_registry_cropsown_extension/__init__.py` | `1.0.0` |
 
 The six platform images carry `-<rpVersion>` in their repository name, so a platform bump starts new ECR repositories:
-`eoan/cropsown-registry/staff-api-1.2.2-rc.614:1.0.0-develop.310`. The connector and dashboard images do not. ECR tags
+`eoan/cropsown-registry/staff-api-1.2.2-rc.625:1.0.0-develop.310`. The connector and dashboard images do not. ECR tags
 are immutable. The naming follows oan-helm `docs/release/naming-standard.md`, section 6.
 
 `helm/openg2p-cropsown-registry/Chart.yaml` keeps `version: 0.0.0`. The build writes the real version into the archive

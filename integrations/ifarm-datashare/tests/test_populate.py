@@ -8,9 +8,6 @@ from ifarm_datashare.consumer import process_payload
 from ifarm_datashare.models import DatashareEvent
 from ifarm_datashare.populate import EventPopulator
 from ifarm_datashare.registry_intake import (
-    RESOLVE_PATH,
-    RegistryApiError,
-    RegistryUnavailable,
     SubmitResult,
     RegistryIntakeSubmitter,
     farmer_identity_issue,
@@ -41,10 +38,9 @@ FAN = "1234568948465649"
 RESOLVED = "FR-000000000042"
 
 
-def _config(farmer_lookup=False):
+def _config():
     return parse_registry_intake_config(
-        {"enabled": True, "base_url": "http://registry.invalid", "bearer_token": "t",
-         "farmer_lookup": farmer_lookup},
+        {"enabled": True, "base_url": "http://registry.invalid", "bearer_token": "t"},
         fallback_timeout=1, fallback_retries=1, fallback_bearer_token=None,
     )
 
@@ -52,12 +48,10 @@ def _config(farmer_lookup=False):
 class FakeSubmitter(RegistryIntakeSubmitter):
     """The real submitter with the HTTP call replaced."""
 
-    def __init__(self, fail_times=0, farmer_lookup=False, resolve_reply=None):
-        super().__init__(_config(farmer_lookup))
+    def __init__(self, fail_times=0):
+        super().__init__(_config())
         self.calls = 0
         self.fail_times = fail_times
-        self.resolve_reply = resolve_reply or {"farmer_id": RESOLVED}
-        self.posts = []
         self.submitted = []
 
     def submit_event(self, event, *, include_farmer=True, finalize=True, submission_id=None,
@@ -73,12 +67,6 @@ class FakeSubmitter(RegistryIntakeSubmitter):
         if only_sections is not None:
             sent = {k: v for k, v in sent.items() if k in only_sections}
         return SubmitResult(submission_id or f"sub-{self.calls}", root_id or "root-1", finalize, sent)
-
-    def _post(self, path, payload, *, once):
-        self.posts.append((path, payload))
-        if isinstance(self.resolve_reply, Exception):
-            raise self.resolve_reply
-        return self.resolve_reply
 
 
 def _populator(tmp_path: Path, submitter) -> EventPopulator:
@@ -157,64 +145,19 @@ def _missing(fayda=None):
     )
 
 
-def test_lookup_disabled_by_default_holds_without_calling_registry(tmp_path: Path):
+def test_an_event_without_a_farmer_id_is_held_without_calling_the_registry(tmp_path: Path):
     submitter = FakeSubmitter()
     result = _populator(tmp_path, submitter).populate(_missing(), require_approval=False)
     assert result.mode == "held"
-    assert submitter.posts == []
-
-
-def test_lookup_fills_farmer_id_then_submits(tmp_path: Path):
-    submitter = FakeSubmitter(farmer_lookup=True)
-    result = _populator(tmp_path, submitter).populate(_missing(), require_approval=False)
-
-    assert result.mode == "direct" and result.created
-    assert submitter.posts == [(RESOLVE_PATH, {"fayda_fan_id": FAN, "fayda_fin": None})]
-    submitted = submitter.submitted[0].record["crop_farmer_lookup"][0]
-    assert submitted == {"farmer_id": RESOLVED, "fayda_fan_id": FAN}
-    applied = json.loads(result.path.read_text(encoding="utf-8"))
-    assert applied["farmer_id_source"] == "fayda_lookup"
-    assert applied["record"]["crop_farmer_lookup"][0]["farmer_id"] == RESOLVED
-
-
-@pytest.mark.parametrize("fayda, sent", [
-    ({"fayda_id": "123456789012"}, {"fayda_fan_id": None, "fayda_fin": "123456789012"}),
-    ({"fayda_id": "1234 5689 4846 5649"}, {"fayda_fan_id": FAN, "fayda_fin": None}),
-    ({"fayda_fin": "123456789012"}, {"fayda_fan_id": None, "fayda_fin": "123456789012"}),
-])
-def test_lookup_sends_fan_or_fin(fayda, sent):
-    submitter = FakeSubmitter(farmer_lookup=True)
-    submitter.fill_farmer_ids(_missing(fayda))
-    assert submitter.posts == [(RESOLVE_PATH, sent)]
-
-
-@pytest.mark.parametrize("reply, issue", [
-    (RegistryApiError(RESOLVE_PATH, 200, "FARMER_REFERENCE_NOT_FOUND", None), "farmer_not_found"),
-    (RegistryApiError(RESOLVE_PATH, 200, "FARMER_REFERENCE_IDENTITY_MISMATCH", None), "farmer_not_found"),
-    (RegistryApiError(RESOLVE_PATH, 200, "FARMER_REFERENCE_LOOKUP_UNAVAILABLE", None), "farmer_lookup_failed"),
-    (RegistryApiError(RESOLVE_PATH, 200, "Fayda ID: enter the 16-digit FAN or the 12-digit FIN", None),
-     "fayda_id_invalid"),
-    ({"farmer_id": None}, "farmer_lookup_failed"),
-])
-def test_lookup_refusal_holds_with_reason(tmp_path: Path, reply, issue):
-    submitter = FakeSubmitter(farmer_lookup=True, resolve_reply=reply)
-    result = _populator(tmp_path, submitter).populate(_missing(), require_approval=False)
-
-    assert result.mode == "held"
-    assert json.loads(result.path.read_text(encoding="utf-8"))["hold_reason"] == issue
     assert submitter.calls == 0
 
 
 def test_replayed_held_event_is_applied_and_hold_note_removed(tmp_path: Path):
-    event = _missing()
-    down = FakeSubmitter(
-        farmer_lookup=True,
-        resolve_reply=RegistryApiError(RESOLVE_PATH, 200, "FARMER_REFERENCE_LOOKUP_UNAVAILABLE", None),
-    )
-    held = _populator(tmp_path, down).populate(event, require_approval=False).path
+    held = _populator(tmp_path, FakeSubmitter()).populate(_missing(), require_approval=False).path
     assert held.is_file()
 
-    result = _populator(tmp_path, FakeSubmitter(farmer_lookup=True)).populate(event, require_approval=False)
+    supplied = DatashareEvent.from_dict(_payload([{"farmer_id": RESOLVED, "fayda_fan_id": FAN}]))
+    result = _populator(tmp_path, FakeSubmitter()).populate(supplied, require_approval=False)
     assert result.mode == "direct" and result.created
     assert not held.exists()
 
@@ -225,13 +168,6 @@ def test_approval_mode_file_is_never_removed(tmp_path: Path):
 
     _populator(tmp_path, FakeSubmitter()).populate(event, require_approval=False)
     assert queued.is_file()
-
-
-def test_registry_unreachable_during_lookup_raises_for_retry(tmp_path: Path):
-    submitter = FakeSubmitter(farmer_lookup=True, resolve_reply=RegistryUnavailable("down"))
-    with pytest.raises(RegistryUnavailable):
-        _populator(tmp_path, submitter).populate(_missing(), require_approval=False)
-    assert not any(tmp_path.rglob("*.json"))
 
 
 def test_a_kebele_table_in_the_config_translates_what_is_sent(tmp_path: Path):

@@ -21,13 +21,13 @@ class CommittedPinTests(unittest.TestCase):
         # Head of oan-helm main when the pin was last moved (60d00d4): it still has the dev Crop overlay that sets
         # the farmer ID length to 10 (oan-helm #326) and adds the Farmer lookup settings (oan-helm #363).
         registry = PIN["registry"]
-        self.assertEqual(COMMIT.search(registry["repository"]).group(1), "60d00d49cf17f107491c8332fc96fd19060dbd88")
-        self.assertEqual(registry["values"]["sha256"], "d4a33dbd297dc26c15b9984e01caedd79ad1e9757a5bfe2854b856f67d2d211b")
+        self.assertEqual(COMMIT.search(registry["repository"]).group(1), "e6c420d2fcb2bd5b6b9be01137b62fe204bd0062")
+        self.assertEqual(registry["values"]["sha256"], "b7f4a1dd6aa6dd1143cab1bd7ac7ac13fad226be13a20a0565264b504aa33c2f")
 
     def test_chart_archive_and_environment_are_unchanged(self):
         registry = PIN["registry"]
-        self.assertEqual(registry["version"], "1.0.0-dev.24")
-        self.assertEqual(registry["sha256"], "6b0e91b30d068198d851bada45fa8e7a49edf412779c5dbf16c1b36114aef857")
+        self.assertEqual(registry["version"], "1.0.0-dev.25")
+        self.assertEqual(registry["sha256"], "fa20102e863fc8d6133c66d7a95d67f2584210090893ddd64792aec9a3816b62")
         self.assertEqual(registry["environment"], "dev")
         self.assertFalse(oan_chart.is_deployable(registry, "staging"))
 

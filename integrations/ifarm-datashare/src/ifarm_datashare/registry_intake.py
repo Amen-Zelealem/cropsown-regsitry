@@ -37,12 +37,6 @@ FAYDA_KEYS = ("fayda_id", "fayda_fan_id", "fayda_fin")
 
 logger = logging.getLogger(__name__)
 
-RESOLVE_PATH = "/oan/farmer-reference/resolve"
-NOT_FOUND_CODES = frozenset({
-    "FARMER_REFERENCE_NOT_FOUND",
-    "FARMER_REFERENCE_SOURCE_NOT_APPROVED",
-    "FARMER_REFERENCE_IDENTITY_MISMATCH",
-})
 
 
 def farmer_identity_issue(event: DatashareEvent) -> str | None:
@@ -113,7 +107,6 @@ class RegistryIntakeConfig:
     retry_attempts: int
     bearer_token: str | None
     form_mapping: dict[str, Any]
-    farmer_lookup: bool = False
     missing_farmer_id: str = "hold"
     finalize: bool = True
     value_maps: dict[str, dict[str, Any]] = field(default_factory=dict)
@@ -146,7 +139,6 @@ def parse_registry_intake_config(
         retry_attempts=retry_attempts,
         bearer_token=bearer_token,
         form_mapping=form_mapping,
-        farmer_lookup=bool(raw.get("farmer_lookup", False)),
         missing_farmer_id=_choice(raw.get("missing_farmer_id"), ("hold", "draft"), "missing_farmer_id"),
         finalize=bool(raw.get("finalize", True)),
         value_maps=_value_maps(raw.get("value_maps")),
@@ -313,49 +305,6 @@ class RegistryIntakeSubmitter:
             {"submission_id": submission_id},
             once=False,
         )
-
-    def fill_farmer_ids(self, event: DatashareEvent) -> tuple[DatashareEvent, str | None]:
-        """The event with each missing Farmer ID filled from its Fayda ID, and the issue left."""
-        filled: list[dict[str, Any]] = []
-        for row in _as_rows(event.record.get("crop_farmer_lookup")):
-            out = dict(row)
-            if not _filled(out.get("farmer_id")):
-                fan, fin = _fayda_pair(out)
-                if not (fan or fin):
-                    return event, "fayda_id_missing"
-                farmer_id, issue = self._resolve_farmer_id(event, fan, fin)
-                if issue:
-                    return event, issue
-                out["farmer_id"] = farmer_id
-            filled.append(out)
-        updated = replace(event, record={**event.record, "crop_farmer_lookup": filled})
-        return updated, farmer_identity_issue(updated)
-
-    def _resolve_farmer_id(
-        self, event: DatashareEvent, fan: str | None, fin: str | None
-    ) -> tuple[str | None, str | None]:
-        try:
-            reply = self._post(
-                RESOLVE_PATH, {"fayda_fan_id": fan, "fayda_fin": fin}, once=False
-            )
-        except RegistryApiError as exc:
-            code = exc.code or ""
-            if code in NOT_FOUND_CODES:
-                issue = "farmer_not_found"
-            elif code.startswith("FARMER_REFERENCE_"):
-                issue = "farmer_lookup_failed"
-            else:
-                issue = "fayda_id_invalid"
-            logger.warning(
-                "farmer lookup refused event_id=%s issue=%s code=%s",
-                event.event_id, issue, code,
-            )
-            return None, issue
-        farmer_id = reply.get("farmer_id")
-        if not _filled(farmer_id):
-            return None, "farmer_lookup_failed"
-        logger.info("farmer id resolved from fayda id event_id=%s", event.event_id)
-        return str(farmer_id), None
 
     def _post(self, path: str, payload: dict[str, Any], *, once: bool) -> dict[str, Any]:
         """POST one envelope; the reply's response_payload."""

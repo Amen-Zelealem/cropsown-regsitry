@@ -1,4 +1,5 @@
 import logging
+import asyncio
 import re
 from datetime import date
 
@@ -650,12 +651,22 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
         if not reopening:
             return
         await self._check_unique_farmer_per_year(change_request, session)
-        from ...farmer_reference.validate import farmer_problem
-        problem = await farmer_problem(record)
-        if problem:
+        # The Farmer Registry is the authority on whether the farmer is active; this registry's own Farmer
+        # row can lag it, so ask it (signed, read only) rather than trust the local copy.
+        from ...farmer_reference import messages
+        from ...farmer_reference.configuration import configured_lookup
+        from ...farmer_reference.profile import FarmerReferenceError
+        try:
+            await asyncio.wait_for(configured_lookup().lookup(record.farmer_id), 8.0)
+        except FarmerReferenceError as error:
+            reason = messages.explain(str(error), {"farmer_id": record.farmer_id}, getattr(error, "detail", None))
             validation_error(
-                "This crop sown record cannot be reactivated: its farmer is not active in the Farmer Registry. "
-                + problem[1]
+                "This crop sown record cannot be reactivated: its farmer is not active in the Farmer Registry. " + reason
+            )
+        except Exception:  # noqa: BLE001 - signing, transport or timeout: refuse rather than reopen unchecked
+            validation_error(
+                "This crop sown record cannot be reactivated: the Farmer Registry could not be reached to "
+                "check its farmer. Try again later."
             )
 
     async def _check_immutable_header_season_and_year(

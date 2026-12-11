@@ -4,10 +4,9 @@
 The sample farmers are the Farmer Registry's sample people (the ETH-OAN pack in
 openg2p-data, oan-seed). This loader never creates a Farmer and never invents a
 Farmer ID: the Farmer Registry generates every Farmer ID. The loader asks the
-registry's own lookup (POST /oan/farmer-reference/resolve, the signed Farmer
-Registry search the app itself uses) for the Farmer ID of each person's Fayda
-number, and enters the person's records with it. The database is only read;
-every write goes through the staff API.
+registry's own Farmer register (read only) for the Farmer ID of each person's
+Fayda number, and enters the person's records with it. The database is only
+read; every write goes through the staff API.
 
 A person who is not in the Farmer Registry yet is not a failure: the person is
 counted as waiting for the Farmer Registry, logged, and left for the next run.
@@ -35,7 +34,7 @@ passes (global.aweApproverUserPassword). The loader never uses the password
 grant and never changes Keycloak.
 
 The staff IAM address is STAFF_IAM_URL when set. The platform's db-seed job
-(registry chart 1.2.2-rc.614) passes the staff API, the Keycloak token URL and
+(registry chart 1.2.2-rc.625) passes the staff API, the Keycloak token URL and
 the sample users, but no IAM address, so without it the loader takes IAM's
 public host from the Keycloak host the job does pass: keycloak.<domain> gives
 staff-iam.<domain>, the platform's own host names. It must be the public host:
@@ -153,9 +152,6 @@ PACK = os.environ.get("SAMPLE_PACK", "ETH-OAN")
 PACK_YEAR = 2026  # the reference year of the pack's crop dates
 OPENG2P_DATA_DIR = Path(os.environ.get("OPENG2P_DATA_DIR", "/openg2p-data"))
 LOOKUP = "crop_farmer_lookup"
-RESOLVE_PATH = "/oan/farmer-reference/resolve"
-NOT_IN_REGISTRY = ("FARMER_REFERENCE_NOT_FOUND", "FARMER_REFERENCE_SOURCE_NOT_APPROVED",
-                   "FARMER_REFERENCE_IDENTITY_MISMATCH")
 # Each stage's form, its season section, and its list sections with the pack key
 # that fills them; the first list is the stage's own and must have rows.
 STAGES = (
@@ -416,6 +412,18 @@ class Registry:
         with self.conn.cursor() as cur:
             cur.execute(sql, params)
             return cur.fetchall()
+
+    def farmer_reference(self, fayda_id: str, *_ignored) -> dict:
+        """The active Farmer in the Farmer register with this Fayda number (FAN is 16 digits, FIN 12)."""
+        column = "fayda_fan_id" if len(fayda_id) == 16 else "fayda_fin"
+        found = self.rows(f"SELECT functional_record_id FROM g2p_register_farmers WHERE {column} = %s"
+                          " AND record_status = 'ACTIVE' AND functional_record_id IS NOT NULL", (fayda_id,))
+        ids = sorted({row[0] for row in found})
+        if not ids:
+            raise ReferencePending(f"Fayda number {fayda_id} is not in the Farmer register yet")
+        if len(ids) > 1:
+            raise RuntimeError(f"Fayda number {fayda_id} belongs to more than one Farmer")
+        return {"farmer_id": ids[0]}
 
     def forms(self) -> dict[str, tuple[str, str, dict[str, str]]]:
         """Each stage form's id, its register, and the register of each of its sections."""
@@ -688,21 +696,11 @@ class Loader:
         log(f"    {stage_def['form']}: ingest pending ({why}); {len(remaining)} later stages left for the next run")
 
     def resolve_farmer(self, fayda_id: str) -> dict:
-        """The Farmer ID of a person's Fayda number, from the app's own signed Farmer Registry lookup.
+        """The Farmer ID of a person's Fayda number, from this registry's own Farmer register.
 
-        Not found, not approved, or ids of different farmers: the person waits (ReferencePending). An
-        unreachable or unconfigured registry is a failure of this person only; the next run retries."""
-        digits = "".join(str(fayda_id).split())
-        key = "fayda_fan_id" if len(digits) == 16 else "fayda_fin"
-        try:
-            found = self.submitter.post(RESOLVE_PATH, {key: digits})
-        except RuntimeError as exc:
-            if any(code in str(exc) for code in NOT_IN_REGISTRY):
-                raise ReferencePending(f"Fayda number {digits} is not in the Farmer Registry yet ({exc})") from exc
-            raise
-        if not found.get("farmer_id"):
-            raise RuntimeError(f"the Farmer Registry returned no Farmer ID for Fayda number {digits}")
-        return found
+        A Farmer reaches the register from the Farmer Registry (an approved intake); one that is not here
+        yet makes the person wait (ReferencePending) and the next run looks again."""
+        return self.registry.farmer_reference("".join(str(fayda_id).split()), None, None)
 
     def wait_time(self, timeout: int) -> int:
         """`timeout`, cut to what is left before the hard limit."""

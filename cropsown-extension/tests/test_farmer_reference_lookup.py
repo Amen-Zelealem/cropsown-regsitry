@@ -14,7 +14,6 @@ from openg2p_registry_cropsown_extension.farmer_reference import configuration
 from openg2p_registry_cropsown_extension.farmer_reference.lookup import (
     FarmerLookup, LookupConfig, canonical, detached_sign)
 from openg2p_registry_cropsown_extension.farmer_reference.profile import FarmerReferenceError
-from openg2p_registry_cropsown_extension.farmer_reference.resolve import resolve_farmer_id
 
 FARMER, FIN, FAN = "FR-0123456789", "001234567890", "0012345678901234"
 
@@ -203,14 +202,3 @@ def test_the_lookup_is_built_from_settings_with_the_public_key_inline(monkeypatc
     client = configuration.configured_lookup()
     assert client.config.consent_scopes == ("farmer.read", "farmer.fayda")
     assert client.config.source_public_key == SOURCE_PUBLIC.strip()
-
-
-def test_a_farmer_id_is_resolved_from_a_fayda_id():
-    class Found:
-        async def lookup(self, farmer_id, uid=None, *, fin=None):
-            assert farmer_id is None and fin == FIN
-            return type("F", (), {"identity": {"farmer_id": FARMER}})()
-
-    assert asyncio.run(resolve_farmer_id(Found(), fayda_fin=FIN)) == {"farmer_id": FARMER}
-    with pytest.raises(FarmerReferenceError):
-        asyncio.run(resolve_farmer_id(Found()))
