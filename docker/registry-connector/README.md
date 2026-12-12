@@ -20,6 +20,21 @@ not yet do for an OpenG2P registry. Each is switched per connector in `source_co
 | `sign_registry_payload: true` | `header.signature` becomes a detached JWS over `message.payload` (sorted-key compact JSON, `kid` header): the form the registry partner API verifies at the data model's key paths, with the sender partner's Partner Management key. The published connector sends `"stub-sig"`. |
 | `websub_content_envelope: true` (websub connectors) | Parses the hub's `hub.content` JSON string before `data_path`, which JMESPath cannot parse. |
 
+**Kafka over TLS.** The published `kafka_consumer` transport passes the SASL settings from the
+connector's auth secrets but no SSL context, and aiokafka refuses `SSL` and `SASL_SSL` without one.
+`kafka_ssl` supplies it while that transport builds its consumer, checking the broker's certificate
+and hostname against `ssl_ca_pem` in the connector's `auth_secret_json` (a broker with its own CA),
+or against the system CAs when it is absent. Nothing else changes, and a `SASL_PLAINTEXT` connector
+gets no context:
+
+```json
+{"sasl_mechanism": "SCRAM-SHA-512", "security_protocol": "SASL_SSL", "username": "<user>",
+ "password": "<password>", "ssl_ca_pem": "-----BEGIN CERTIFICATE-----\n..."}
+```
+
+`ci/deploy/connector-chart` runs no consumer process by default: set `consumer.enabled: true` for a
+`kafka_consumer` connector to run.
+
 **Signing key.** The key belongs to the connector's sender partner (`g2p_sender_id`), so it is
 kept in the connector's write-only `auth_secret_json`. The API never returns that field, and the
 source auth strategies ignore this key, so ODK credentials can sit beside it:
