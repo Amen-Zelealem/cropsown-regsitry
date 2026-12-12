@@ -11,6 +11,8 @@ failing .pth line, so each wrap waits for its module's own import instead:
   ``X-Hub-Signature`` and ``X-Hub-Signature-256`` interchangeable on ``/webhook`` paths.
 * ``...worker``: the beat task that re-drives deliveries which failed for want of a signing key
   (``worker_hook``, ``requeue``).
+* ``...transports.events.kafka_consumer``: an SSL context for SSL and SASL_SSL brokers
+  (``kafka_ssl``).
 """
 
 import importlib.abc
@@ -48,10 +50,17 @@ def _worker(module) -> None:
     install(module)
 
 
+def _kafka(module) -> None:
+    from .kafka_ssl import install
+
+    install(module.KafkaEventConsumer)
+
+
 TARGETS = {
     "openg2p_connector_service.services.ingestion_service": _ingestion,
     "openg2p_connector_service.main": _api,
     "openg2p_connector_service.worker": _worker,
+    "openg2p_connector_service.transports.events.kafka_consumer": _kafka,
 }
 
 
