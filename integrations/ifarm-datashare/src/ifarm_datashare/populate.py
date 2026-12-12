@@ -100,14 +100,10 @@ class EventPopulator:
                 translations = translations + moved
 
         issue = farmer_identity_issue(event)
-        resolved = False
-        if issue == "farmer_id_missing" and self._farmer_lookup_enabled():
-            event, issue = submitter.fill_farmer_ids(event)
-            resolved = issue is None
 
         note = _read_json(draft)
         if note is not None:
-            return self._complete_draft(received, event, note, draft, applied, issue, resolved, translations)
+            return self._complete_draft(received, event, note, draft, applied, issue, translations)
 
         # The intake an earlier version of this activity created, if any.
         existing = known if known is not None and known.submission_id else None
@@ -142,8 +138,6 @@ class EventPopulator:
             return result
 
         payload = self._payload_for(event, "direct")
-        if resolved:
-            payload["farmer_id_source"] = "fayda_lookup"
         if submitter is not None:
             submitted = self._submit(
                 received, event, translations,
@@ -301,7 +295,7 @@ class EventPopulator:
         self._audit(received, event, "draft", reason, translations, submitted)
         return PopulateResult(event_id=event.event_id, mode="draft", path=draft, created=True)
 
-    def _complete_draft(self, received, event, note, draft, applied, issue, resolved, translations):
+    def _complete_draft(self, received, event, note, draft, applied, issue, translations):
         """Finish a draft once its Farmer ID is known and finalizing is on."""
         submitter = self.registry_submitter
         farmer_included = bool(note.get("farmer_included"))
@@ -324,8 +318,6 @@ class EventPopulator:
         payload = self._payload_for(event, "direct")
         payload["submission_id"] = submitted.submission_id
         payload["completed_from_draft"] = note.get("draft_reason")
-        if resolved:
-            payload["farmer_id_source"] = "fayda_lookup"
         _write_json(applied, payload)
         draft.unlink(missing_ok=True)
         logger.info(
@@ -347,9 +339,6 @@ class EventPopulator:
             submission_id=submitted.submission_id if submitted else None,
             sent_rows=submitted.sent if submitted else None,
         )
-
-    def _farmer_lookup_enabled(self) -> bool:
-        return self.registry_submitter is not None and self.registry_submitter.config.farmer_lookup
 
     def _write_once(
         self, target: Path, event: DatashareEvent, payload: dict[str, object]

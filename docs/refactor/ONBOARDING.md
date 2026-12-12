@@ -22,15 +22,14 @@ change-notice receiver) was removed. Nothing about the farmer is copied here.
 `farmer_reference/lookup.py` sends a signed, consent-carrying DCI search to the Farmer Registry Partner API
 (`POST /dci/registry/sync/search`). A Farmer ID is searched with an `idtype-value` query of type `FID`; a Fayda ID
 entered with it is checked against the signed answer. The answer must be signed by the pinned Farmer Registry key,
-echo the request, hold exactly one ACTIVE record and carry the declared IDs. A Fayda ID alone (no Farmer ID, for the
-`/oan/farmer-reference/resolve` endpoint used by the iFarm integration) is searched with an expression query on the
-Fayda ID and returns the Farmer ID.
+echo the request, hold exactly one ACTIVE record and carry the declared IDs. A Fayda ID alone is no longer resolved to a
+Farmer ID here (the resolver endpoint was removed).
 
-`farmer_reference/validate.py` applies the check, read only, on Validate and on Submit of a Crop Sown intake
-(`CropIntakeService`) and before a closed record is reopened. A missing or malformed ID is reported by the field
-checks; an unknown farmer, IDs of different farmers, an unapproved farmer and an unreachable registry each get their
-own plain sentence (`farmer_reference/messages.py`) and issue code (`FARMER_NOT_FOUND`, `FARMER_IDENTITY_MISMATCH`,
-`LOOKUP_UNAVAILABLE`).
+On Submit of a Crop Sown intake (`CropIntakeService`), a Farmer that is not yet in this registry's Farmer register
+is requested from the Farmer Registry (`farmer_reference/request.py`, see `docs/farmer-from-registry-search.md`) and
+Submit stops until it has arrived. A missing or malformed ID is reported by the field checks. The earlier
+synchronous existence check (`farmer_reference/validate.py`) was removed; before a closed record is reopened its
+Farmer is checked as active against the Farmer Registry (signed lookup).
 
 ## Configuration
 
