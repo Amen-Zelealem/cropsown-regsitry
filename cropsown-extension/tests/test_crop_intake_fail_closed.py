@@ -91,13 +91,47 @@ def test_submit_refuses_a_blank_or_malformed_farmer_id(farmer_id):
     assert "Farmer ID" in caught.value.message and "_" not in caught.value.message.replace("Farmer_", "")
 
 
-def test_submit_is_stopped_with_the_sentence_of_the_farmer_gate_and_does_not_continue():
+def farmer_is(held, here):
+    return (patch.object(intake, "farmer_gate", AsyncMock(return_value=held)),
+            patch.object(intake, "local_farmer", AsyncMock(return_value=("", "") if here else None)))
+
+
+def test_submit_goes_through_while_the_farmer_is_still_to_be_added():
     svc, session = service([row()])
-    with patch.object(intake, "farmer_gate", AsyncMock(return_value="The farmer FR-0123456789 is being added")) as gate:
+    gate, local = farmer_is("asked for", here=False)
+    with gate as asked, local:
+        result, _ = submit(svc, session)
+    assert result == "finalised"
+    asked.assert_awaited_once()
+
+
+def test_submit_stops_on_a_fayda_id_that_is_not_the_farmers():
+    svc, session = service([row()])
+    gate, local = farmer_is("The Fayda ID entered does not belong", here=True)
+    with gate, local, pytest.raises(G2PRegistryException) as caught:
+        submit(svc, session)
+    assert "does not belong" in caught.value.message
+
+
+def approve(svc, session):
+    with patch.object(intake.G2PIntakeFormDataService, "approve_submission_with_session",
+                      AsyncMock(return_value="approved")) as platform:
+        return run(svc.approve_submission_with_session("s", session)), platform
+
+
+def test_approval_is_refused_until_the_farmer_is_added():
+    svc, session = service([row()])
+    with patch.object(intake, "farmer_gate", AsyncMock(return_value="The farmer is not here yet")):
         with pytest.raises(G2PRegistryException) as caught:
-            submit(svc, session)
-    assert caught.value.message == "The farmer FR-0123456789 is being added"
-    gate.assert_awaited_once()
+            approve(svc, session)
+    assert caught.value.message == "The farmer is not here yet"
+
+
+@pytest.mark.parametrize("mnemonic", ["CropSown", "Planning"])
+def test_approval_goes_through_for_a_farmer_that_is_here_and_for_other_registers(mnemonic):
+    svc, session = service([row()], mnemonic=mnemonic)
+    with patch.object(intake, "farmer_gate", AsyncMock(return_value=None)):
+        assert approve(svc, session)[0] == "approved"
 
 
 def test_submit_goes_through_when_the_farmer_gate_lets_it():

@@ -49,7 +49,7 @@ async def local_farmer(session, farmer_id: str):
 
 
 async def farmer_gate(session, farmer_id: str, fan: str | None = None, fin: str | None = None) -> str | None:
-    """The sentence that stops Submit, or None when the Farmer is here and its IDs agree with the declared ones.
+    """The sentence that stops approval, or None when the Farmer is here and its IDs agree with the declared ones.
 
     A Farmer this registry does not hold is asked for from the Farmer Registry when that is switched on, and
     refused outright when it is not (nothing else can vouch for it). A Fayda ID that differs from the Farmer's
@@ -60,7 +60,7 @@ async def farmer_gate(session, farmer_id: str, fan: str | None = None, fin: str 
             return (f"The farmer {farmer_id} is not in this registry and fetching farmers from the Farmer Registry "
                     "is not switched on")
         await request_farmer(farmer_id, fan, fin)
-        return f"The farmer {farmer_id} is being added from the Farmer Registry. Submit again in a minute"
+        return f"The farmer {farmer_id} is being added from the Farmer Registry. Approve again in a minute"
     for declared, stored in ((fan, local[0]), (fin, local[1])):
         if _digits(declared) and _digits(stored) and _digits(declared) != _digits(stored):
             return f"The Fayda ID entered does not belong to farmer {farmer_id}"

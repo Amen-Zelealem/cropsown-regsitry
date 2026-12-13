@@ -7,8 +7,8 @@ CropIntakeService adds to the platform's intake service:
   save ("Next") and the child-section payload carries no submission id, so checks such
   as season consistency could not find the parent. The save stashes both in ContextVars;
 - the Farmer check: when the Farmer is not yet in this registry's Farmer register, Submit asks the Farmer
-  Registry to send it (farmer_reference/request.py) and stops until it has arrived. The record keeps the
-  IDs it was submitted with as its link;
+  Registry to send it (farmer_reference/request.py); the intake is submitted, and is not approved until it has
+  arrived. The record keeps the IDs it was submitted with as its link;
 - the required-field, Fayda-ID and direct-approval guards.
 """
 from contextvars import ContextVar
@@ -25,7 +25,7 @@ from ...direct_approval import DirectApprovalClosed
 from ...farmer_reference import messages
 from ...farmer_reference.configuration import setting
 from ...farmer_reference.profile import FarmerReferenceError, intake_identity
-from ...farmer_reference.request import farmer_gate
+from ...farmer_reference.request import farmer_gate, local_farmer
 from ...fayda_id_view import FaydaIdMixin
 from ...required_intake import RequiredFieldsMixin
 
@@ -137,6 +137,23 @@ class CropIntakeService(FaydaIdMixin, RequiredFieldsMixin, DirectApprovalClosed,
             result.is_valid = not result.issues
         return result
 
+    async def approval_hold(self, submission_id, session):
+        """Why this intake cannot be approved yet, or None. A Farmer that is still not here is asked for again."""
+        try:
+            row, _ = await self._crop_root(submission_id, session)
+        except CropIntakeRowError:
+            return ROW_REQUIRED
+        if row is None:
+            return None
+        return await farmer_gate(session, row.farmer_id, row.fayda_fan_id, row.fayda_fin)
+
+    async def approve_submission_with_session(self, submission_id, session, approved_by=None):
+        # The workflow engine's decision; the decision call is refused earlier (awe_proxy.py).
+        held = await self.approval_hold(submission_id, session)
+        if held:
+            _refuse(held)
+        return await super().approve_submission_with_session(submission_id, session, approved_by)
+
     async def finalize_submission_with_session(self, submission_id, session, finalized_by=None,
                                                 bearer_token=None, requester_sub=None):
         await self.ensure_form_complete(submission_id, session)
@@ -157,8 +174,9 @@ class CropIntakeService(FaydaIdMixin, RequiredFieldsMixin, DirectApprovalClosed,
             problem = self._season_problem(row, sections)
             if problem:
                 _refuse(problem[1])
+            # A Farmer not here yet is asked for now and the intake is submitted; approval waits (approval_hold).
             held = await farmer_gate(session, row.farmer_id, row.fayda_fan_id, row.fayda_fin)
-            if held:
+            if held and await local_farmer(session, row.farmer_id) is not None:
                 _refuse(held)
             await session.flush()
         if not bearer_token:
