@@ -7,7 +7,7 @@
 # runs as worker or beat, selected at runtime via CELERY_APP.
 #
 # Build context = repo root (so cropsown-extension/ is reachable).
-ARG RP_VERSION=1.2.2-rc.614
+ARG RP_VERSION=1.2.2-rc.625
 FROM openg2p/openg2p-registry-celery:${RP_VERSION}
 
 # Option C: select cropsown's domain model (coexists with the base image's

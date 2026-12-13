@@ -22,10 +22,6 @@ _SEARCH_FIELDS = [
 
 class G2PRegisterDomainServiceFarmer(G2PRegisterDomainService):
 
-    async def post_ingest(self, register_id, register_row, session):
-        # Farmers are held in the Farmer Registry; this registry only links to them by Farmer ID.
-        validation_error("Farmers are registered in the Farmer Registry, not here. Enter the farmer's Farmer ID on the crop record")
-
     async def validate_domain_attributes(self, records: list[dict], session=None, **kwargs):
         from .field_rules import validate_record_fields
         await validate_record_fields(records)

@@ -60,7 +60,7 @@ def test_registry_bindings_join_the_awe_policies():
                        (META / "register-metadata/zzzzzzzzz_default_binding_reset.sql").read_text())
     bound = bindings()
     assert len(registers) == 10 and len(forms) >= 4 and len(bound) >= 7 and len(reset) == 3
-    assert len(policies) == 3 and stages and rules
+    assert len(policies) == 5 and stages and rules
 
     problems = []
     for config_id, (scope, register, form, section, policy_type, key) in sorted(bound.items()):

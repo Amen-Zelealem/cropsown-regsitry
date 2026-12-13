@@ -6,9 +6,9 @@ CropIntakeService adds to the platform's intake service:
   platform calls ``validate_domain_attributes`` WITHOUT a DB session during a section
   save ("Next") and the child-section payload carries no submission id, so checks such
   as season consistency could not find the parent. The save stashes both in ContextVars;
-- the one Farmer check: the Farmer ID must exist in the Farmer Registry (a signed lookup,
-  farmer_reference/validate.py), on Validate and on Submit. The record keeps the IDs it
-  was submitted with as its link; nothing is created for the farmer;
+- the Farmer check: when the Farmer is not yet in this registry's Farmer register, Submit asks the Farmer
+  Registry to send it (farmer_reference/request.py); the intake is submitted, and is not approved until it has
+  arrived. The record keeps the IDs it was submitted with as its link;
 - the required-field, Fayda-ID and direct-approval guards.
 """
 from contextvars import ContextVar
@@ -25,7 +25,7 @@ from ...direct_approval import DirectApprovalClosed
 from ...farmer_reference import messages
 from ...farmer_reference.configuration import setting
 from ...farmer_reference.profile import FarmerReferenceError, intake_identity
-from ...farmer_reference.validate import farmer_problem
+from ...farmer_reference.request import farmer_gate, local_farmer
 from ...fayda_id_view import FaydaIdMixin
 from ...required_intake import RequiredFieldsMixin
 
@@ -118,8 +118,7 @@ class CropIntakeService(FaydaIdMixin, RequiredFieldsMixin, DirectApprovalClosed,
         return None
 
     async def validate_submission_for_approval_with_session(self, submission_id, session):
-        """Validate also checks what Submit checks: the production season and the Farmer,
-        looked up read only, so one Validate lists every problem."""
+        """Validate also checks what Submit checks about the production season, so one Validate lists every problem."""
         from openg2p_registry_core.schemas.intake_form import IntakeSubmissionValidationIssue
 
         result = await super().validate_submission_for_approval_with_session(submission_id, session)
@@ -130,14 +129,44 @@ class CropIntakeService(FaydaIdMixin, RequiredFieldsMixin, DirectApprovalClosed,
             result.is_valid = False
             return result
         if row is not None:
-            problems = [self._season_problem(row, sections), await farmer_problem(row)]
-            for problem in problems:
-                if problem:
-                    code, sentence = problem
-                    result.issues.append(IntakeSubmissionValidationIssue(
-                        code=code, message=sentence if sentence[-1:] in ".!?" else sentence + "."))
+            problem = self._season_problem(row, sections)
+            if problem:
+                code, sentence = problem
+                result.issues.append(IntakeSubmissionValidationIssue(
+                    code=code, message=sentence if sentence[-1:] in ".!?" else sentence + "."))
             result.is_valid = not result.issues
         return result
+
+    async def approval_hold(self, submission_id, session):
+        """Why this intake cannot be approved yet, or None. A Farmer that is still not here is asked for again."""
+        try:
+            row, _ = await self._crop_root(submission_id, session)
+        except CropIntakeRowError:
+            return ROW_REQUIRED
+        if row is None:
+            return None
+        return await farmer_gate(session, row.farmer_id, row.fayda_fan_id, row.fayda_fin)
+
+    async def _fill_farmer_name(self, submission_id, session):
+        """A record entered without the Farmer's name takes it from the Farmer register, before it is ingested."""
+        from ..models import G2PRegisterFarmer
+
+        row, _ = await self._crop_root(submission_id, session)
+        if row is None or row.farmer_name:
+            return
+        name = (await session.execute(select(G2PRegisterFarmer.farmer_name).where(
+            G2PRegisterFarmer.functional_record_id == row.farmer_id,
+            G2PRegisterFarmer.record_status == "ACTIVE").limit(1))).scalar_one_or_none()
+        if name:
+            row.farmer_name = name
+
+    async def approve_submission_with_session(self, submission_id, session, approved_by=None):
+        # The workflow engine's decision; the decision call is refused earlier (awe_proxy.py).
+        held = await self.approval_hold(submission_id, session)
+        if held:
+            _refuse(held)
+        await self._fill_farmer_name(submission_id, session)
+        return await super().approve_submission_with_session(submission_id, session, approved_by)
 
     async def finalize_submission_with_session(self, submission_id, session, finalized_by=None,
                                                 bearer_token=None, requester_sub=None):
@@ -156,9 +185,13 @@ class CropIntakeService(FaydaIdMixin, RequiredFieldsMixin, DirectApprovalClosed,
                 _refuse(messages.explain("FARMER_REFERENCE_FARMER_ID_REQUIRED"))
             for field, value in declared.items():
                 setattr(row, field, value)
-            problem = self._season_problem(row, sections) or await farmer_problem(row)
+            problem = self._season_problem(row, sections)
             if problem:
                 _refuse(problem[1])
+            # A Farmer not here yet is asked for now and the intake is submitted; approval waits (approval_hold).
+            held = await farmer_gate(session, row.farmer_id, row.fayda_fan_id, row.fayda_fin)
+            if held and await local_farmer(session, row.farmer_id) is not None:
+                _refuse(held)
             await session.flush()
         if not bearer_token:
             # Ingestion workers have no human bearer; a narrowly scoped service

@@ -33,14 +33,12 @@ data:
 
     registry_api:
       enabled: true
-      # Base URL the staff API serves /intake-form-data/... and /oan/farmer-reference/resolve under.
+      # Base URL the staff API serves /intake-form-data/... under.
       # In-cluster service is best, e.g. http://<staff-api-service>.crop.svc.cluster.local  (no trailing slash)
       base_url: "<staff-api-base-url>"
       sender_app_mnemonic: "ifarm-datashare"
       timeout_seconds: 20
       retry_attempts: 3
-      # Fill a missing Farmer ID from the Fayda ID via POST /oan/farmer-reference/resolve.
-      farmer_lookup: true
       # Still no Farmer ID: draft = save the intake without the Farmer section (completed by `retry`);
       # hold = keep the event on the volume only until `retry`.
       missing_farmer_id: draft

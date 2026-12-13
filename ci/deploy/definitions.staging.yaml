@@ -14,15 +14,56 @@ connectorDefinitions:
     clientId: registry-connector
     # Read at run time with the Job's ServiceAccount (grant in ci/k8s/connector-definitions-rbac.yaml).
     clientSecret: {namespace: commons, name: registry-connector, key: client_secret}
-  # Rows to delete when present (by name). The Crop registry no longer receives Farmer change
-  # notices: it only validates a Farmer ID with a signed lookup, so both receivers are retired.
+  # Rows to delete when present (by name). The two earlier Farmer notice receivers are retired; the Farmer
+  # now comes from the answer to Crop's own search (the receiver below).
   retired:
     - Approved Farmer reference refresh v1
     - Farmer registry farmer-profile changed v1 receiver
   definitions:
+    - name: Farmer registry search response v1 receiver
+      # The Farmer Registry's answer to Crop's asynchronous DCI search (POST /dci/async/search), published to
+      # Crop's PARTNER topic. The answer is already signed by the Farmer Registry, so it is forwarded as it is
+      # (sign_registry_payload false) and the platform verifies that signature against partner
+      # PARTNER_FARMER_REGISTRY (addons/commons-partners). Seeds: meta_data/zz-oan/97v and 97w.
+      platform: internal_registry
+      transport_type: websub
+      data_model_mnemonic: FARMER_REGISTRY_SEARCH_RESPONSE_V1
+      g2p_sender_id: Crop_sown_partner_internal
+      g2p_register_mnemonic: Farmer
+      auth_type: none
+      webhook_path_slug: farmer-registry-search-response-v1
+      webhook_verifier: hmac_sha256
+      webhook_secret_from: {secret: farmer-search-response-websub-v1, key: hmac-secret, generate: true}
+      source_config:
+        hub_url: http://commons-services-websub.commons.svc.cluster.local
+        callback_url: http://cropsown-connector-api.crop.svc.cluster.local/webhook/by-slug/farmer-registry-search-response-v1
+        topics: [farmer-registry.search-response.crop.v1]
+        websub_content_envelope: true
+        sign_registry_payload: false
     # Every data_model_mnemonic here must be a data model the registry's seed defines
     # (cropsown-extension meta_data; ci/deploy/tests/test_apply_definitions.py checks it). The ODK forms
     # use ODK_TO_CROP_INTAKE, which replaced CSR_DATA_MODEL (meta_data/zz-oan/20_odk_to_crop_intake.sql).
+    - name: Farmer registry farmer profile v1 receiver
+      # The Farmer Registry's notice of an approved farmer change with the farmer's profile
+      # (farmer-registry.farmer-profile.v1). The notice is not signed by the sender, so the connector wraps and
+      # signs it (sign_registry_payload true) as the Crop partner. Seeds: meta_data/zz-oan/97x (the same
+      # intake form, template and approval bindings as the search answer, 97v and 97w).
+      platform: internal_registry
+      transport_type: websub
+      data_model_mnemonic: FARMER_REGISTRY_FARMER_PROFILE_V1
+      g2p_sender_id: Crop_sown_partner_internal
+      g2p_register_mnemonic: Farmer
+      auth_type: none
+      webhook_path_slug: farmer-registry-farmer-profile-v1
+      webhook_verifier: hmac_sha256
+      webhook_secret_from: {secret: farmer-profile-notice-websub-v1, key: hmac-secret, generate: true}
+      source_config:
+        hub_url: http://commons-services-websub.commons.svc.cluster.local
+        callback_url: http://cropsown-connector-api.crop.svc.cluster.local/webhook/by-slug/farmer-registry-farmer-profile-v1
+        topics: [farmer-registry.farmer-profile.v1]
+        websub_content_envelope: true
+        sign_registry_payload: true
+      validation_schema: {"type": "object", "required": ["event_id", "event_type", "farmer_id", "farmer_reference"]}
     - name: Crop Sown 1 - Planning
       platform: odk_central
       transport_type: odk_central

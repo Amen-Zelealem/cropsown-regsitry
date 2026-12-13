@@ -60,8 +60,8 @@ def test_loader_signs_in_like_the_portal_and_never_writes_to_the_database():
     # The read-only session is the real guard: the database refuses a write whatever the text says.
     assert "readonly=True" in code
     assert "backfill_functional_ids" not in code and "ensure_farmer" not in code and "def link" not in code
-    # The Farmer ID comes from the app's own Farmer Registry lookup; nothing reads the removed reference tables.
-    assert "/oan/farmer-reference/resolve" in code and "g2p_farmer_" not in code
+    # The Farmer ID comes from the Farmer register; nothing reads the removed reference tables.
+    assert "g2p_register_farmers" in code and "g2p_farmer_" not in code and "/oan/farmer-reference" not in code
     assert "farmer_ids.json" not in code and not re.search(r"FR-\d", source)
     for required in ("/auth/start_authentication_transaction", "kc-form-login", "/auth/callback",
                      "/intake-form-data/finalize_intake_form_submission", "/awe/submit_task_decision",
@@ -244,15 +244,7 @@ def run(loader, registry):
     calls, submitted = [], []
     runner = loader.Loader.__new__(loader.Loader)
     runner.registry, runner.approve_timeout, runner.ingest_timeout, runner.year = registry, 5, 5, YEAR
-    def resolve(path, payload, once=False):
-        # The staff API's Farmer Registry lookup, answered from the fake registry.
-        assert path == "/oan/farmer-reference/resolve" and len(payload) == 1
-        try:
-            return registry.farmer_reference(payload.get("fayda_fan_id") or payload.get("fayda_fin"), None, None)
-        except loader.ReferencePending as exc:
-            raise RuntimeError(f"{path} as alex.carter: 200 FARMER_REFERENCE_NOT_FOUND {exc}") from None
-
-    runner.submitter = types.SimpleNamespace(username="alex.carter", post=resolve)
+    runner.submitter = types.SimpleNamespace(username="alex.carter")
     runner.approvers = [FakeApprover("alex.carter", 1, registry, calls), FakeApprover("nina.patel", 2, registry, calls)]
     runner.forms = {form: (f"form-{number}", "register", {}) for number, (form, _, _) in enumerate(loader.STAGES, 1)}
 
@@ -330,34 +322,20 @@ class Submitter:
         return self.answer
 
 
-def resolver(loader, answer):
+def test_a_fayda_number_is_resolved_from_the_farmer_register(loader):
+    registry = FakeRegistry()
+    registry.references["502628318720"] = "FR-209610506580"
     runner = loader.Loader.__new__(loader.Loader)
-    runner.submitter = Submitter(answer)
-    return runner
+    runner.registry = registry
+    assert runner.resolve_farmer("5026 2831 8720") == {"farmer_id": "FR-209610506580"}
+    assert registry.looked_up == ["502628318720"]
 
 
-def test_a_fayda_number_is_resolved_through_the_apps_own_farmer_registry_lookup(loader):
-    runner = resolver(loader, {"farmer_id": "FR-209610506580"})
-    assert runner.resolve_farmer("502628318720") == {"farmer_id": "FR-209610506580"}
-    assert runner.resolve_farmer("0012 3456 7890 1234") == {"farmer_id": "FR-209610506580"}
-    assert runner.submitter.sent == [
-        ("/oan/farmer-reference/resolve", {"fayda_fin": "502628318720"}),
-        ("/oan/farmer-reference/resolve", {"fayda_fan_id": "0012345678901234"})]
-
-
-@pytest.mark.parametrize("code", ["FARMER_REFERENCE_NOT_FOUND", "FARMER_REFERENCE_SOURCE_NOT_APPROVED",
-                                  "FARMER_REFERENCE_IDENTITY_MISMATCH"])
-def test_a_person_the_farmer_registry_does_not_have_yet_is_pending_not_failed(loader, code):
-    runner = resolver(loader, RuntimeError(f"/oan/farmer-reference/resolve as alex.carter: 200 {code} {code}"))
+def test_a_person_not_in_the_farmer_register_yet_is_pending_not_failed(loader):
+    runner = loader.Loader.__new__(loader.Loader)
+    runner.registry = FakeRegistry(references={})
     with pytest.raises(loader.ReferencePending):
         runner.resolve_farmer("502628318720")
-
-
-@pytest.mark.parametrize("answer", [RuntimeError("... 200 FARMER_REFERENCE_LOOKUP_UNAVAILABLE ..."), {}])
-def test_an_unreachable_registry_or_an_empty_answer_fails_the_person_not_the_run(loader, answer):
-    with pytest.raises(RuntimeError) as error:
-        resolver(loader, answer).resolve_farmer("502628318720")
-    assert not isinstance(error.value, loader.ReferencePending)
 
 
 def test_the_connection_is_read_only(loader, monkeypatch):

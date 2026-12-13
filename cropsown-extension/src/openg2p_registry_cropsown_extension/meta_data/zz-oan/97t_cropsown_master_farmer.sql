@@ -1,7 +1,7 @@
 -- The Farmer register is the master register of Crop Sown.
 --
 -- Each Crop Sown record belongs to one farmer, named by farmer_id and checked against
--- the Farmer Registry at Submit (farmer_reference/validate.py). Setting the master
+-- the Farmer Registry at Submit (removed; Submit now asks for the Farmer, farmer_reference/request.py). Setting the master
 -- tells the platform about that link: Configuration -> Registers shows Master
 -- Register "Farmer", and a Crop Sown record loads its Farmer record with it
 -- (search, DCI answers, exports). The platform follows link_internal_record_id, which

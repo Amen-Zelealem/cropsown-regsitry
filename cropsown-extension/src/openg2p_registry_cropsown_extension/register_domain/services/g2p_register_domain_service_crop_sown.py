@@ -1,4 +1,5 @@
 import logging
+import asyncio
 import re
 from datetime import date
 
@@ -650,12 +651,22 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
         if not reopening:
             return
         await self._check_unique_farmer_per_year(change_request, session)
-        from ...farmer_reference.validate import farmer_problem
-        problem = await farmer_problem(record)
-        if problem:
+        # The Farmer Registry is the authority on whether the farmer is active; this registry's own Farmer
+        # row can lag it, so ask it (signed, read only) rather than trust the local copy.
+        from ...farmer_reference import messages
+        from ...farmer_reference.configuration import configured_lookup
+        from ...farmer_reference.profile import FarmerReferenceError
+        try:
+            await asyncio.wait_for(configured_lookup().lookup(record.farmer_id), 8.0)
+        except FarmerReferenceError as error:
+            reason = messages.explain(str(error), {"farmer_id": record.farmer_id}, getattr(error, "detail", None))
             validation_error(
-                "This crop sown record cannot be reactivated: its farmer is not active in the Farmer Registry. "
-                + problem[1]
+                "This crop sown record cannot be reactivated: its farmer is not active in the Farmer Registry. " + reason
+            )
+        except Exception:  # noqa: BLE001 - signing, transport or timeout: refuse rather than reopen unchecked
+            validation_error(
+                "This crop sown record cannot be reactivated: the Farmer Registry could not be reached to "
+                "check its farmer. Try again later."
             )
 
     async def _check_immutable_header_season_and_year(
@@ -976,8 +987,8 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
     async def _check_unique_farmer_per_year(
         self, change_request: G2PRegisterChangeRequest, session: AsyncSession
     ) -> None:
-        """Odoo: `_check_unique_farmer_id` — one registration per farmer per
-        crop year."""
+        """Odoo: `_check_unique_farmer_id` — one active registration per farmer per
+        crop year and season (a registration covers one season)."""
         from ..models import G2PRegisterCropSown
 
         record = await session.get(G2PRegisterCropSown, change_request.internal_record_id)
@@ -995,6 +1006,7 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
                 .where(
                     G2PRegisterCropSown.farmer_id == record.farmer_id,
                     G2PRegisterCropSown.crop_year == record.crop_year,
+                    G2PRegisterCropSown.production_season == record.production_season,
                     G2PRegisterCropSown.internal_record_id.notin_(exclude_ids),
                     G2PRegisterCropSown.record_status == "ACTIVE",
                 )
@@ -1003,7 +1015,7 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
         if clash:
             validation_error(
                 f"Farmer {record.farmer_id} already has a crop sown record for "
-                f"{record.crop_year}"
+                f"{record.crop_year} in this season"
             )
 
     async def _check_crop_area_within_plot(

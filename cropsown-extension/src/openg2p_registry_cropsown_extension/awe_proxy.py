@@ -18,6 +18,16 @@ class ScopedAweProxyControllerService(ScopedAweTasksMixin, G2PAweProxyController
     def _awe_helper(self):
         return AweHelper.get_component()
 
+    async def _refuse_intake_without_farmer(self, submission_id):
+        """An intake waits for its Farmer: refused before the engine records an approval the registry cannot apply."""
+        from openg2p_registry_core.errors import G2PRegistryErrorCodes, G2PRegistryException
+        from openg2p_registry_core.services.intake_form_data_service import G2PIntakeFormDataService
+
+        async with get_async_session_maker()() as session:
+            held = await G2PIntakeFormDataService.get_component().approval_hold(submission_id, session)
+        if held:
+            raise G2PRegistryException(code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1], message=held)
+
     async def submit_task_decision(self, payload, *, bearer_token: str):
         """A message is mandatory for both approve and reject decisions."""
         from openg2p_registry_core.errors import G2PRegistryErrorCodes, G2PRegistryException
@@ -27,6 +37,8 @@ class ScopedAweProxyControllerService(ScopedAweTasksMixin, G2PAweProxyController
                 code=G2PRegistryErrorCodes.REQUEST_VALIDATION_ERROR.value[1],
                 message="A message is required to approve or reject",
             )
+        if payload.action == "approve" and payload.artifact_type == "registry.intake_form":
+            await self._refuse_intake_without_farmer(payload.artifact_id)
         return await super().submit_task_decision(payload, bearer_token=bearer_token)
 
     async def _call_awe(self, call):

@@ -2,7 +2,7 @@
 
     eoan/cropsown-registry/<image>[-<rpVersion>]:<version>-<branch>.<build>
 
-    eoan/cropsown-registry/staff-api-1.2.2-rc.614:1.0.0-develop.310     an OpenG2P platform role
+    eoan/cropsown-registry/staff-api-1.2.2-rc.625:1.0.0-develop.310     an OpenG2P platform role
     eoan/cropsown-registry/registry-connector-api:1.0.0-develop.310     any other image
 
 <version> is in init.yaml at the root of this repository. <rpVersion>, the OpenG2P registry platform the images are

@@ -35,6 +35,9 @@ class Rows:
     def all(self):
         return self.rows
 
+    def scalar_one_or_none(self):
+        return "Abebe Kebede"
+
 
 def service(rows, mnemonic="CropSown"):
     svc = object.__new__(intake.CropIntakeService)
@@ -47,7 +50,7 @@ def service(rows, mnemonic="CropSown"):
 
 
 def row(farmer_id=GOOD, **changes):
-    values = dict(farmer_id=farmer_id, fayda_fin=None, fayda_fan_id=None,
+    values = dict(farmer_id=farmer_id, farmer_name=None, fayda_fin=None, fayda_fan_id=None,
                   crop_year=str(date.today().year), production_season="SEASON_MEHER")
     values.update(changes)
     return SimpleNamespace(**values)
@@ -70,18 +73,15 @@ def validate(svc, session):
 @pytest.mark.parametrize("rows", [[], [row(), row()]], ids=["no rows", "two rows"])
 def test_submit_refuses_a_crop_sown_submission_without_exactly_one_row(rows):
     svc, session = service(rows)
-    with patch.object(intake, "farmer_problem", AsyncMock(return_value=None)) as lookup:
-        with pytest.raises(G2PRegistryException) as caught:
-            submit(svc, session)
+    with pytest.raises(G2PRegistryException) as caught:
+        submit(svc, session)
     assert "exactly one crop record" in caught.value.message
-    lookup.assert_not_awaited()
 
 
 @pytest.mark.parametrize("rows", [[], [row(), row()]], ids=["no rows", "two rows"])
 def test_validate_reports_a_crop_sown_submission_without_exactly_one_row(rows):
     svc, session = service(rows)
-    with patch.object(intake, "farmer_problem", AsyncMock(return_value=None)):
-        result = validate(svc, session)
+    result = validate(svc, session)
     assert not result.is_valid
     assert [issue.code for issue in result.issues] == ["CROPSOWN_INTAKE_ROW_REQUIRED"]
 
@@ -89,42 +89,83 @@ def test_validate_reports_a_crop_sown_submission_without_exactly_one_row(rows):
 @pytest.mark.parametrize("farmer_id", [None, "", "   ", "FR-12", "fr-0123456789", "FR-0123456789X", "1234567890"])
 def test_submit_refuses_a_blank_or_malformed_farmer_id(farmer_id):
     svc, session = service([row(farmer_id)])
-    with patch.object(intake, "farmer_problem", AsyncMock(return_value=None)):
-        with pytest.raises(G2PRegistryException) as caught:
-            submit(svc, session)
+    with pytest.raises(G2PRegistryException) as caught:
+        submit(svc, session)
     assert "Farmer ID" in caught.value.message and "_" not in caught.value.message.replace("Farmer_", "")
 
 
-def test_submit_refuses_an_unknown_farmer():
+def farmer_is(held, here):
+    return (patch.object(intake, "farmer_gate", AsyncMock(return_value=held)),
+            patch.object(intake, "local_farmer", AsyncMock(return_value=("", "") if here else None)))
+
+
+def test_submit_goes_through_while_the_farmer_is_still_to_be_added():
     svc, session = service([row()])
-    problem = ("FARMER_NOT_FOUND", "No farmer with Farmer ID FR-0123456789 is in the Farmer Registry.")
-    with patch.object(intake, "farmer_problem", AsyncMock(return_value=problem)):
+    gate, local = farmer_is("asked for", here=False)
+    with gate as asked, local:
+        result, _ = submit(svc, session)
+    assert result == "finalised"
+    asked.assert_awaited_once()
+
+
+def test_submit_stops_on_a_fayda_id_that_is_not_the_farmers():
+    svc, session = service([row()])
+    gate, local = farmer_is("The Fayda ID entered does not belong", here=True)
+    with gate, local, pytest.raises(G2PRegistryException) as caught:
+        submit(svc, session)
+    assert "does not belong" in caught.value.message
+
+
+def approve(svc, session):
+    with patch.object(intake.G2PIntakeFormDataService, "approve_submission_with_session",
+                      AsyncMock(return_value="approved")) as platform:
+        return run(svc.approve_submission_with_session("s", session)), platform
+
+
+def test_approval_is_refused_until_the_farmer_is_added():
+    svc, session = service([row()])
+    with patch.object(intake, "farmer_gate", AsyncMock(return_value="The farmer is not here yet")):
         with pytest.raises(G2PRegistryException) as caught:
-            submit(svc, session)
-    assert caught.value.message.startswith("No farmer with Farmer ID FR-0123456789")
+            approve(svc, session)
+    assert caught.value.message == "The farmer is not here yet"
 
 
-def test_submit_of_one_good_row_reaches_the_platform_after_the_checks():
+@pytest.mark.parametrize("mnemonic", ["CropSown", "Planning"])
+def test_approval_goes_through_for_a_farmer_that_is_here_and_for_other_registers(mnemonic):
+    svc, session = service([row()], mnemonic=mnemonic)
+    with patch.object(intake, "farmer_gate", AsyncMock(return_value=None)):
+        assert approve(svc, session)[0] == "approved"
+
+
+def test_submit_goes_through_when_the_farmer_gate_lets_it():
     svc, session = service([row()])
-    with patch.object(intake, "farmer_problem", AsyncMock(return_value=None)) as lookup:
+    with patch.object(intake, "farmer_gate", AsyncMock(return_value=None)) as gate:
         result, platform = submit(svc, session)
     assert result == "finalised"
-    lookup.assert_awaited_once()
+    gate.assert_awaited_once()
     platform.assert_awaited_once()
 
 
 def test_validate_of_one_good_row_is_valid():
     svc, session = service([row()])
-    with patch.object(intake, "farmer_problem", AsyncMock(return_value=None)):
-        result = validate(svc, session)
+    result = validate(svc, session)
     assert result.is_valid and result.issues == []
 
 
 def test_another_register_is_skipped_and_never_looked_up():
     svc, session = service([], mnemonic="Planning")
-    with patch.object(intake, "farmer_problem", AsyncMock(return_value=("X", "never"))) as lookup:
+    with patch.object(intake, "farmer_gate", AsyncMock()) as ask:
         result, platform = submit(svc, session)
         assert result == "finalised"
         assert validate(svc, session).is_valid
-    lookup.assert_not_awaited()
+    ask.assert_not_awaited()
     session.execute.assert_not_awaited()
+
+
+@pytest.mark.parametrize("entered, kept", [(None, "Abebe Kebede"), ("", "Abebe Kebede"), ("Typed Name", "Typed Name")])
+def test_approval_fills_a_blank_farmer_name_from_the_farmer_register(entered, kept):
+    crop = row(farmer_name=entered)
+    svc, session = service([crop])
+    with patch.object(intake, "farmer_gate", AsyncMock(return_value=None)):
+        approve(svc, session)
+    assert crop.farmer_name == kept

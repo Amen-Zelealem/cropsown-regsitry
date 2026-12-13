@@ -1,0 +1,22 @@
+{#- The Farmer registry's answer to Crop's asynchronous search, as a Farmer intake. `expanded` is the answer's
+    first record and farmer_reference carries the profile. Each section takes the fields listed for it
+    (Crop field = Farmer field name unless renamed below); a value the answer lacks is left out, never blanked. -#}
+{%- set r = expanded.farmer_reference or {} -%}
+{%- set renamed = {"functional_record_id": "farmer_id", "fayda_fan_id": "fan", "fayda_fin": "fin", "date_of_birth": "birth_date"} -%}
+{%- set sections = {
+  "cs_farmer_identity": ["functional_record_id", "farmer_id", "fayda_fan_id", "fayda_fin", "first_name", "middle_name", "last_name", "gender", "date_of_birth", "mobile_number"],
+  "cs_farmer_personal": ["language_spoken", "first_name_amh", "middle_name_amh", "last_name_amh", "first_name_other", "middle_name_other", "last_name_other", "birth_date_ec", "estimated_age", "marital_status", "education_level", "has_national_id", "rid", "odk_farmer_id", "pula_id"],
+  "cs_farmer_socio_economic": ["disabled", "disability_type", "disability_severity", "income_sources", "source_of_income", "source_of_income_other", "is_psnp_user", "is_farmer", "farming_type"],
+  "cs_farmer_contact": ["mobile_number", "email", "address_line_1", "address_line_2", "postal_code", "country_code", "latitude", "longitude", "altitude", "plus_code"],
+  "cs_farmer_location": ["geo_lowest_level_value_id", "geo_code_hierarchy_json"]
+} -%}
+{%- set out = {} -%}
+{%- for section, names in sections.items() -%}
+  {%- set row = {} -%}
+  {%- for name in names -%}
+    {%- set value = r[renamed.get(name, name)] -%}
+    {%- if value is defined and value is not none and value != "" and value != [] -%}{%- set _ = row.update({name: value}) -%}{%- endif -%}
+  {%- endfor -%}
+  {%- set _ = out.update({section: [row]}) -%}
+{%- endfor -%}
+{{ out | tojson }}
