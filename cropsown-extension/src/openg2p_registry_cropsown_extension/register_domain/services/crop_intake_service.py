@@ -147,11 +147,25 @@ class CropIntakeService(FaydaIdMixin, RequiredFieldsMixin, DirectApprovalClosed,
             return None
         return await farmer_gate(session, row.farmer_id, row.fayda_fan_id, row.fayda_fin)
 
+    async def _fill_farmer_name(self, submission_id, session):
+        """A record entered without the Farmer's name takes it from the Farmer register, before it is ingested."""
+        from ..models import G2PRegisterFarmer
+
+        row, _ = await self._crop_root(submission_id, session)
+        if row is None or row.farmer_name:
+            return
+        name = (await session.execute(select(G2PRegisterFarmer.farmer_name).where(
+            G2PRegisterFarmer.functional_record_id == row.farmer_id,
+            G2PRegisterFarmer.record_status == "ACTIVE").limit(1))).scalar_one_or_none()
+        if name:
+            row.farmer_name = name
+
     async def approve_submission_with_session(self, submission_id, session, approved_by=None):
         # The workflow engine's decision; the decision call is refused earlier (awe_proxy.py).
         held = await self.approval_hold(submission_id, session)
         if held:
             _refuse(held)
+        await self._fill_farmer_name(submission_id, session)
         return await super().approve_submission_with_session(submission_id, session, approved_by)
 
     async def finalize_submission_with_session(self, submission_id, session, finalized_by=None,

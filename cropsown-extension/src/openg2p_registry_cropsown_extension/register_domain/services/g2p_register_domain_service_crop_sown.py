@@ -987,8 +987,8 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
     async def _check_unique_farmer_per_year(
         self, change_request: G2PRegisterChangeRequest, session: AsyncSession
     ) -> None:
-        """Odoo: `_check_unique_farmer_id` — one registration per farmer per
-        crop year."""
+        """Odoo: `_check_unique_farmer_id` — one active registration per farmer per
+        crop year and season (a registration covers one season)."""
         from ..models import G2PRegisterCropSown
 
         record = await session.get(G2PRegisterCropSown, change_request.internal_record_id)
@@ -1006,6 +1006,7 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
                 .where(
                     G2PRegisterCropSown.farmer_id == record.farmer_id,
                     G2PRegisterCropSown.crop_year == record.crop_year,
+                    G2PRegisterCropSown.production_season == record.production_season,
                     G2PRegisterCropSown.internal_record_id.notin_(exclude_ids),
                     G2PRegisterCropSown.record_status == "ACTIVE",
                 )
@@ -1014,7 +1015,7 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
         if clash:
             validation_error(
                 f"Farmer {record.farmer_id} already has a crop sown record for "
-                f"{record.crop_year}"
+                f"{record.crop_year} in this season"
             )
 
     async def _check_crop_area_within_plot(

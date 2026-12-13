@@ -35,6 +35,9 @@ class Rows:
     def all(self):
         return self.rows
 
+    def scalar_one_or_none(self):
+        return "Abebe Kebede"
+
 
 def service(rows, mnemonic="CropSown"):
     svc = object.__new__(intake.CropIntakeService)
@@ -47,7 +50,7 @@ def service(rows, mnemonic="CropSown"):
 
 
 def row(farmer_id=GOOD, **changes):
-    values = dict(farmer_id=farmer_id, fayda_fin=None, fayda_fan_id=None,
+    values = dict(farmer_id=farmer_id, farmer_name=None, fayda_fin=None, fayda_fan_id=None,
                   crop_year=str(date.today().year), production_season="SEASON_MEHER")
     values.update(changes)
     return SimpleNamespace(**values)
@@ -157,3 +160,12 @@ def test_another_register_is_skipped_and_never_looked_up():
         assert validate(svc, session).is_valid
     ask.assert_not_awaited()
     session.execute.assert_not_awaited()
+
+
+@pytest.mark.parametrize("entered, kept", [(None, "Abebe Kebede"), ("", "Abebe Kebede"), ("Typed Name", "Typed Name")])
+def test_approval_fills_a_blank_farmer_name_from_the_farmer_register(entered, kept):
+    crop = row(farmer_name=entered)
+    svc, session = service([crop])
+    with patch.object(intake, "farmer_gate", AsyncMock(return_value=None)):
+        approve(svc, session)
+    assert crop.farmer_name == kept
