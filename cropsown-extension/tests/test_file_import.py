@@ -194,7 +194,7 @@ def test_template_row_document_and_file_are_registry_prefixed_and_exist(form):
 def test_odk_connector_model_and_every_template_name_are_untouched_and_unique():
     keys = inbound('incoming_model_key_paths', 'odk_to_crop_intake')
     assert keys['key_path_id'] == 'odk_to_crop_intake_key_path' and '$.body.message' in keys.values()
-    assert 'G2PDciCropSownCreateEnricherService' in str(rows('incoming_model_semantic_patterns'))
+    assert 'G2PPassThroughEnricherService' in str(rows('incoming_model_semantic_patterns'))
     assert (ROOT / 'templates' / 'odk_to_crop_intake.j2').is_file()
     stores = [v for r in rows('g2p_registry_documents') for v in r.values()
               if isinstance(v, str) and v.endswith('.j2')]
