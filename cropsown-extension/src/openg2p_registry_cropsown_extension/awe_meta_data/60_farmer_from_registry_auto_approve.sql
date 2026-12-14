@@ -4,7 +4,7 @@
 -- itself. Both stages carry a skip_if rule that is always true; when every stage is skipped the engine
 -- approves the request ("all_stages_skipped") and sends the usual request_approved callback.
 -- To require a person again, point the form's binding in
--- meta_data/zz-oan/97v_farmer_from_registry_search.sql at registry.intake_form.cropsown.default.
+-- meta_data/register-metadata at registry.intake_form.cropsown.default.
 INSERT INTO public.approval_policy (id,policy_key,version,name,description,status,artifact_type,created_by,forbid_self_approval,forbid_repeat_approvers,created_at,updated_at) VALUES
 ('f40b82fd-978c-5a3e-945c-93cdd7ce5af3','registry.intake_form.cropsown-farmer.auto-approve',1,'Farmer from Farmer registry - auto approve','Intake of a Farmer the Farmer registry answered for; approved without review','active','registry.intake_form','seed',FALSE,FALSE,NOW(),NOW())
 ON CONFLICT (policy_key,version) DO NOTHING;
@@ -35,7 +35,7 @@ ON CONFLICT (id) DO NOTHING;
 -- approves the request itself ("all_stages_skipped") and sends the usual
 -- request_approved callback. An ADD, or anything unverified, is never skipped.
 --
--- The identity section's binding (meta_data/zz-oan/97w_farmer_update_from_registry.sql) names it. The pipeline
+-- The identity section's binding names it. The pipeline
 -- supplies change_type and source (pipeline_change_request.py): source is "farmer-registry" only for a message
 -- signed by the Farmer Registry's own key (partner PARTNER_FARMER_REGISTRY). A staff edit, or a notice the
 -- connector signed itself, has no such source and still goes to the two officer stages.

@@ -31,7 +31,7 @@
 {% set choice_columns = {'crop_maturity_status': ['READY_FOR_HARVEST', 'NOT_YET_READY_FOR_HARVEST'], 'cluster_crop_maturity_status': ['READY_FOR_HARVEST', 'NOT_YET_READY_FOR_HARVEST']} %}
 {% set comma_list_columns = [] %}
 {% set choice_list_columns = {'cluster_status': ['CLUSTERED', 'INDEPENDENT']} %}
-{#- Cluster status takes the CLUSTER_STATUS codes (zz-oan/97k_cluster_status_list.sql); CLUSTER from older files is read as CLUSTERED. -#}
+{#- Cluster status takes the CLUSTER_STATUS codes; CLUSTER from older files is read as CLUSTERED. -#}
 {% if cell.get('cluster_status') %}{% set _ = cell.update({'cluster_status': cell['cluster_status'] | upper | replace('CLUSTERED', 'CLUSTER') | replace('CLUSTER', 'CLUSTERED')}) %}{% endif %}
 
 {% set record = {} %}
@@ -65,7 +65,7 @@
   {% set _ = record.update({key: values}) %}
 {% endif %}{% endfor %}
 
-{#- Land rows (zz-oan/97g_sowing_harvest_land_rows.sql): Land ID for Independent, Land ID (cluster)
+{#- Land rows: Land ID for Independent, Land ID (cluster)
     for Clustered, and "Is planning record created?" for each (is_land_recorded / is_cluster_land_recorded).
     yes keeps only the Land ID; no keeps the land (Independent) or the cluster location (Clustered).
     A Clustered row needs its cluster_land_id, as on the web form and in ODK (a blank one is

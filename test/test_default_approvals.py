@@ -1,7 +1,11 @@
 """Two native stages per policy, each completed by the named officer or admin; never auto-approval."""
 import json
 import re
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "cropsown-extension/tests"))
+import seed_rows  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 ADMIN_RULE = {"rule_type": "user", "rule_value": {"user_id": "admin"}, "kind": "approver", "required": False}
@@ -56,24 +60,9 @@ def test_seeds_match_the_declared_policies_and_move_older_databases_in_place():
 
 def test_default_bindings_do_not_request_geographic_candidates_or_install_override():
     package = next(ROOT.glob("*-extension/src/openg2p_registry_*_extension"))
-    for filename in ("zzz_default_approval_awe.sql", "zzz_farmer_reference_awe.sql"):
-        sql = (package / "meta_data/register-metadata" / filename).read_text()
-        assert "geo_woreda" not in sql
-        assert "farmer_reference_approver_ids" not in sql
-        if filename == "zzz_default_approval_awe.sql":
-            assert "context_field_names=NULL" in sql
-        else:
-            # The Farmer-reference binding sends change_type and source for the
-            # policy to test; test_verified_update_policy.py covers it.
-            assert "context_field_names=EXCLUDED.context_field_names" in sql
-        assert "ON CONFLICT (awe_policy_config_id) DO UPDATE" in sql
-        assert "DELETE FROM" not in sql
+    bindings = seed_rows.rows("g2p_registry_awe_policy_configurations")
+    defaults = [r for r in bindings if r["policy_key"].endswith(".default")]
+    assert defaults and all(not r.get("context_field_names") for r in defaults)
+    text = str(bindings)
+    assert "geo_woreda" not in text and "farmer_reference_approver_ids" not in text
     assert "install_geo_approval" not in (package / "app.py").read_text()
-
-
-def test_the_binding_reset_keeps_the_farmer_binding_and_needs_no_archive_table():
-    package = next(ROOT.glob("*-extension/src/openg2p_registry_*_extension"))
-    reset = (package / "meta_data/register-metadata/zzzzzzzzz_default_binding_reset.sql").read_text()
-    assert "approval_binding_archive" not in reset
-    assert reset.count("c.awe_policy_config_id <> 'd7114c08-d44a-5977-a6b7-e3ca91ad582d'") == 1
-    assert not (package / "meta_data/register-metadata/00_archive_approval_bindings.sql").exists()

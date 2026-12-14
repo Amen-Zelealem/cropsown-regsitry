@@ -9,6 +9,7 @@ import importlib.util
 import json
 import sys
 from pathlib import Path
+from seed_rows import sections
 
 PACKAGE = Path(__file__).parents[1] / "src/openg2p_registry_cropsown_extension"
 spec = importlib.util.spec_from_file_location("crop_required_fields_pure", PACKAGE / "required_fields.py")
@@ -196,22 +197,11 @@ META = PACKAGE / "meta_data"
 
 
 def _sections_in_base_file():
-    found = {}
-    text = (META / "register-metadata/g2p_register_sections.sql").read_text(encoding="utf8")
-    for line in text.split("\n"):
-        if line.startswith("('") and "{" in line:
-            line = line.replace("''", "'")
-            section_id = line.split("','")[1]
-            ui, _ = json.JSONDecoder().raw_decode(line[line.index("{"):])
-            found[section_id] = ui
-    return found
+    return sections()
 
 
 def _lookup_section():
-    text = (META / "zz-oan/10_farmer_lookup.sql").read_text(encoding="utf8")
-    start = text.index("'{\"section-id\": \"crop_farmer_lookup\"") + 1
-    ui, _ = json.JSONDecoder().raw_decode(text[start:])
-    return ui
+    return sections()["crop_farmer_lookup"]
 
 
 def test_the_farmer_lookup_section_requires_the_farmer_id_and_an_optional_fayda_id():
@@ -230,91 +220,34 @@ def test_the_farmer_reference_status_display_is_never_required():
                 assert found.get("widget-required") is not True
 
 
-def test_the_production_season_fields_come_from_the_record_section_metadata():
-    ui = _sections_in_base_file()["cropsown_intake_record_section_01"]
+def test_the_production_season_fields_come_from_the_season_section_metadata():
+    ui = sections()["cropsown_intake_season_section_01"]
     season = [w for w in rf.widgets_of(ui) if w["widget-id"] in {"crop_year", "production_season"}]
     assert {w["widget-id"] for w in season} == {"crop_year", "production_season"}
     assert all(w.get("widget-required") is True for w in season)
     schema = {"section-title": "Production Season", "panels": [{"widgets": season}]}
-    assert problems(schema, {}, messages={}) == ["Production Season: fill in Crop Year, Production Season"]
+    assert problems(schema, {}, messages={}) == ["Production Season: fill in Crop year, Production season"]
 
 
-def test_the_list_sections_ask_for_their_required_columns_and_no_row_is_demanded():
-    sections = _sections_in_base_file()
+def test_the_land_sections_demand_a_row_and_its_required_columns():
     for section_id in ("cropsown_planning_details_section_01", "cropsown_cultivation_details_section_01",
                        "cropsown_sowing_details_section_01", "cropsown_harvest_details_section_01"):
-        ui = sections[section_id]
-        table = rf.table_of(ui)
-        assert table is not None and table.get("widget-required") is not True
-        required = [c["column-key"] for c in table["widget-data-columns"] if c.get("widget-required")]
-        assert "land_id" in required
-        assert problems(ui, None, is_list=True, records=[], messages={}) == []
-        assert problems(ui, None, is_list=True, records=[{}], messages={})[0].startswith(
+        ui = sections()[section_id]
+        assert rf.table_of(ui).get("widget-required") is True, section_id
+        assert problems(ui, None, is_list=True, records=[], messages={}), section_id
+        row = {"cluster_status": ["INDEPENDENT"]}
+        assert problems(ui, None, is_list=True, records=[row], messages={})[0].startswith(
             ui.get("section-title", "") + ", row 1: fill in ")
 
 
-def test_the_land_row_overlay_sorts_after_every_file_that_rewrites_a_section():
-    register_metadata = sorted((META / "register-metadata").glob("*.sql"))
-    overlay = META / "register-metadata/zzzzzzzzzz_required_land_rows.sql"
-    assert register_metadata[-1] == overlay
-    # Files outside register-metadata that sort after it never touch these sections.
-    text = overlay.read_text(encoding="utf8")
-    later = [p for p in sorted(META.rglob("*.sql")) if p > overlay]
-    for path in later:
-        # Translation files name the sections for their labels; no other later file may.
-        if path.parent.name == "registry-configurations":
-            continue
-        # The label casing, readable text and readable lists overlays only reword display text (labels and titles);
-        # it never adds, removes or reorders a row.
-        if path.name.endswith(("_label_casing.sql", "_readable_text.sql", "_readable_lists.sql")):
-            continue
-        # The one-variety overlay only removes the crop_variety column and labels seed_variety "Variety".
-        if path.name.endswith("_one_variety_list.sql"):
-            continue
-        # The Master Data dropdowns overlay only replaces the data source of eleven named
-        # dropdowns; every other widget key, widget-required included, is kept.
-        if path.name.endswith("_master_data_dropdowns.sql"):
-            continue
-        # The Ethiopian date copies overlay only removes the read-only *_date_ec boxes;
-        # none of them is required and every other widget is kept.
-        if path.name.endswith("_drop_ec_date_copies.sql"):
-            continue
-        # The plot question overlay only rewords is_plot_not_registered and swaps its Yes/No
-        # values; the field is not required and every other widget is kept.
-        if path.name.endswith("_plot_registered_question.sql"):
-            continue
-        # The harvest results overlay only left-aligns the five read-only calculated
-        # figures; none of them is required and every other widget is kept.
-        if path.name.endswith("_harvest_results_left_aligned.sql"):
-            continue
-        # The cascading location overlay only marks the Zone, Woreda and Kebele columns with
-        # the column above them; none is required and every other widget key is kept.
-        if path.name.endswith("_cascading_location.sql"):
-            continue
-        # The planning map overlay only swaps the optional GPS coordinate column for the
-        # optional Map location, Latitude and Longitude; widget-required is untouched.
-        if path.name.endswith("_planning_map_location.sql"):
-            continue
-        # The cultivation land overlay adds an optional question and optional land fields
-        # shown only for No; widget-required of the existing columns is untouched.
-        if path.name.endswith("_cultivation_land_details.sql"):
-            continue
-        # The Sowing / Harvest land rows overlay shows Land ID for Independent and Land ID
-        # (cluster) for Clustered, each required while shown by a `require` rule, then adds
-        # the optional "Is planning record created?" questions and the land fields for No.
-        if path.name.endswith("_sowing_harvest_land_rows.sql"):
-            continue
-        # The cluster status overlay only moves Sowing / Harvest Cluster status to the CLUSTER_STATUS
-        # list and its show / require rules from CLUSTER to CLUSTERED; widget-required is untouched.
-        if path.name.endswith("_cluster_status_list.sql"):
-            continue
-        # The Sowing season overlay only adds a `require` rule, with the column's own show
-        # condition, to Season and Season (cluster); widget-required is untouched.
-        if path.name.endswith("_sowing_season_required.sql"):
-            continue
-        body = path.read_text(encoding="utf8")
-        for section_id in ("cropsown_planning_details_section_01", "cropsown_cultivation_details_section_01",
-                           "cropsown_sowing_details_section_01", "cropsown_harvest_details_section_01"):
-            assert section_id not in body, f"{path.name} rewrites {section_id}"
-    for expected in ("sowing_date", "area_sown", "harvest_date", "qty_harvested", "commodity"):
-        assert f"'{expected}'" in text
+def test_the_land_row_sections_keep_their_required_columns():
+    seeded = sections()
+    required = set()
+    for section_id in ("cropsown_planning_details_section_01", "cropsown_cultivation_details_section_01",
+                       "cropsown_sowing_details_section_01", "cropsown_harvest_details_section_01"):
+        for found in rf.widgets_of(seeded[section_id]):
+            for column in found.get("widget-data-columns") or []:
+                actions = (column.get("widget-data-options") or {}).get("actions") or []
+                if column.get("widget-required") or any(a.get("action") == "require" for a in actions):
+                    required.add(column["column-key"])
+    assert {"sowing_date", "area_sown", "harvest_date", "qty_harvested", "commodity"} <= required

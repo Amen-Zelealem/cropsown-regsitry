@@ -11,9 +11,8 @@ pytest.importorskip("openg2p_registry_core")
 from openg2p_registry_core.errors import G2PRegistryException
 
 from openg2p_registry_cropsown_extension.register_domain.services import cropsown_intake_validation_service as checks
+from seed_rows import sections, widgets
 
-ZZ_OAN = Path(__file__).resolve().parents[1] / "src/openg2p_registry_cropsown_extension/meta_data/zz-oan"
-OVERLAY = ZZ_OAN / "97g_sowing_harvest_land_rows.sql"
 SERVICES = Path(checks.__file__).parent
 
 
@@ -80,15 +79,13 @@ def test_the_save_asks_for_the_land_id_of_each_side_ticked():
         assert "if (independent or not clustered) and not str(record.get(\"land_id\")" in code
 
 
-def test_the_overlay_shows_each_land_id_for_its_status():
-    sql = OVERLAY.read_text(encoding="utf-8")
-    assert "'cropsown_sowing_details_section_01', 'cropsown_harvest_details_section_01'" in sql
-    assert "'widget-label', 'Land ID (cluster)'" in sql
-    assert "ARRAY['INDEPENDENT', 'CLUSTER']" in sql
-    assert "land - 'widget-required'" in sql  # a hidden required column would block the table check
-    assert "ARRAY['cluster_status', 'cluster_land_id']" in sql  # Land ID (cluster) opens the cluster fields
-    assert "NOT IN ('season', 'commodity')" in sql  # Land ID opens the Independent fields
-    assert "'action', 'require'" in sql  # required while shown, on both channels
-    names = sorted(p.name for p in ZZ_OAN.glob("*.sql"))
-    assert names[-1] == "98_ethiopian_dates.sql"
-    assert len({n.split("_")[0] for n in names}) == len(names)
+def test_each_land_id_shows_for_its_status():
+    for section_id in ("cropsown_sowing_details_section_01", "cropsown_harvest_details_section_01"):
+        columns = {c["column-key"]: c for w in widgets(sections()[section_id])
+                   for c in w.get("widget-data-columns", [])}
+        assert columns["cluster_land_id"]["widget-label"] == "Land ID (cluster)"
+        for key in ("land_id", "cluster_land_id"):
+            column = columns[key]
+            actions = {a["action"] for a in column["widget-data-options"]["actions"]}
+            assert {"show", "require"} <= actions, (section_id, key)  # required while shown, on both channels
+            assert not column.get("widget-required"), (section_id, key)  # a hidden column is never asked for

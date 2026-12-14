@@ -9,6 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 from jinja2 import Environment
+from seed_rows import rows
 
 PACKAGE = Path(__file__).resolve().parents[1] / "src/openg2p_registry_cropsown_extension"
 
@@ -54,15 +55,18 @@ def test_a_farmer_with_only_an_id_still_renders():
     assert all(rows == [{}] for name, rows in sections.items() if name != "cs_farmer_identity")
 
 
-def test_seed_files_name_the_template_the_form_and_the_policy():
-    seed = (PACKAGE / "meta_data/zz-oan/97v_farmer_from_registry_search.sql").read_text(encoding="utf-8")
-    update = (PACKAGE / "meta_data/zz-oan/97w_farmer_update_from_registry.sql").read_text(encoding="utf-8")
-    policies = (PACKAGE / "awe_meta_data/60_farmer_from_registry_auto_approve.sql").read_text(encoding="utf-8")
-    assert "crop_farmer_search_response_intake.j2" in seed
-    assert "registry.intake_form.cropsown-farmer.auto-approve" in seed and "registry.intake_form.cropsown-farmer.auto-approve" in policies
-    assert "registry.change_request.cropsown-farmer.verified-update-skips-review" in update and "registry.change_request.cropsown-farmer.verified-update-skips-review" in policies
-    # one binding per scope: the update seed repoints the identity section's existing binding, adding none
-    assert "INSERT INTO \"public\".\"g2p_registry_awe_policy_configurations\"" not in update and "d7114c08-d44a-5977-a6b7-e3ca91ad582d" in update
+def test_seeded_rows_name_the_template_the_form_and_the_policy():
+    documents = str(rows("g2p_registry_documents")) + str(rows("incoming_templates"))
+    assert "crop_farmer_search_response_intake" in documents
+    bindings = rows("g2p_registry_awe_policy_configurations")
+    keys = [r["policy_key"] for r in bindings]
+    approvals = (PACKAGE / "awe_meta_data/60_farmer_from_registry_auto_approve.sql").read_text(encoding="utf-8")
+    for key in ("registry.intake_form.cropsown-farmer.auto-approve",
+                "registry.change_request.cropsown-farmer.verified-update-skips-review"):
+        assert key in keys and key in approvals
+    # One binding per scope: the identity section's existing binding carries the verified-update policy.
+    (binding,) = [r for r in bindings if r["awe_policy_config_id"] == "d7114c08-d44a-5977-a6b7-e3ca91ad582d"]
+    assert binding["policy_key"] == "registry.change_request.cropsown-farmer.verified-update-skips-review"
 
 
 class FakeClient:
@@ -111,13 +115,12 @@ def test_without_the_url_the_feature_is_off(monkeypatch):
 
 
 def test_the_profile_notice_goes_through_the_same_form_template_and_identity_section():
-    notice = (PACKAGE / "meta_data/zz-oan/97x_farmer_profile_notice.sql").read_text(encoding="utf-8")
-    assert "farmer-registry[.]farmer-profile[.]v1" in notice
-    assert "farmer_registry_search_response_form" in notice            # ADD: the same intake form
-    assert "cropsown_farmer_identity_section_01" in notice             # UPDATE: the same section
-    assert "crop_farmer_search_response_intake_document" in notice     # the same template
-    assert "$.body.message.payload.farmer_reference.farmer_id" in notice and "G2PPassThroughEnricherService" in notice
-    assert "awe_policy_configurations" not in notice                   # approval stays with 97v and 97w
+    seeded = str(rows("data_models")) + str(rows("incoming_model_semantic_patterns")) + str(rows("incoming_templates")) \
+        + str(rows("incoming_model_register_semantic_patterns")) + str(rows("incoming_model_key_paths"))
+    for expected in ("farmer-registry[.]farmer-profile[.]v1", "farmer_registry_search_response_form",
+                     "cropsown_farmer_identity_section_01", "crop_farmer_search_response_intake_document",
+                     "$.body.message.payload.farmer_reference.farmer_id", "G2PPassThroughEnricherService"):
+        assert expected in seeded, expected
 
 
 class _Gate:

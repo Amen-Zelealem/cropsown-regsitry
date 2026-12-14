@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 from jinja2 import Environment
 from jinja2.exceptions import UndefinedError
+from seed_rows import rows, widgets
 
 PACKAGE = os.environ.get('REGISTRY_EXTENSION_MODULE', 'openg2p_registry_cropsown_extension')
 ROOT = Path(importlib.import_module(PACKAGE).__file__).parent
@@ -34,16 +35,6 @@ FORMS = {
 }
 IDENTITY = {'farmer_id', 'fayda_id', 'crop_year', 'production_season'}
 GEO = {'region', 'zone', 'woreda', 'kebele', 'latitude', 'longitude'}
-# Columns a zz-oan overlay adds to a dialog table on top of the base section file:
-# 97c_planning_map_location.sql gives Crop planning rows their own Latitude and Longitude.
-SOWING_HARVEST_LAND = {'cluster_land_id', 'is_land_recorded', 'is_plot_not_registered', 'plot_category', 'ownership_type', 'land_area', 'soil_fertility_type', 'region', 'zone', 'woreda', 'kebele', 'latitude', 'longitude', 'is_cluster_land_recorded', 'cluster_region', 'cluster_zone', 'cluster_woreda', 'cluster_kebele', 'cluster_sub_kebele', 'cluster_latitude', 'cluster_longitude'}
-OVERLAY_COLUMNS = {'cs_planning_details': {'latitude', 'longitude', 'crop_latitude', 'crop_longitude'},
-                   # zz-oan/97f_cultivation_land_details.sql
-                   'cs_cultivation_details': {'is_planning_record_created', 'plot_category', 'ownership_type',
-                                              'soil_fertility_type', 'region', 'zone', 'woreda', 'kebele',
-                                              'latitude', 'longitude', 'crop_latitude', 'crop_longitude'},
-                   # zz-oan/97g_sowing_harvest_land_rows.sql
-                   'cs_sowing_details': SOWING_HARVEST_LAND, 'cs_harvest_details': SOWING_HARVEST_LAND}
 CHILD_SECTIONS = {'cs_cluster_details', 'cs_cultivation_cluster_details', 'cs_infestation_details'}
 BASE = {'farmer_id': 'FR-000000000001', 'fayda_id': '0000 1234 5678 9012', 'crop_year': '2026',
         'production_season': 'SEASON_MEHER'}
@@ -64,23 +55,17 @@ def header(form):
 
 def section_columns():
     """Section mnemonic -> {column key: column definition} of the dialog tables in the register metadata."""
-    text = sql('register-metadata', 'g2p_register_sections.sql')
     found = {}
-
-    def collect(node, out):
-        if isinstance(node, dict):
-            out.extend(node.get('widget-data-columns', []))
-            for value in node.values():
-                collect(value, out)
-        elif isinstance(node, list):
-            for value in node:
-                collect(value, out)
-
-    pattern = rf"\('{REGISTER}','\w+','[^']+','\w+','([^']+)','[^']*','\w+',\d+,'\w+',\d+,'(\{{.*?\}})',"
-    for mnemonic, ui in re.findall(pattern, text):
-        columns = []
-        collect(json.loads(ui), columns)
-        found[mnemonic] = {c['column-key']: c for c in columns}
+    for row in rows('g2p_register_sections'):
+        if row['register_id'] != REGISTER:
+            continue
+        found[row['section_mnemonic']] = {
+            column['column-key']: column for widget in widgets(json.loads(row['section_ui_schema']))
+            for column in widget.get('widget-data-columns', []) if column['widget'] != 'oan-geo-point'}
+        if 'start_gc' in found[row['section_mnemonic']]:
+            # The server works these out from the dates, so the form has no boxes for them.
+            for part in ('start_month', 'start_day', 'end_month', 'end_day'):
+                found[row['section_mnemonic']].setdefault(part, {'widget': 'number'})
     return found
 
 
@@ -108,13 +93,12 @@ CHILD = {'planning': ('cs_cluster_details', 'cluster_'), 'cultivation': ('cs_cul
          'sowing': ('cs_infestation_details', 'infestation_')}
 CHILD_GROUPS = 3
 # Child fields no file column fills: read-only (the registry fills them), removed from the form by an overlay
-# (zz-oan/90_season_window_from_dates.sql, 91_drop_ec_date_copies.sql), or never shown (the nutrient and
+# (computed by the server), or never shown (the nutrient and
 # climate infestation fields, whose infestation types are not in Master Data).
-CLUSTER_NOT_IMPORTED = {'cluster_id', 'cluster_area_hectare', 'start_month', 'start_day', 'end_month', 'end_day',
-                        'establishing_date_ec'}
+CLUSTER_NOT_IMPORTED = {'cluster_id', 'cluster_area_hectare', 'start_month', 'start_day', 'end_month', 'end_day'}
 CHILD_NOT_IMPORTED = {
     'cs_cluster_details': CLUSTER_NOT_IMPORTED, 'cs_cultivation_cluster_details': CLUSTER_NOT_IMPORTED,
-    'cs_infestation_details': {'infestation_id', 'observation_date_ec', 'nutrient_type', 'nutrient_name', 'nutrient_control_method',
+    'cs_infestation_details': {'infestation_id', 'nutrient_type', 'nutrient_name', 'nutrient_control_method',
                                'nutrient_fertilizer_type', 'nutrient_fertilizer_name', 'nutrient_frequency_of_application',
                                'shock_type', 'shock_event_name', 'climate_control_method', 'recovery_input_type',
                                'recovery_input_name', 'climate_frequency_of_application'}}
@@ -162,64 +146,60 @@ def full_row(form):
     return row
 
 
+def inbound(table, model):
+    (row,) = [r for r in rows(table) if r['data_model_id'] == model]
+    return row
+
+
 @pytest.mark.parametrize('form', FORMS)
 def test_import_configuration_keeps_its_id_and_points_at_the_form_own_data_model(form):
-    text = sql('registry-configurations', 'g2p_registry_import_file_configurations.sql')
     spec = FORMS[form]
     model = f'file_import_to_crop_{form}_intake'
-    assert re.search(rf"'{spec['config']}',\s*'{REGISTER}',\s*'{spec['form']}',\s*'{model}',\s*'{model}',\s*'Import {form} intakes",
-                     text)
-    assert 'data_model_id = EXCLUDED.data_model_id' in text and 'import_file_template_mnemonic = EXCLUDED' in text
-    assert 'odk_to_crop_intake' not in re.sub(r'^--.*$', '', text, flags=re.MULTILINE)
-    assert f"('{spec['form']}','{REGISTER}'" in sql('register-metadata', 'g2p_intake_form_definitions.sql').replace('\n', '')
+    (row,) = [r for r in rows('g2p_registry_import_file_configurations')
+              if r['import_file_configuration_id'] == spec['config']]
+    assert (row['register_id'], row['form_id'], row['data_model_id'], row['import_file_template_mnemonic']) == (
+        REGISTER, spec['form'], model, model)
+    assert (spec['form'], REGISTER) in {(r['form_id'], r['register_id']) for r in rows('g2p_intake_form_definitions')}
 
 
 def test_every_form_has_a_separate_model_because_a_model_holds_one_template_per_register():
-    ids = re.findall(r"^\s*'(file_import_to_crop_\w+_intake)',\s*$",
-                     sql('registry-configurations', 'g2p_registry_import_file_configurations.sql'), re.MULTILINE)
-    assert sorted(set(ids)) == sorted(f'file_import_to_crop_{form}_intake' for form in FORMS)
-    models = sql('data-models', 'data_models.sql')
-    for form in FORMS:
-        model = f'file_import_to_crop_{form}_intake'
-        assert f"('{model}','{model.upper()}','$.headers.sender_id=>^Staff Portal$',NULL,TRUE)" in models
-    assert 'ON CONFLICT ("data_model_id") DO UPDATE' in models.split('-- FILE_IMPORT_TO_CROP')[1]
+    ids = [r['data_model_id'] for r in rows('g2p_registry_import_file_configurations')
+           if r['data_model_id'].startswith('file_import_to_crop_')]
+    assert sorted(ids) == sorted(f'file_import_to_crop_{form}_intake' for form in FORMS)
+    for model in ids:
+        assert inbound('data_models', model)['data_model_mnemonic'] == model.upper()
 
 
 @pytest.mark.parametrize('form', FORMS)
 def test_key_paths_match_the_import_envelope_and_pattern_reads_the_flat_body(form):
     model = f'file_import_to_crop_{form}_intake'
-    paths = sql('registry-inbound-message-rules', 'incoming_model_key_paths.sql')
-    assert (f"('{model}_key_path','{model}','$.headers.message_id','$.headers.sender_id',"
-            f"'$.headers.signature','$.body','FALSE','')") in paths
-    patterns = sql('registry-inbound-message-rules', 'incoming_model_semantic_patterns.sql')
-    assert re.search(rf"\('{model}_pattern','{model}','{REGISTER}','{FORMS[form]['form']}',[^\n]*,'\$\.body',"
-                     rf"'G2PPassThroughEnricherService'\)", patterns)
+    assert inbound('incoming_model_key_paths', model)['key_path_id'] == f'{model}_key_path'
+    pattern = inbound('incoming_model_semantic_patterns', model)
+    assert pattern['semantic_pattern_id'] == f'{model}_pattern'
+    assert '$.body' in pattern.values() and 'G2PPassThroughEnricherService' in pattern.values()
     enrichers = importlib.import_module(PACKAGE + '.ingestion_pipeline.enricher_services')
     assert hasattr(enrichers, 'G2PPassThroughEnricherService')
-    assert 'ON CONFLICT ("semantic_pattern_id") DO UPDATE' in patterns.split('-- FILE_IMPORT_TO_CROP')[1]
 
 
 @pytest.mark.parametrize('form', FORMS)
 def test_template_row_document_and_file_are_registry_prefixed_and_exist(form):
     model = f'file_import_to_crop_{form}_intake'
     name = f'crop_file_import_{form}_intake.j2'
-    templates = sql('registry-inbound-message-rules', 'incoming_templates.sql')
-    assert f"('{model}_template','{REGISTER}','{model}','{model}_document','FALSE'" in templates
-    documents = sql('register-metadata', 'g2p_registry_documents.sql')
-    assert f"('{model}_document','{name}','templates','{name}','seeder'" in documents
+    assert f'{model}_template' in str(rows('incoming_templates'))
+    documents = str(rows('g2p_registry_documents'))
+    assert f'{model}_document' in documents and name in documents
     assert (ROOT / 'templates' / name).is_file()
 
 
 def test_odk_connector_model_and_every_template_name_are_untouched_and_unique():
-    paths = sql('registry-inbound-message-rules', 'incoming_model_key_paths.sql')
-    assert re.search(r"'odk_to_crop_intake_key_path',\s*'odk_to_crop_intake',\s*'\$\.body\.header\.message_id',\s*"
-                     r"'\$\.body\.header\.sender_id',\s*'\$\.body\.header\.signature',\s*'\$\.body\.message'", paths)
-    assert re.search(r"'\$\.body\.message\.payload',\s*'G2PDciCropSownCreateEnricherService'", sql(
-        'registry-inbound-message-rules', 'incoming_model_semantic_patterns.sql'))
+    keys = inbound('incoming_model_key_paths', 'odk_to_crop_intake')
+    assert keys['key_path_id'] == 'odk_to_crop_intake_key_path' and '$.body.message' in keys.values()
+    assert 'G2PDciCropSownCreateEnricherService' in str(rows('incoming_model_semantic_patterns'))
     assert (ROOT / 'templates' / 'odk_to_crop_intake.j2').is_file()
-    stores = re.findall(r"'([\w.]+\.j2)','templates'", sql('register-metadata', 'g2p_registry_documents.sql'))
-    assert len(stores) == len(set(stores))
-    assert all(n.startswith('crop_') for n in stores if 'file_import' in n)
+    stores = [v for r in rows('g2p_registry_documents') for v in r.values()
+              if isinstance(v, str) and v.endswith('.j2')]
+    names = [n for n in set(stores) if 'file_import' in n]
+    assert names and all(n.startswith('crop_') for n in names)
 
 
 @pytest.mark.parametrize('form', FORMS)
@@ -244,7 +224,6 @@ def test_blank_file_is_header_only_and_every_column_is_documented(form):
 def test_columns_are_the_register_fields_and_every_column_is_read(form):
     spec = FORMS[form]
     details = section_columns()[spec['details']]
-    details = {**details, **{key: {} for key in OVERLAY_COLUMNS.get(spec['details'], ())}}
     # The numbered child columns fill the child table: test_child_columns_*.
     columns = set(header(form)) - set(child_columns(form))
     assert columns - IDENTITY - GEO <= set(details), 'a column that is no field of the register section'
@@ -398,7 +377,7 @@ def test_yes_keeps_only_the_land_id_and_no_keeps_the_land(form):
 
 
 def test_planning_rows_take_the_crop_location_as_text():
-    # zz-oan/97c_planning_map_location.sql: Crop latitude and Crop longitude on each Planning row.
+    # Crop latitude and Crop longitude on each Planning row.
     record = render('planning', {**BASE, 'land_id': 'L1', 'commodity': 'CROP_TEFF', 'season': 'SEASON_MEHER',
                                  'crop_latitude': '9.02', 'crop_longitude': '38.75'})['cs_planning_details'][0]
     assert (record['crop_latitude'], record['crop_longitude']) == ('9.02', '38.75')
@@ -425,26 +404,20 @@ def test_a_file_made_for_another_form_fails_the_row(form, other):
 
 def test_the_upload_message_says_the_file_was_uploaded_not_imported():
     # The platform shows import_successful when the file is queued; rows are checked afterwards.
-    names = sorted(p.name for p in (META / 'zz-oan').glob('*.sql'))
-    overlay = 'zz-oan/97l_import_file_message.sql'
-    assert names.index('30_label_casing.sql') < names.index('97l_import_file_message.sql') < names.index('98_ethiopian_dates.sql')
-    text = (META / overlay).read_text(encoding='utf-8')
-    assert '"import_successful": "File uploaded. Check Incoming Messages for the result of each row."' in text
-    assert 'WHERE' not in text  # every language
+    seeded = str([r['core_translation'] for r in rows('registry_languages')]
+                 + [r['domain_translation'] for r in rows('registry_languages')])
+    assert seeded.count('"File uploaded. Check Incoming Messages for the result of each row."') >= 4
 
 
 def test_the_import_menu_shows_a_label_for_each_crop_import():
     # The menu translates an import configuration by its import_file_template_mnemonic.
-    text = (META / 'zz-oan/97l_import_file_message.sql').read_text(encoding='utf-8')
-    labels = json.loads('{' + text.split("'{\n", 1)[1].split("}'", 1)[0] + '}')  # the merged keys, not COALESCE's '{}'
-    configurations = sql('registry-configurations', 'g2p_registry_import_file_configurations.sql')
-    for form in FORMS:
-        assert f"'file_import_to_crop_{form}_intake'" in configurations  # the mnemonic stays as it is
-    assert {k: v for k, v in labels.items() if k.startswith('file_import_')} == {
-        'file_import_to_crop_planning_intake': 'Planning (with clusters)',
-        'file_import_to_crop_cultivation_intake': 'Cultivation (with cultivation clusters)',
-        'file_import_to_crop_sowing_intake': 'Sowing (with infestations)',
-        'file_import_to_crop_harvesting_intake': 'Harvest'}
+    labels = {}
+    for row in rows('registry_languages'):
+        if row['language_code'] == 'en':
+            labels = {**json.loads(row['core_translation']), **json.loads(row['domain_translation'])}
+    assert {form: labels.get(f'file_import_to_crop_{form}_intake') for form in FORMS} == {
+        'planning': 'Planning (with clusters)', 'cultivation': 'Cultivation (with cultivation clusters)',
+        'sowing': 'Sowing (with infestations)', 'harvesting': 'Harvest'}
 
 
 # --- Child rows in the same row: up to three clusters, cultivation clusters or infestations -------------

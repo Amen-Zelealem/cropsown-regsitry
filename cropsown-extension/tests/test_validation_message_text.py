@@ -9,6 +9,7 @@ the widget package are unchanged.
 """
 import re
 from pathlib import Path
+from seed_rows import rows, translations
 
 ROOT = Path(__file__).resolve().parents[2]
 OVERRIDES = ROOT / "ui/staff-ui/overrides/src"
@@ -31,19 +32,9 @@ def test_every_widget_under_the_registry_provider_gets_translated_errors():
     assert "t.raw(key)" in messages
 
 
-def named_message_keys(sql: str) -> set[str]:
-    """Keys written into schemas as JSON, and those register-metadata/zzzzzz_field_rules.sql sets."""
-    named = set(MESSAGE_KEY.findall(sql))
-    named |= set(re.findall(r"message_key:='(validation_[a-z0-9_]+)'", sql))
-    dates = re.search(r"node->>'widget'='date' AND field IN \(([^)]*)\)", sql)
-    assert dates and "'validation_'||field||'_min'" in sql
-    named |= {f"validation_{field}_min" for field in re.findall(r"'([a-z_]+)'", dates.group(1))}
-    return named
-
-
 def test_every_message_key_a_section_names_has_an_english_sentence():
-    sql = "\n".join(p.read_text(encoding="utf-8") for p in sorted(META.rglob("*.sql")))
-    named = named_message_keys(sql)
+    named = set(MESSAGE_KEY.findall("".join(r["section_ui_schema"] for r in rows("g2p_register_sections"))))
     assert {"validation_farmer_id", "validation_fayda_id", "validation_sowing_date_min"} <= named
-    missing = sorted(key for key in named if not re.search(rf'"{key}": ?"[^"]*[A-Za-z][^"]*"', sql))
+    english = translations()
+    missing = sorted(key for key in named if not re.search("[A-Za-z]", str(english.get(key) or "")))
     assert not missing, f"message keys without text: {missing}"
