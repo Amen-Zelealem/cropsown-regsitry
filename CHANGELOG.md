@@ -12,6 +12,11 @@ the git log and the pull requests.
 
 ### Added
 
+- A production release from `main`: `ci/deploy/oan-chart-prod.json` pins the staging rc UAT ran with ATI's values from
+  oan-helm `environments/ati`, and the operator actions `prod-dry-run` and `prod-deploy` on `main` deploy it to ATI
+  (`ci/pipelines/prod.groovy`, `ci/deploy/deploy-prod.sh`): `--atomic`, a database backup reference required, and only
+  from the pinned version or one listed in `upgradeFrom`. Rollback runbook: `docs/prod-rollback.md`. Guard:
+  `test/test_prod_pin.py`.
 - An infestation row can name several diseases: Disease type is a list of CROP_DISEASE codes (a jsonb column, a multi-select on the
   form, a select_multiple question on the Sowing ODK form, semicolon separated in file import). Existing text columns are
   converted by `native_schema_compat.sql`.
