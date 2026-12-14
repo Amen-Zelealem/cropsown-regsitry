@@ -17,6 +17,7 @@ from typing import Any
 
 from ..services import G2PRegisterDomainServicePlanning
 from .enums import CroppingSystemEnum, SeedClassEnum, SeedSourceEnum
+from .intake_parent_link import IntakeParentLinkMixin
 
 
 class G2PPlanning:
@@ -108,20 +109,9 @@ class G2PRegisterHistoryPlanning(G2PRegisterHistory, G2PPlanning):
 
 
 # All Intake Form classes should have the prefix G2PIntakeForm
-class G2PIntakeFormPlanning(G2PIntakeForm, G2PRegister, G2PPlanning):
+class G2PIntakeFormPlanning(IntakeParentLinkMixin, G2PIntakeForm, G2PRegister, G2PPlanning):
     __tablename__ = "g2p_intake_form_plannings"
     __table_args__ = {"extend_existing": True}
-
-    async def get_link_internal_record_id(self, session):
-        from .crop_sown import G2PIntakeFormCropSown
-        result = await session.execute(
-            select(G2PIntakeFormCropSown).where(
-                G2PIntakeFormCropSown.submission_id == self.submission_id
-            )
-        )
-        crop_sown = result.scalars().first()
-        if crop_sown:
-            self.link_internal_record_id = crop_sown.internal_record_id
 
     def get_search_text_fields(self) -> str:
         """Return crop planning fields used to build search_text."""

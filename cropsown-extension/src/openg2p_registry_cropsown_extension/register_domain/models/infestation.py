@@ -17,6 +17,7 @@ import datetime
 
 from ..services import G2PRegisterDomainServiceInfestation
 from .enums import GrowthStageEnum, SeverityLevelEnum
+from .intake_parent_link import IntakeParentLinkMixin
 
 
 class G2PInfestation:
@@ -100,20 +101,9 @@ class G2PRegisterHistoryInfestation(G2PRegisterHistory, G2PInfestation):
 
 
 # All Intake Form classes should have the prefix G2PIntakeForm
-class G2PIntakeFormInfestation(G2PIntakeForm, G2PRegister, G2PInfestation):
+class G2PIntakeFormInfestation(IntakeParentLinkMixin, G2PIntakeForm, G2PRegister, G2PInfestation):
     __tablename__ = "g2p_intake_form_infestations"
     __table_args__ = {"extend_existing": True}
-
-    async def get_link_internal_record_id(self, session):
-        from .crop_sown import G2PIntakeFormCropSown
-        result = await session.execute(
-            select(G2PIntakeFormCropSown).where(
-                G2PIntakeFormCropSown.submission_id == self.submission_id
-            )
-        )
-        crop_sown = result.scalars().first()
-        if crop_sown:
-            self.link_internal_record_id = crop_sown.internal_record_id
 
     def get_search_text_fields(self) -> str:
         """Return infestation incident fields used to build search_text."""

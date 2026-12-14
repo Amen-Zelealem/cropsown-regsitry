@@ -16,6 +16,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from ..services import G2PRegisterDomainServiceHarvest
 from .enums import CropMaturityStatusEnum
+from .intake_parent_link import IntakeParentLinkMixin
 
 
 class G2PHarvest:
@@ -105,20 +106,9 @@ class G2PRegisterHistoryHarvest(G2PRegisterHistory, G2PHarvest):
 
 
 # All Intake Form classes should have the prefix G2PIntakeForm
-class G2PIntakeFormHarvest(G2PIntakeForm, G2PRegister, G2PHarvest):
+class G2PIntakeFormHarvest(IntakeParentLinkMixin, G2PIntakeForm, G2PRegister, G2PHarvest):
     __tablename__ = "g2p_intake_form_harvests"
     __table_args__ = {"extend_existing": True}
-
-    async def get_link_internal_record_id(self, session):
-        from .crop_sown import G2PIntakeFormCropSown
-        result = await session.execute(
-            select(G2PIntakeFormCropSown).where(
-                G2PIntakeFormCropSown.submission_id == self.submission_id
-            )
-        )
-        crop_sown = result.scalars().first()
-        if crop_sown:
-            self.link_internal_record_id = crop_sown.internal_record_id
 
     def get_search_text_fields(self) -> str:
         """Return harvest fields used to build search_text."""
