@@ -157,3 +157,41 @@ def test_the_gate_lets_a_farmer_through_whose_ids_agree_and_refuses_one_whose_id
     assert gate.run("0012 3456 7890 1234", None) is None and gate.run(None, None) is None
     assert "does not belong to farmer FR-0123456789" in gate.run("9999999999999999", None)
     assert gate.asked == []
+
+
+class _Lookup:
+    def __init__(self, outcome):
+        self.outcome = outcome
+
+    async def lookup(self, farmer_id, uid=None, *, fin=None):
+        if isinstance(self.outcome, Exception):
+            raise self.outcome
+        return self.outcome
+
+
+def _identity_problem(monkeypatch, outcome, *ids):
+    from openg2p_registry_cropsown_extension.farmer_reference import request
+    monkeypatch.setattr(request, "configured_lookup", lambda: _Lookup(outcome))
+    return asyncio.run(request.registry_identity_problem("FR-0123456789", *ids))
+
+
+from openg2p_registry_cropsown_extension.farmer_reference.profile import FarmerReferenceError  # noqa: E402
+
+
+def test_a_fayda_id_the_farmer_registry_says_is_not_the_farmers_is_a_sentence_at_submit(monkeypatch):
+    mismatch = FarmerReferenceError("FARMER_REFERENCE_IDENTITY_MISMATCH")
+    text = _identity_problem(monkeypatch, mismatch, None, "123456789012")
+    assert "belong to different farmers" in text and "FR-0123456789" in text
+
+
+@pytest.mark.parametrize("code", ["FARMER_REFERENCE_NOT_FOUND", "FARMER_REFERENCE_LOOKUP_UNAVAILABLE",
+                                  "FARMER_REFERENCE_LOOKUP_CONFIGURATION_REQUIRED"])
+def test_a_farmer_the_registry_has_not_got_or_cannot_answer_for_is_left_to_the_approval_check(monkeypatch, code):
+    assert _identity_problem(monkeypatch, FarmerReferenceError(code), None, "123456789012") is None
+
+
+def test_a_matching_fayda_id_passes_and_no_fayda_id_asks_nothing(monkeypatch):
+    assert _identity_problem(monkeypatch, object(), None, "123456789012") is None
+    from openg2p_registry_cropsown_extension.farmer_reference import request
+    monkeypatch.setattr(request, "configured_lookup", lambda: pytest.fail("asked without a Fayda ID"))
+    assert asyncio.run(request.registry_identity_problem("FR-0123456789", None, None)) is None
