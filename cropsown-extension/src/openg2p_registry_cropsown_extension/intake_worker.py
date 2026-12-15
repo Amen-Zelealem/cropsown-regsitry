@@ -9,3 +9,8 @@ no submission and pass everything.
 from .register_domain.services.crop_intake_service import install
 
 install()
+# A change request raised by ingestion needs this in every worker process, including one that
+# has not transformed a message yet.
+from .pipeline_change_request import install as install_pipeline_change_request
+
+install_pipeline_change_request()

@@ -17,7 +17,6 @@ from typing import Any
 
 from ..services import G2PRegisterDomainServicePlanning
 from .enums import CroppingSystemEnum, SeedClassEnum, SeedSourceEnum
-from .intake_parent_link import IntakeParentLinkMixin
 
 
 class G2PPlanning:
@@ -109,7 +108,7 @@ class G2PRegisterHistoryPlanning(G2PRegisterHistory, G2PPlanning):
 
 
 # All Intake Form classes should have the prefix G2PIntakeForm
-class G2PIntakeFormPlanning(IntakeParentLinkMixin, G2PIntakeForm, G2PRegister, G2PPlanning):
+class G2PIntakeFormPlanning(G2PIntakeForm, G2PRegister, G2PPlanning):
     __tablename__ = "g2p_intake_form_plannings"
     __table_args__ = {"extend_existing": True}
 

@@ -167,12 +167,6 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
     async def validate_domain_attributes(self, records: list[dict], session=None, **kwargs):
         from .field_rules import validate_record_fields
         await validate_record_fields(records)
-        from .identity_verification import OANRegistrantAuthenticationService
-        verifier = OANRegistrantAuthenticationService.get_component()
-        if verifier:
-            problems = await verifier.verify_records(records, {}, "CropSown")
-            if problems:
-                validation_error("; ".join(problems))
         section_id = kwargs.get("section_id")
         for record in records:
             sec_id = section_id or record.get("section_id") or record.get("_section_id")
@@ -263,7 +257,7 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
         id_keys = ("internal_record_id", "link_internal_record_id", "record_id", "subject_internal_record_id")
         if not (any(record.get(k) or kwargs.get(k) for k in id_keys) or record.get("submission_id")):
             return
-        # The current engine, as identity_verification.py does: a cached session maker can
+        # The current engine: a cached session maker can
         # belong to another engine than the one this process (or a test) is using.
         from openg2p_fastapi_common.context import dbengine
         from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -433,58 +427,12 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
     #     if not identity_value or not session:
     #         return
 
-    #     requires_existing_record = False
-    #     if submission_id:
-    #         from sqlalchemy import text
-    #         res_form = await session.execute(
-    #             text(
-    #                 "SELECT d.form_mnemonic "
-    #                 "FROM g2p_intake_form_submissions s "
-    #                 "JOIN g2p_intake_form_definitions d ON s.form_id = d.form_id "
-    #                 "WHERE s.submission_id = :sub_id"
-    #             ),
-    #             {"sub_id": submission_id},
-    #         )
-    #         row_form = res_form.fetchone()
-    #         if row_form and row_form[0]:
-    #             form_mnemonic = str(row_form[0]).lower()
-    #             if "sowing" in form_mnemonic or "harvest" in form_mnemonic:
-    #                 requires_existing_record = True
 
-    #     if requires_existing_record:
-    #         from sqlalchemy import text
-    #         query = (
-    #             "SELECT internal_record_id::text, crop_year, production_season "
-    #             "FROM g2p_register_crop_sowns "
-    #             f"WHERE {identity_column} = :fayda AND record_status = 'ACTIVE'"
-    #         )
-    #         params = {"fayda": str(identity_value).strip()}
-    #         if crop_year:
-    #             query += " AND crop_year = :c_year"
-    #             params["c_year"] = str(crop_year).strip()
 
     #         res = await session.execute(text(query), params)
     #         rows = res.fetchall()
 
-    #         matched = False
-    #         if prod_season:
-    #             p_clean = str(prod_season).replace("CROP_SEASON_", "").strip().upper()
-    #             for r in rows:
-    #                 r_season = r[2]
-    #                 r_clean = str(r_season or "").replace("CROP_SEASON_", "").strip().upper()
-    #                 if p_clean == r_clean:
-    #                     matched = True
-    #                     break
-    #         elif len(rows) > 0:
-    #             matched = True
 
-    #         if not matched:
-    #             year_str = f" in Crop Year '{crop_year}'" if crop_year else ""
-    #             season_str = f" and Season '{prod_season}'" if prod_season else ""
-    #             validation_error(
-    #                 f"No existing crop sown record found for Farmer identity '{identity_value}'{year_str}{season_str}. "
-    #                 f"Sowing / Harvesting cannot create a new crop sown record. Please ensure a Cultivation/crop sown record already exists for this Farmer identity."
-    #             )
 
     @staticmethod
     def _validate_crop_year(record: dict) -> None:

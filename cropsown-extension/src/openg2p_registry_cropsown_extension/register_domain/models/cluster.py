@@ -15,7 +15,6 @@ from sqlalchemy.orm import Mapped, mapped_column
 from ..services import G2PRegisterDomainServiceCluster
 from ..services.cluster_ids import register_cluster_id_generation
 from .enums import AgroEcologicalZoneEnum
-from .intake_parent_link import IntakeParentLinkMixin
 
 
 class G2PCluster:
@@ -114,7 +113,7 @@ class G2PRegisterHistoryCluster(G2PRegisterHistory, G2PCluster, G2PGeoHistory):
 
 
 # All Intake Form classes should have the prefix G2PIntakeForm
-class G2PIntakeFormCluster(IntakeParentLinkMixin, G2PIntakeForm, G2PRegister, G2PCluster, G2PGeo):
+class G2PIntakeFormCluster(G2PIntakeForm, G2PRegister, G2PCluster, G2PGeo):
     __tablename__ = "g2p_intake_form_clusters"
     __table_args__ = {"extend_existing": True}
 

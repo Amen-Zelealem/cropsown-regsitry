@@ -10,14 +10,13 @@ from datetime import date
 
 from openg2p_registry_core.models.g2p_intake_form import G2PIntakeForm
 from openg2p_registry_core.models import G2PRegister, G2PRegisterHistory
-from sqlalchemy import Boolean, Date, Integer, Numeric, String, select, event, func
+from sqlalchemy import Boolean, Date, Integer, Numeric, String, select, event, func, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 import datetime
 
 from ..services import G2PRegisterDomainServiceInfestation
 from .enums import GrowthStageEnum, SeverityLevelEnum
-from .intake_parent_link import IntakeParentLinkMixin
 
 
 class G2PInfestation:
@@ -101,7 +100,7 @@ class G2PRegisterHistoryInfestation(G2PRegisterHistory, G2PInfestation):
 
 
 # All Intake Form classes should have the prefix G2PIntakeForm
-class G2PIntakeFormInfestation(IntakeParentLinkMixin, G2PIntakeForm, G2PRegister, G2PInfestation):
+class G2PIntakeFormInfestation(G2PIntakeForm, G2PRegister, G2PInfestation):
     __tablename__ = "g2p_intake_form_infestations"
     __table_args__ = {"extend_existing": True}
 
@@ -114,24 +113,21 @@ class G2PIntakeFormInfestation(IntakeParentLinkMixin, G2PIntakeForm, G2PRegister
         return G2PRegisterDomainServiceInfestation().construct_record_name(self.to_dict())
 
 def generate_infestation_id(mapper, connection, target):
-    if not getattr(target, 'infestation_id', None):
-        current_year = datetime.date.today().year
-        prefix = f"PI/{current_year}/"
-
-        table = target.__table__
-        stmt = select(func.max(table.c.infestation_id)).where(table.c.infestation_id.like(f"{prefix}%"))
-
-        result = connection.execute(stmt).scalar()
-        if result:
-            try:
-                last_seq = int(result.split("/")[-1])
-                new_seq = last_seq + 1
-            except ValueError:
-                new_seq = 1
-        else:
-            new_seq = 1
-
-        target.infestation_id = f"{prefix}{new_seq:05d}"
+    if getattr(target, 'infestation_id', None):
+        return
+    prefix = f"PI/{datetime.date.today().year}/"
+    # As for cluster ids: a transaction-scoped lock serialises concurrent saves, and rows written
+    # in the same flush are numbered from a per-connection counter.
+    if connection.dialect.name == "postgresql":
+        connection.execute(text("SELECT pg_advisory_xact_lock(hashtext('cropsown-infestation-id'))"))
+    table = target.__table__
+    highest = connection.execute(
+        select(func.max(table.c.infestation_id)).where(table.c.infestation_id.like(f"{prefix}%"))).scalar()
+    tail = (highest or "")[len(prefix):]
+    key = ("cropsown_infestation_id", prefix)
+    number = max(int(tail) if tail.isdigit() else 0, connection.info.get(key, 0)) + 1
+    connection.info[key] = number
+    target.infestation_id = f"{prefix}{number:05d}"
 
 event.listen(G2PRegisterInfestation, 'before_insert', generate_infestation_id)
 event.listen(G2PIntakeFormInfestation, 'before_insert', generate_infestation_id)

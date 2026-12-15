@@ -16,7 +16,6 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from ..services import G2PRegisterDomainServiceCultivation
 from .enums import CroppingSystemEnum, SeedClassEnum, SeedSourceEnum
-from .intake_parent_link import IntakeParentLinkMixin
 
 
 class G2PCultivation:
@@ -103,7 +102,7 @@ class G2PRegisterHistoryCultivation(G2PRegisterHistory, G2PCultivation):
 
 
 # All Intake Form classes should have the prefix G2PIntakeForm
-class G2PIntakeFormCultivation(IntakeParentLinkMixin, G2PIntakeForm, G2PRegister, G2PCultivation):
+class G2PIntakeFormCultivation(G2PIntakeForm, G2PRegister, G2PCultivation):
     __tablename__ = "g2p_intake_form_cultivations"
     __table_args__ = {"extend_existing": True}
 
