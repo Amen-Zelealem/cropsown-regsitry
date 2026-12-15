@@ -20,7 +20,7 @@ _logger = logging.getLogger("g2p-register-domain-service")
 # carry other ids and have no Farmer identity to mirror.
 CROP_SOWN_REGISTER_ID = "6b06a95a-9a6c-5a33-a33d-c1625716c59c"
 
-# Farmer ids are issued by the farmer registry as FR- followed by ten or twelve digits.
+# Farmer ids are issued by the farmer registry as FR- followed by 10 digits.
 _FARMER_ID_PATTERN = re.compile(r"^FR-[0-9]{10}$")
 
 _SECTION_LIFECYCLE_STAGE_MAP = {
@@ -464,7 +464,7 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
             )
 
     def _validate_farmer_id(self, record: dict) -> None:
-        """Farmer ids come from the farmer registry as FR- plus ten or twelve digits."""
+        """Farmer ids come from the farmer registry as FR- plus 10 digits."""
         value = get_row_field(record, "farmer_id")
         if value is None or str(value).strip() in ("", "None", "null", "Select"):
             return

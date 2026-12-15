@@ -65,11 +65,11 @@ draft = {"farmer_id": "", "fayda_fan_id": None}
 asyncio.run(farmer_service.validate_domain_attributes([draft]))
 assert draft["farmer_id"] == "" and draft["fayda_fan_id"] is None
 checks.append("native Farmer service accepts partial drafts")
-normalized = {"farmer_id": " FR-000000000001 ", "fayda_fan_id": "0000 0000 0000 0001"}
+normalized = {"farmer_id": " FR-0000000001 ", "fayda_fan_id": "0000 0000 0000 0001"}
 asyncio.run(farmer_service.validate_domain_attributes([normalized]))
-assert normalized["farmer_id"] == "FR-000000000001" and normalized["fayda_fan_id"] == "0000000000000001"
+assert normalized["farmer_id"] == "FR-0000000001" and normalized["fayda_fan_id"] == "0000000000000001"
 checks.append("native Farmer service normalizes identity without numeric coercion")
-rejects("native Farmer service rejects Unicode digits", lambda: asyncio.run(farmer_service.validate_domain_attributes([{"farmer_id": "FR-" + "١" * 12}])))
+rejects("native Farmer service rejects Unicode digits", lambda: asyncio.run(farmer_service.validate_domain_attributes([{"farmer_id": "FR-" + "١" * 10}])))
 
 
 if domain == "cropsown":

@@ -500,7 +500,7 @@ def test_a_child_value_the_register_cannot_take_fails_the_row_naming_the_column(
 
 @pytest.mark.parametrize('form', sorted(FORMS))
 @pytest.mark.parametrize('farmer_id', ['FR-0123456789', 'FR-2345678901', 'fr-0123456789'])
-def test_file_import_takes_a_ten_or_twelve_digit_farmer_id(form, farmer_id):
+def test_file_import_takes_a_ten_digit_farmer_id(form, farmer_id):
     extra = {'sowing': {'area_sown': '1', 'sowing_date': '2026-06-01'},
              'harvesting': {'harvest_date': '2026-06-01', 'qty_harvested': '1'}}.get(form, {})
     row = render(form, {**BASE, 'farmer_id': farmer_id, 'land_id': 'L1', 'commodity': 'CROP_TEFF', **extra})

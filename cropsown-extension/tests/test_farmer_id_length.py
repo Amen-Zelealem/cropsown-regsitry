@@ -54,7 +54,7 @@ OLD = "FR-[0-9]{12}"
     PACKAGE / "meta_data/register-metadata/g2p_register_sections.sql",
     PACKAGE / "register_domain/services/g2p_register_domain_service_crop_sown.py",
 ])
-def test_every_shipped_farmer_id_pattern_takes_ten_or_twelve_digits(path):
+def test_every_shipped_farmer_id_pattern_takes_ten_digits(path):
     text = path.read_text(encoding="utf-8")
     assert FRAGMENT in text and OLD not in text
     for value in ACCEPTED:
@@ -78,7 +78,7 @@ def _domain():
 
 
 @pytest.mark.parametrize("value", ACCEPTED)
-def test_crop_sown_intake_save_takes_ten_and_twelve_digit_ids(value):
+def test_crop_sown_intake_save_takes_ten_digit_ids(value):
     module = _domain()
     service = object.__new__(module.G2PRegisterDomainServiceCropSown)
     record = {"farmer_id": f" {value} "}
