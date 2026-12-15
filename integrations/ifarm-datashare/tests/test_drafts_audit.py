@@ -114,7 +114,7 @@ def test_missing_farmer_id_saved_as_draft_then_completed(tmp_path: Path):
     assert populator.populate(_event(), require_approval=False).created is False
     assert len(registry.calls) == calls
 
-    done = populator.populate(_event("FR-000000000001"), require_approval=False)
+    done = populator.populate(_event("FR-0000000001"), require_approval=False)
     assert done.mode == "direct" and done.created
     assert set(registry.saved["sub-1"]) == {"season", "harvest", "lookup"}
     assert registry.finalized == ["sub-1"]
@@ -124,7 +124,7 @@ def test_missing_farmer_id_saved_as_draft_then_completed(tmp_path: Path):
 
 def test_finalize_off_keeps_every_intake_a_draft(tmp_path: Path):
     registry = Registry(finalize=False)
-    result = _populator(tmp_path, registry).populate(_event("FR-000000000001"), require_approval=False)
+    result = _populator(tmp_path, registry).populate(_event("FR-0000000001"), require_approval=False)
     assert result.mode == "draft"
     assert json.loads(result.path.read_text(encoding="utf-8"))["draft_reason"] == "finalize_disabled"
     assert registry.finalized == []

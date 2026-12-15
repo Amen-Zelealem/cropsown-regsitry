@@ -36,7 +36,7 @@ def reuse(row, session):
 
 
 def new_root(**fayda):
-    return SimpleNamespace(internal_record_id="new-1", farmer_id="FR-983278153587", crop_year="2026",
+    return SimpleNamespace(internal_record_id="new-1", farmer_id="FR-3278153587", crop_year="2026",
                            production_season="SEASON_IRRIGATION", record_status="ACTIVE",
                            **{"fayda_fan_id": None, "fayda_fin": None, **fayda})
 
@@ -62,9 +62,9 @@ def test_another_season_is_not_the_same_parent():
 
 
 def test_the_farmers_records_are_found_by_fin():
-    session = Session(header=("654752159325", "2026", "SEASON_IRRIGATION", "FR-983278153587"),
-                      parents=[("rec-1", "2026", "SEASON_IRRIGATION", "FR-983278153587"),
-                               ("rec-2", "2026", "SEASON_MEHER", "FR-983278153587")])
+    session = Session(header=("654752159325", "2026", "SEASON_IRRIGATION", "FR-3278153587"),
+                      parents=[("rec-1", "2026", "SEASON_IRRIGATION", "FR-3278153587"),
+                               ("rec-2", "2026", "SEASON_MEHER", "FR-3278153587")])
     ids, fayda, year, season = asyncio.run(checks.get_master_records_for_submission(session, "sub-1"))
     assert ids == ["rec-1"] and fayda == "654752159325"
     header_sql = session.calls[0][0]

@@ -31,11 +31,11 @@ def _payload(lookup_rows, event_id="evt-1"):
     }
 
 
-COMPLETE = [{"farmer_id": "FR-000000000001", "fayda_fan_id": "1234567890123456"}]
+COMPLETE = [{"farmer_id": "FR-0000000001", "fayda_fan_id": "1234567890123456"}]
 
 
 FAN = "1234568948465649"
-RESOLVED = "FR-000000000042"
+RESOLVED = "FR-0000000042"
 
 
 def _config():
@@ -81,10 +81,10 @@ def _populator(tmp_path: Path, submitter) -> EventPopulator:
     "rows, issue",
     [
         (COMPLETE, None),
-        ([{"farmer_id": "FR-000000000001", "fayda_fin": "123456789012"}], None),
+        ([{"farmer_id": "FR-0000000001", "fayda_fin": "123456789012"}], None),
         ([{"farmer_id": None, "fayda_fan_id": "1234567890123456"}], "farmer_id_missing"),
         ([{"farmer_id": "  ", "fayda_fan_id": "1234567890123456"}], "farmer_id_missing"),
-        ([{"farmer_id": "FR-000000000001", "fayda_fan_id": None}], "fayda_id_missing"),
+        ([{"farmer_id": "FR-0000000001", "fayda_fan_id": None}], "fayda_id_missing"),
         ([], "farmer_lookup_missing"),
         (None, "farmer_lookup_missing"),
     ],

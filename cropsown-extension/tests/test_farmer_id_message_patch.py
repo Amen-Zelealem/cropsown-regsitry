@@ -1,8 +1,8 @@
-"""The Farmer ID message allows 10 or 12 digits."""
+"""The Farmer ID message allows 10 digits."""
 from seed_rows import translations
 
 OLD = "followed by exactly 12 digits, preserving leading zeroes."
-NEW = "followed by exactly 10 or 12 digits, preserving leading zeroes."
+NEW = "followed by exactly 10 digits, preserving leading zeroes."
 
 
 def test_the_message_names_both_lengths():

@@ -63,8 +63,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": true,
        "widget-data-path": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.farmer_id",
-       "widget-data-validation": {"pattern": "^\\s*FR-(?:[0-9]{10}|[0-9]{12})\\s*$", "patternMessage": "validation_farmer_id"},
-       "widget-data-placeholder": "FR- followed by 10 or 12 digits"
+       "widget-data-validation": {"pattern": "^\\s*FR-[0-9]{10}\\s*$", "patternMessage": "validation_farmer_id"},
+       "widget-data-placeholder": "FR- followed by 10 digits"
       }
      ],
      "panel-id": "crop_farmer_lookup_farmer_id",
@@ -608,8 +608,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": true,
        "widget-data-path": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.farmer_id",
-       "widget-data-validation": {"pattern": "^\\s*FR-(?:[0-9]{10}|[0-9]{12})\\s*$", "patternMessage": "validation_farmer_id"},
-       "widget-data-placeholder": "FR- followed by 10 or 12 digits"
+       "widget-data-validation": {"pattern": "^\\s*FR-[0-9]{10}\\s*$", "patternMessage": "validation_farmer_id"},
+       "widget-data-placeholder": "FR- followed by 10 digits"
       },
       {
        "widget": "display",
@@ -837,8 +837,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": true,
        "widget-required": false,
        "widget-data-path": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.farmer_id",
-       "widget-data-validation": {"pattern": "^\\s*FR-(?:[0-9]{10}|[0-9]{12})\\s*$", "patternMessage": "validation_farmer_id"},
-       "widget-data-placeholder": "FR- followed by 10 or 12 digits"
+       "widget-data-validation": {"pattern": "^\\s*FR-[0-9]{10}\\s*$", "patternMessage": "validation_farmer_id"},
+       "widget-data-placeholder": "FR- followed by 10 digits"
       },
       {
        "widget": "display",
@@ -3478,8 +3478,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": true,
        "widget-data-path": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.farmer_id",
-       "widget-data-validation": {"pattern": "^\\s*FR-(?:[0-9]{10}|[0-9]{12})\\s*$", "patternMessage": "validation_farmer_id"},
-       "widget-data-placeholder": "FR- followed by 10 or 12 digits"
+       "widget-data-validation": {"pattern": "^\\s*FR-[0-9]{10}\\s*$", "patternMessage": "validation_farmer_id"},
+       "widget-data-placeholder": "FR- followed by 10 digits"
       },
       {
        "widget": "display",
@@ -4231,8 +4231,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": true,
        "widget-required": true,
        "widget-data-path": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.farmer_id",
-       "widget-data-validation": {"pattern": "^\\s*FR-(?:[0-9]{10}|[0-9]{12})\\s*$", "patternMessage": "validation_farmer_id"},
-       "widget-data-placeholder": "FR- followed by 10 or 12 digits"
+       "widget-data-validation": {"pattern": "^\\s*FR-[0-9]{10}\\s*$", "patternMessage": "validation_farmer_id"},
+       "widget-data-placeholder": "FR- followed by 10 digits"
       },
       {
        "widget": "text",
@@ -5443,7 +5443,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-label": "Farmer ID",
        "widget-required": false,
        "widget-data-path": "fa120001-0000-4000-8000-000000000001.farmer_id",
-       "widget-data-validation": {"pattern": "^\\s*FR-(?:[0-9]{10}|[0-9]{12})\\s*$", "patternMessage": "validation_farmer_id"}
+       "widget-data-validation": {"pattern": "^\\s*FR-[0-9]{10}\\s*$", "patternMessage": "validation_farmer_id"}
       },
       {
        "widget": "text",

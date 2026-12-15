@@ -77,3 +77,16 @@ def test_model_source_yields_every_register():
         "Cluster", "CultivationCluster"}
     assert {"g2p_register_farmers", "g2p_register_harvests"} <= set(tables)
     assert {"internal_record_id", "fayda_fan_id", "latitude", "search_text"} <= columns("Farmer")
+
+
+
+def test_active_response_templates_are_seeded():
+    documents = {row["document_id"]: row for row in seed_rows.rows("g2p_registry_documents")}
+    for model in seed_rows.rows("data_models"):
+        document_id = model["response_template_document_id"]
+        if not model["is_active"] or document_id is None:
+            continue
+        assert document_id in documents, f'{model["data_model_mnemonic"]} references missing document {document_id}'
+        document = documents[document_id]
+        assert document["bucket"] == "templates"
+        assert (EXT / "templates" / document["document_store_id"]).is_file()

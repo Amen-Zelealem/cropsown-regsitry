@@ -34,6 +34,28 @@ class ChartContracts(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         return [document for document in yaml.safe_load_all(result.stdout) if document]
 
+    def test_celery_beat_waits_for_its_configured_redis_broker(self):
+        broker = "REGISTRY_CELERY_BEAT_CELERY_BROKER_URL"
+        for override in (None, "rediss://custom-redis.example:6380/2"):
+            with self.subTest(broker=override):
+                command = [HELM, "template", "oan-check", str(CHART), "--namespace", "oan-check"]
+                if override:
+                    command += ["--set-string", f"registry.celeryBeat.envVars.{broker}={override}"]
+                result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8")
+                deployment, = [
+                    doc for doc in self.documents(result)
+                    if doc["kind"] == "Deployment"
+                    and doc["spec"]["selector"]["matchLabels"].get("app.kubernetes.io/component")
+                    == "celery-beat-producer"
+                ]
+                pod = deployment["spec"]["template"]["spec"]
+                init, = [container for container in pod["initContainers"] if container["name"] == "wait-for-redis"]
+                env, = [entry for entry in pod["containers"][0]["env"] if entry["name"] == broker]
+                self.assertEqual(init["env"], [env])
+                self.assertEqual(env["value"], override or "redis://oan-check-redis-master:6379/0")
+                self.assertIn(f'"${broker}" PING', init["args"][0])
+                self.assertIn("= PONG", init["args"][0])
+
     def test_odk_geo_sync_is_off_by_default_and_reads_its_password_from_a_secret(self):
         data = values()
         self.assertFalse(data["odkGeoSync"]["enabled"])

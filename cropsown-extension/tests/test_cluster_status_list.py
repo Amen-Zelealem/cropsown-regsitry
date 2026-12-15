@@ -13,9 +13,9 @@ PACKAGE = os.environ.get('REGISTRY_EXTENSION_MODULE', 'openg2p_registry_cropsown
 ROOT = Path(importlib.import_module(PACKAGE).__file__).parent
 pytestmark = pytest.mark.skipif('cropsown' not in PACKAGE, reason='crop overlay')
 
-BASE = {'farmer_id': 'FR-000000000001', 'fayda_id': '0000 1234 5678 9012', 'crop_year': '2026',
+BASE = {'farmer_id': 'FR-0000000001', 'fayda_id': '0000 1234 5678 9012', 'crop_year': '2026',
         'production_season': 'SEASON_MEHER'}
-ODK_IDENTITY = {'farmer_identity': {'farmer_id': 'FR-000000000001', 'fayda_id': '001234567890'},
+ODK_IDENTITY = {'farmer_identity': {'farmer_id': 'FR-0000000001', 'fayda_id': '001234567890'},
                 'production_season_info': {'crop_year': '2026', 'production_season': 'SEASON_MEHER'},
                 '__system': {'submissionDate': '2026-11-11T08:00:00Z'}}
 DETAILS = {'sowing': 'cs_sowing_details', 'harvesting': 'cs_harvest_details'}

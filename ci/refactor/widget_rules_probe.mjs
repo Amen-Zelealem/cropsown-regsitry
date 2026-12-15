@@ -23,7 +23,7 @@ function* walk(node) {
 const widgets = [...walk(metadata.g2p_register_sections)];
 const field = widget => widget['column-key'] || (typeof widget['widget-data-path'] === 'string' ? widget['widget-data-path'].split('.').at(-1) : widget['widget-id']);
 const cases = {
-  farmer_id: [['FR-000000000001', true], [' FR-000000000001 ', true], ['FR-123', false], ['fr-000000000001', false], ['FR-١٢٣٤٥٦٧٨٩٠١٢', false]],
+  farmer_id: [['FR-0000000001', true], [' FR-0000000001 ', true], ['FR-123', false], ['fr-0000000001', false], ['FR-١٢٣٤٥٦٧٨٩٠', false]],
   fayda_fin: [['001234567890', true], [' 001234567890 ', true], ['0000000000000001', false], ['0012AB567890', false]],
   fayda_fan_id: [['0000000000000001', true], ['0000 0000 0000 0001', true], ['001234567890', false], ['000000000000000A', false]],
 };

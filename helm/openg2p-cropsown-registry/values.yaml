@@ -131,6 +131,28 @@ registry:
       KEYCLOAK_BASE_URL: https://keycloak.development.oanstaging.com
       REGISTRY_CORE_VALIDATE_ATTRIBUTE_VALUES: 'true'
   celeryBeat:
+    # Gate the producer on the same Redis broker that Celery uses.
+    initContainers: |
+      - name: wait-for-redis
+        image: docker.io/library/redis:7.4-alpine
+        securityContext:
+          runAsUser: 65534
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        command: ["/bin/sh", "-ec"]
+        args:
+          - |
+            until [ "$(timeout 5 redis-cli --raw -u "$REGISTRY_CELERY_BEAT_CELERY_BROKER_URL" PING 2>/dev/null)" = PONG ]; do
+              echo "Waiting for the Celery Redis broker"
+              sleep 2
+            done
+        env:
+          {{- $broker := pick (merge (deepCopy .Values.celeryBeat.envVars) .Values.celeryBeat.envVarsFrom) "REGISTRY_CELERY_BEAT_CELERY_BROKER_URL" }}
+          {{- $context := merge (dict "Values" (merge (deepCopy .Values.celeryBeat) (dict "global" .Values.global))) $ }}
+          {{- include "celeryBeat.baseEnvVars" (dict "envVars" $broker "context" $context) | nindent 4 }}
     image:
       repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/cropsown-registry/celery
       tag: develop-88@sha256:dab5d392746d1580402a1ff02c61af7ed8e2dcfd317bcae166705d81e4cf625b

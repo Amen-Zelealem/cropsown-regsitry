@@ -19,7 +19,7 @@ from ifarm_datashare.registry_intake import (
 )
 from ifarm_datashare.store import EventStore
 
-COMPLETE = [{"farmer_id": "FR-000000000001", "fayda_fan_id": "1234567890123456"}]
+COMPLETE = [{"farmer_id": "FR-0000000001", "fayda_fan_id": "1234567890123456"}]
 
 
 def _message(event_id, rows=COMPLETE):
