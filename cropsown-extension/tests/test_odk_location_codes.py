@@ -25,7 +25,7 @@ def render(data):
 
 def submission(address, planning):
     return {
-        'farmer_identity': {'farmer_id': 'FR-000000000001', 'fayda_id': '001234567890'},
+        'farmer_identity': {'farmer_id': 'FR-0000000001', 'fayda_id': '001234567890'},
         'production_season_info': {'crop_year': '2026', 'production_season': 'meher'},
         'address': address,
         'planning': planning,

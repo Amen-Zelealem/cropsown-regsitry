@@ -29,12 +29,12 @@ def validate(record):
     "identity",
     [
         {
-            "farmer_id": "FR-000000000001",
+            "farmer_id": "FR-0000000001",
             "fayda_fin": "001234567890",
             "fayda_fan_id": None,
         },
         {
-            "farmer_id": "FR-000000000001",
+            "farmer_id": "FR-0000000001",
             "fayda_fin": None,
             "fayda_fan_id": "0012345678901234",
         },
@@ -67,7 +67,7 @@ def test_identity_required_values_still_apply():
     with pytest.raises(G2PRegistryException):
         validate({"farmer_id": "", "fayda_fin": "001234567890", "fayda_fan_id": None})
     # Fayda is optional: a Farmer ID alone identifies the farmer.
-    validate({"farmer_id": "FR-000000000001", "fayda_fin": None, "fayda_fan_id": None})
+    validate({"farmer_id": "FR-0000000001", "fayda_fin": None, "fayda_fan_id": None})
 
 
 def test_submit_validation_keeps_season_required_even_when_not_visited():

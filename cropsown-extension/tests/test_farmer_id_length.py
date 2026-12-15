@@ -1,6 +1,5 @@
-"""A Farmer ID is FR- followed by exactly 10 or exactly 12 digits (the Farmer registry's new 10-digit IDs and
-the existing 12-digit ones). Nothing else passes: not 11 or 13 digits, not other prefixes or digit scripts, and
-the Fayda FIN stays exactly 12 digits."""
+"""A Farmer ID is FR- followed by exactly 10 digits. Nothing else passes: not 9, 11 or 12 digits, not other
+prefixes or digit scripts. The Fayda FIN stays exactly 12 digits."""
 
 import importlib
 import importlib.util
@@ -14,13 +13,14 @@ from openg2p_registry_cropsown_extension.farmer_reference.profile import FarmerR
 
 PACKAGE = Path(importlib.import_module("openg2p_registry_cropsown_extension").__file__).parent
 
-ACCEPTED = ["FR-0123456789", "FR-1234567890", "FR-012345678901", "FR-297590870792"]
+ACCEPTED = ["FR-0123456789", "FR-1234567890", "FR-2345678901", "FR-7590870792"]
 REJECTED = [
+    "FR-123456789012",
     "FR-", "FR-1", "FR-123456789", "FR-12345678901", "FR-1234567890123", "FR-12345678901234",
     "fr-1234567890", "FR1234567890", "FR--1234567890", "FR-123456789O", "FR-12345 67890", "XFR-1234567890",
     "FR-1234567890X", "FR-1234567890\nX", "FR-١٢٣٤٥٦٧٨٩٠", "FR-١٢٣٤٥٦٧٨٩٠١٢", "1234567890", "", "   ",
 ]
-PATTERN = r"FR-(?:[0-9]{10}|[0-9]{12})"
+PATTERN = r"FR-[0-9]{10}"
 
 
 @pytest.mark.parametrize("value", ACCEPTED)
@@ -38,7 +38,7 @@ def test_normalize_rejects_near_misses(value):
 
 def test_the_fayda_ids_are_unchanged():
     assert profile.normalize_fin("001234567890") == "001234567890"
-    for bad in ("0012345678", "FR-001234567890", "0012345678901"):
+    for bad in ("0012345678", "FR-1234567890", "0012345678901"):
         with pytest.raises(FarmerReferenceError):
             profile.normalize_fin(bad)
     assert profile.normalize_uid("0012 3456 7890 1234") == "0012345678901234"
@@ -46,7 +46,7 @@ def test_the_fayda_ids_are_unchanged():
         profile.normalize_uid("0012345678")
 
 
-FRAGMENT = r"FR-(?:[0-9]{10}|[0-9]{12})"
+FRAGMENT = r"FR-[0-9]{10}"
 OLD = "FR-[0-9]{12}"
 
 
@@ -63,12 +63,12 @@ def test_every_shipped_farmer_id_pattern_takes_ten_or_twelve_digits(path):
         assert not re.fullmatch(FRAGMENT, value), value
 
 
-def test_the_messages_name_both_lengths():
+def test_the_messages_name_ten_digits():
     for name in ("register_domain/services/field_rules.py", "farmer_reference/messages.py",
                  "register_domain/services/g2p_register_domain_service_crop_sown.py"):
         text = (PACKAGE / name).read_text(encoding="utf-8")
         assert "FR- followed by" in text and "FR- followed by 12 digits" not in text
-        assert "FR- followed by exactly 12 digits" not in text and "10 or 12 digits" in text
+        assert "FR- followed by exactly 12 digits" not in text and "10 digits" in text
 
 
 def _domain():
@@ -92,4 +92,4 @@ def test_crop_sown_intake_save_rejects_near_misses(value):
     service = object.__new__(module.G2PRegisterDomainServiceCropSown)
     with pytest.raises(Exception) as caught:
         service._validate_farmer_id({"farmer_id": value})
-    assert "10 or 12 digits" in str(getattr(caught.value, "message", None) or caught.value)
+    assert "10 digits" in str(getattr(caught.value, "message", None) or caught.value)

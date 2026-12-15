@@ -79,9 +79,8 @@ def check_identity(survey, form_id):
     constraint = re.fullmatch(r"regex\(\., '([^']+)'\)", farmer["constraint"])
     assert constraint, form_id
     valid_farmer_id = re.compile(constraint.group(1)).fullmatch
-    for length in (10, 12):
-        assert valid_farmer_id("FR-" + "1" * length), form_id
-    for bad in ("FR-" + "1" * 9, "FR-" + "1" * 11, "FR-" + "1" * 13,
+    assert valid_farmer_id("FR-" + "1" * 10), form_id
+    for bad in ("FR-" + "1" * 9, "FR-" + "1" * 11, "FR-" + "1" * 12,
                 "FR-" + "\uff11" * 10, "fr-" + "1" * 10, "1" * 10):
         assert not valid_farmer_id(bad), (form_id, bad)
     assert fayda["constraint"] == "regex(translate(., ' ', ''), '^([0-9]{12}|[0-9]{16})$')"

@@ -36,7 +36,7 @@ FORMS = {
 IDENTITY = {'farmer_id', 'fayda_id', 'crop_year', 'production_season'}
 GEO = {'region', 'zone', 'woreda', 'kebele', 'latitude', 'longitude'}
 CHILD_SECTIONS = {'cs_cluster_details', 'cs_cultivation_cluster_details', 'cs_infestation_details'}
-BASE = {'farmer_id': 'FR-000000000001', 'fayda_id': '0000 1234 5678 9012', 'crop_year': '2026',
+BASE = {'farmer_id': 'FR-0000000001', 'fayda_id': '0000 1234 5678 9012', 'crop_year': '2026',
         'production_season': 'SEASON_MEHER'}
 
 
@@ -238,7 +238,7 @@ def test_columns_are_the_register_fields_and_every_column_is_read(form):
 
 def test_minimal_rows_render_what_the_odk_template_renders_for_the_same_intake():
     odk = (ROOT / 'templates/odk_to_crop_intake.j2').read_text(encoding='utf-8')
-    identity = {'farmer_id': 'FR-000000000001', 'fayda_id': '0000123456789012'}
+    identity = {'farmer_id': 'FR-0000000001', 'fayda_id': '0000123456789012'}
     season = {'crop_year': '2026', 'production_season': 'SEASON_MEHER'}
     cases = {
         'planning': {'address': {'region_display_id': 'ET04', 'kebele_display_id': 'ET040404888003'},
@@ -499,7 +499,7 @@ def test_a_child_value_the_register_cannot_take_fails_the_row_naming_the_column(
 
 
 @pytest.mark.parametrize('form', sorted(FORMS))
-@pytest.mark.parametrize('farmer_id', ['FR-0123456789', 'FR-012345678901', 'fr-0123456789'])
+@pytest.mark.parametrize('farmer_id', ['FR-0123456789', 'FR-2345678901', 'fr-0123456789'])
 def test_file_import_takes_a_ten_or_twelve_digit_farmer_id(form, farmer_id):
     extra = {'sowing': {'area_sown': '1', 'sowing_date': '2026-06-01'},
              'harvesting': {'harvest_date': '2026-06-01', 'qty_harvested': '1'}}.get(form, {})
@@ -511,5 +511,5 @@ def test_file_import_takes_a_ten_or_twelve_digit_farmer_id(form, farmer_id):
 @pytest.mark.parametrize('farmer_id', ['FR-', 'FR-123456789', 'FR-12345678901', 'FR-1234567890123', 'FR-12345A7890', '1234567890',
                                        'FR-' + '١' * 10, 'FR-' + '١' * 12, 'FR-' + '１' * 10])
 def test_file_import_rejects_other_farmer_id_lengths(form, farmer_id):
-    with pytest.raises(UndefinedError, match='column farmer_id must be FR- followed by 10 or 12 digits'):
+    with pytest.raises(UndefinedError, match='column farmer_id must be FR- followed by 10 digits'):
         render(form, {**BASE, 'farmer_id': farmer_id, 'land_id': 'L1', 'commodity': 'CROP_TEFF'})

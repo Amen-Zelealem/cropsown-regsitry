@@ -99,7 +99,7 @@ PEOPLE = [
      "geo_pcode": "ET01010102", "latitude": 14.4, "longitude": 37.7},
 ]
 # The Farmer IDs the Farmer Registry generated, as its lookup returns them.
-REFERENCES = {"502628318720": "FR-209610506580", "721996394985": "FR-579834743732"}
+REFERENCES = {"502628318720": "FR-9610506580", "721996394985": "FR-9834743732"}
 CROPS = [
     {"individual_id": "ETH-IND-0001", "production_season": "SEASON_MEHER", "location": {"latitude": 14.4,
                                                                                           "longitude": 37.7},
@@ -324,10 +324,10 @@ class Submitter:
 
 def test_a_fayda_number_is_resolved_from_the_farmer_register(loader):
     registry = FakeRegistry()
-    registry.references["502628318720"] = "FR-209610506580"
+    registry.references["502628318720"] = "FR-9610506580"
     runner = loader.Loader.__new__(loader.Loader)
     runner.registry = registry
-    assert runner.resolve_farmer("5026 2831 8720") == {"farmer_id": "FR-209610506580"}
+    assert runner.resolve_farmer("5026 2831 8720") == {"farmer_id": "FR-9610506580"}
     assert registry.looked_up == ["502628318720"]
 
 

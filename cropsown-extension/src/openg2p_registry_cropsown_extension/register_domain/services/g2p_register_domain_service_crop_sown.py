@@ -21,7 +21,7 @@ _logger = logging.getLogger("g2p-register-domain-service")
 CROP_SOWN_REGISTER_ID = "6b06a95a-9a6c-5a33-a33d-c1625716c59c"
 
 # Farmer ids are issued by the farmer registry as FR- followed by ten or twelve digits.
-_FARMER_ID_PATTERN = re.compile(r"^FR-(?:[0-9]{10}|[0-9]{12})$")
+_FARMER_ID_PATTERN = re.compile(r"^FR-[0-9]{10}$")
 
 _SECTION_LIFECYCLE_STAGE_MAP = {
     "cs_planning_details": "PLANNING_APPROVED",
@@ -470,7 +470,7 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
             return
         if not _FARMER_ID_PATTERN.match(str(value).strip()):
             validation_error(
-                f"Farmer ID: enter FR- followed by exactly 10 or 12 digits (you entered '{value}')"
+                f"Farmer ID: enter FR- followed by exactly 10 digits (you entered '{value}')"
             )
 
     def _validate_fayda_fan_id(self, record: dict) -> None:
