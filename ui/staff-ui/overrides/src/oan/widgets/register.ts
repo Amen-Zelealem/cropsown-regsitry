@@ -1,5 +1,6 @@
 import { widgetRegistry } from '@openg2p/registry-widgets';
 import { GeoPointWidget } from './GeoPointWidget';
+import { installCalendarPopupPlacement } from './calendarPopup';
 
 // Native defaults remain registered; add only the domain map widget.
 widgetRegistry.register({ widget: 'oan-geo-point', component: GeoPointWidget as never });
@@ -17,3 +18,7 @@ widgetRegistry.register({ widget: 'select', component: CascadingSelectWidget as 
 // of the same row, only to columns marked "oan-max-column"; every other number renders as before.
 import { OanNumberWidget } from './OanNumberWidget';
 widgetRegistry.register({ widget: 'number', component: OanNumberWidget as never });
+
+// The Ethiopian-calendar date popup is lifted out of clipping ancestors (the dialog
+// body, table scrollers), so it opens fully visible; one fix covers every date entry.
+installCalendarPopupPlacement();
