@@ -7,12 +7,15 @@
 # uninstall, rename the databases back and redeploy the earlier release. Commons, the connector and the
 # dashboard releases and the secrets the chart keeps are not touched.
 #
+# Database names: REGISTRY_DB defaults to cropsown_registry; IDGEN_DB defaults to the DB_NAME of the
+# release's id-generator Deployment. Either can be set in the environment.
+#
 # Run by the staging pipeline when FRESH_INSTALL is ticked. KUBECONFIG is bound by Jenkins.
 set -euo pipefail
 : "${KUBECONFIG:?Jenkins must bind staging-rke2-kubeconfig}"
 NAMESPACE=crop
 RELEASE=cropsown-registry
-DATABASES=(cropsown_registry cropsown_registry_idgenerator)
+REGISTRY_DB="${REGISTRY_DB:-cropsown_registry}"
 STAMP=$(date -u +%Y%m%d%H%M%S)
 POD=fresh-install-$STAMP
 
@@ -20,6 +23,15 @@ if ! helm status "$RELEASE" -n "$NAMESPACE" > /dev/null 2>&1; then
   echo "$RELEASE is not installed; the deploy that follows installs it."
   exit 0
 fi
+
+# The ID-generator database is the one the release uses: DB_NAME on its id-generator container.
+IDGEN_DB="${IDGEN_DB:-$(kubectl get deployment -n "$NAMESPACE" "$RELEASE-id-generator" \
+  -o jsonpath='{.spec.template.spec.containers[?(@.name=="id-generator")].env[?(@.name=="DB_NAME")].value}' 2> /dev/null || true)}"
+[ -n "$IDGEN_DB" ] || {
+  echo "Cannot tell the ID-generator database: Deployment $RELEASE-id-generator has no DB_NAME on its id-generator container. Set IDGEN_DB; nothing was changed." >&2
+  exit 1
+}
+DATABASES=("$REGISTRY_DB" "$IDGEN_DB")
 
 trap 'kubectl delete pod -n "$NAMESPACE" "$POD" --ignore-not-found --wait=false > /dev/null 2>&1 || true' EXIT
 kubectl apply -f - <<POD

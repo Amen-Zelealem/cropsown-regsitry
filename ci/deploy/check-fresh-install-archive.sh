@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
-# Offline check of the archive step in ci/deploy/fresh-install-crop-dev.sh. kubectl, helm, ssh and the
+# Offline check of the database names and the archive step in ci/deploy/fresh-install-crop-dev.sh and
+# ci/deploy/fresh-install-staging.sh. kubectl, helm, ssh and the
 # PostgreSQL tools are stubs, so nothing touches a cluster. It checks that the ID-generator database is
 # read from the id-generator container of the release's Deployment (or taken from IDGEN_DB), that the
 # script stops before the Job when no name is known, that a failed Job is reported at once instead of
 # after a wait, and that the Job finds both databases before it dumps either one and says which is
-# missing.
+# missing. The staging script must read the same name and stop before it uninstalls or renames anything
+# when a database is missing.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 script=$PWD/ci/deploy/fresh-install-crop-dev.sh
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 mkdir "$dir/bin"
-for tool in helm ssh python3 pg_restore; do printf '#!/usr/bin/env bash\nexit 0\n' > "$dir/bin/$tool"; done
+for tool in helm ssh python3 pg_restore; do printf '#!/usr/bin/env bash\necho "$(basename "$0") $*" >> "$STUB_DIR/calls"\nexit 0\n' > "$dir/bin/$tool"; done
 # The archive Job is never run here: its pod never reports READY, and the first sleep ends the script.
 printf '#!/usr/bin/env bash\necho slept >> "$STUB_DIR/sleeps"\nexit 99\n' > "$dir/bin/sleep"
 cat > "$dir/bin/kubectl" <<'STUB'
@@ -25,7 +27,18 @@ case "$1" in
     esac ;;
   apply) cat > "$STUB_DIR/job.yaml" ;;
   logs) echo 'job log' ;;
-  exec) exit 1 ;;
+  exec) # the staging script's psql; for the dev script the Job's READY file is never there
+    if [[ "$*" == *psql* ]]; then
+      if [[ "$*" == *"count(*) FROM pg_database"* ]]; then
+        n=0
+        for db in $STUB_DATABASES; do [[ "$*" == *"datname = '$db'"* ]] && n=1; done
+        echo $n
+      else
+        echo "$*" >> "$STUB_DIR/sql"
+      fi
+    else
+      exit 1
+    fi ;;
 esac
 exit 0
 STUB
@@ -93,5 +106,27 @@ for missing in cropsown_registry cropsown_registry_idgen; do
   fi
   [[ ! -e "$dir/dumps" ]] || fail "$missing missing: a database was dumped anyway"
   grep -q "Database $missing does not exist" "$dir/job.out" || fail "no clear message for missing $missing"
+done
+
+# Staging: the name is read the same way, and a missing database stops it before anything is changed.
+staging=$PWD/ci/deploy/fresh-install-staging.sh
+run_staging() {
+  rm -f "$dir/calls" "$dir/sql"
+  bash "$staging" > "$dir/out" 2>&1
+}
+STUB_DATABASES='cropsown_registry cropsown_registry_idgen' run_staging || { cat "$dir/out" >&2; fail 'staging failed with both databases present'; }
+grep -q 'RENAME TO "cropsown_registry_idgen_bak_' "$dir/sql" || fail 'staging did not keep the ID-generator database the Deployment names'
+! grep -q cropsown_registry_idgenerator "$dir/sql" || fail 'staging used a stale database name'
+IDGEN_DB=other_idgen STUB_DATABASES='cropsown_registry other_idgen' run_staging || fail 'staging ignored IDGEN_DB'
+grep -q 'RENAME TO "other_idgen_bak_' "$dir/sql" || fail 'staging IDGEN_DB override ignored'
+STUB_DEPLOYMENT_DB= STUB_DATABASES='cropsown_registry' run_staging && fail 'staging ran without an ID-generator database name'
+grep -q 'Set IDGEN_DB' "$dir/out" || fail 'staging gave no clear message when the name is unknown'
+for missing in cropsown_registry cropsown_registry_idgen; do
+  present=cropsown_registry
+  [[ $missing == cropsown_registry ]] && present=cropsown_registry_idgen
+  STUB_DATABASES=$present run_staging && fail "staging should stop when $missing is missing"
+  ! grep -q 'helm uninstall' "$dir/calls" || fail "$missing missing: the release was uninstalled anyway"
+  [[ ! -e "$dir/sql" ]] || fail "$missing missing: a database was changed anyway"
+  grep -q "no database $missing" "$dir/out" || fail "no clear message for missing $missing"
 done
 echo 'fresh-install archive checks passed'
