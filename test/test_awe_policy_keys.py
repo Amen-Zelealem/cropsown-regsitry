@@ -74,3 +74,21 @@ def test_registry_bindings_join_the_awe_policies():
                  if (key, order) not in stages]
     problems += [("stage", "no approver rule", key, order) for key, order in stages if (key, order) not in rules]
     assert not problems, problems
+
+
+def test_every_intake_form_resolves_to_an_intake_policy():
+    """The platform resolves an intake form's policy as its own binding, else the register's intake binding.
+
+    An intake form with neither is saved with no approval task and can never be approved, because direct
+    approval is closed. The register-level row covers a form added after this seed.
+    """
+    bound = list(bindings().values())
+    forms = {r["form_id"]: r["register_id"] for r in seed_rows.rows("g2p_intake_form_definitions")}
+    own = {form for scope, _, form, _, policy_type, _ in bound
+           if scope == "INTAKE_FORM" and policy_type == "registry.intake_form"}
+    fallback = {register for scope, register, _, _, policy_type, _ in bound
+                if scope == "REGISTER" and policy_type == "registry.intake_form"}
+    unbound = sorted(form for form, register in forms.items() if form not in own and register not in fallback)
+    assert not unbound, f"intake forms with no approval policy: {unbound}"
+    crop_register = "6b06a95a-9a6c-5a33-a33d-c1625716c59c"
+    assert crop_register in fallback, "the crop register needs a register-level intake policy"
