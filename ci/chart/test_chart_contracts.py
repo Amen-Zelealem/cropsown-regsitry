@@ -56,6 +56,34 @@ class ChartContracts(unittest.TestCase):
                 self.assertIn(f'"${broker}" PING', init["args"][0])
                 self.assertIn("= PONG", init["args"][0])
 
+    def test_a_failed_startup_migration_fails_the_pod_and_the_init_waits_for_the_grant(self):
+        command = [HELM, "template", "oan-check", str(CHART), "--namespace", "oan-check"]
+        result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8")
+        for component, module, prefix, env in (
+            ("staff-portal-api", "openg2p_registry_staff_api", "STAFF_PORTAL", "REGISTRY_STAFF_PORTAL_API"),
+            ("partner-api", "openg2p_registry_partner_api", "PARTNER", "REGISTRY_PARTNER_API"),
+        ):
+            with self.subTest(component=component):
+                deployment, = [
+                    doc for doc in self.documents(result)
+                    if doc["kind"] == "Deployment"
+                    and doc["spec"]["selector"]["matchLabels"].get("app.kubernetes.io/component") == component
+                ]
+                pod = deployment["spec"]["template"]["spec"]
+                container = pod["containers"][0]
+                self.assertEqual(container["command"], ["sh", "-c"])
+                start, = container["args"]
+                self.assertTrue(start.startswith(f"python3 -m {module}.main migrate && exec "), start)
+                self.assertNotIn(";", start)
+                init, = [item for item in pod["initContainers"] if item["name"] == "postgres-checker"]
+                wait = init["args"][1]
+                self.assertIn("has_schema_privilege(current_user,'public','CREATE')", wait)
+                self.assertIn(f'PGPASSWORD="${{{env}_DB_PASSWORD}}"', wait)
+                self.assertNotIn("pg_isready", wait)
+                names = {entry["name"] for entry in init["env"]}
+                self.assertLessEqual({f"{env}_DB_{key}" for key in ("HOSTNAME", "USERNAME", "PASSWORD", "DBNAME")}, names)
+                self.assertTrue(all("value" not in entry for entry in init["env"] if entry["name"].endswith("_DB_PASSWORD")))
+
     def test_odk_geo_sync_is_off_by_default_and_reads_its_password_from_a_secret(self):
         data = values()
         self.assertFalse(data["odkGeoSync"]["enabled"])
