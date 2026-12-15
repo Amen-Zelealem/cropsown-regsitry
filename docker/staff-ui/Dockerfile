@@ -19,6 +19,13 @@ COPY ui/staff-ui/overrides ./overrides
 
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm install
+# The sample files of the bulk uploads (Import from file -> Download sample file,
+# overrides/src/oan/sampleFiles.ts), served from /import-templates/. Copied after
+# npm install has materialized .app/, before the build copies .app/public.
+COPY import-templates/crop_planning_intake_import_template.csv ./.app/public/import-templates/
+COPY import-templates/crop_cultivation_intake_import_template.csv ./.app/public/import-templates/
+COPY import-templates/crop_sowing_intake_import_template.csv ./.app/public/import-templates/
+COPY import-templates/crop_harvesting_intake_import_template.csv ./.app/public/import-templates/
 RUN npm run build \
  && mkdir -p /out \
  && cp -a .app/.next/standalone/. /out/ \

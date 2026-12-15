@@ -1,6 +1,6 @@
 # Crop Sown bulk import from a file
 
-The Crop Sown registry takes intakes from a CSV or Excel file through the staff portal menu **Import from file**, one entry per intake form. This page is the column specification. The blank header files are in `import-templates/`.
+The Crop Sown registry takes intakes from a CSV or Excel file through the staff portal menu **Import from file**, one entry per intake form. This page is the column specification. The blank header files are in `import-templates/`; staff get the one of the form from **Download sample file** in the **Import from file** dialog.
 
 ## How an upload is handled
 
