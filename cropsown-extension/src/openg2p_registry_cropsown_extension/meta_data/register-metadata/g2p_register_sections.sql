@@ -5546,6 +5546,26 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-data-path": "fa120001-0000-4000-8000-000000000001.mobile_number"
       },
       {
+       "widget": "select",
+       "widget-id": "marital_status",
+       "widget-type": "input",
+       "widget-label": "Marital status",
+       "widget-readonly": true,
+       "widget-required": false,
+       "widget-data-path": "fa120001-0000-4000-8000-000000000001.marital_status",
+       "widget-data-source": {
+        "type": "static",
+        "options": [
+         {"label": "Single", "value": "SINGLE"},
+         {"label": "Married", "value": "MARRIED"},
+         {"label": "Widowed", "value": "WIDOWED"},
+         {"label": "Divorced", "value": "DIVORCED"},
+         {"label": "Separated", "value": "SEPARATED"},
+         {"label": "Unknown", "value": "UNKNOWN"}
+        ]
+       }
+      },
+      {
        "widget": "date",
        "widget-id": "registration_date",
        "widget-type": "input",
