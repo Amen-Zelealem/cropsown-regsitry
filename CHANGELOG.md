@@ -36,6 +36,9 @@ the git log and the pull requests.
 
 ### Changed
 
+- Amharic translations for every field label on the registers, intake forms and popups (about 250 labels, plus Harvest, Sowing
+  and Other that stayed English). With the portal in Amharic, Planning and Submission no longer show English labels.
+  Afaan Oromoo and Tigrinya still need translated labels from native speakers.
 - Land ID and Land ID (cluster) are plain text with no enforced format; only a value of spaces alone is refused
   (#317).
 - Sowing date and Date of observation may be future dates (#317).
