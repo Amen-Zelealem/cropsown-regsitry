@@ -79,4 +79,5 @@ minimum would apply to.
 | `migrations/` | One-off SQL migrations |
 | `validate.sh` | The offline gate above |
 | `deploy-crop-dev.sh`, `deploy/fresh-install-crop-dev.sh` | Dev upgrade and fresh install |
+| `deploy/check-fresh-install-archive.sh` | Offline check that the fresh install finds both databases before it archives them |
 | `image_names.py`, `ecr_repository.py` | Image naming from `init.yaml`, and ECR repository settings |

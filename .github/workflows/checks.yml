@@ -24,6 +24,8 @@ jobs:
         run: bash ci/validate.sh
       - name: cropsown-connector chart renders the digest-pinned image
         run: bash ci/deploy/check-connector-chart.sh
+      - name: Fresh install archives both databases it finds
+        run: bash ci/deploy/check-fresh-install-archive.sh
       - name: Native image extension checks
         run: |
           docker build -f ci/refactor/profile-tests.Dockerfile -t registry-reference-tests .
