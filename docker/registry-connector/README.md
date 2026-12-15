@@ -51,9 +51,8 @@ tokens are validated via JWKS), as the Consent Manager and AWE do:
 | Everything else (`/connectors`, `/runs`, `/dlq`, `/metadata`, `/docs`, `/openapi.json`) | Bearer token from the issuer with client role `REGISTRY_CONNECTOR_ADMIN` on client `registry-connector`. No token or an invalid one is 401, no role is 403. |
 
 Settings come from `CONNECTOR_ADMIN_AUTH_ISSUER`, `_JWKS_URL`, `_CLIENT_ID`, `_ROLE` and
-`_UI_CLIENT_ID`, else from `admin-auth.json` (baked at
-`/etc/openg2p-registry-connector-extension/admin-auth.json`, because the published chart passes
-no extra environment). Without an issuer the protected routes answer 503, never open. The
+`_UI_CLIENT_ID`. Set the issuer and internal JWKS URL in the environment's Helm values.
+Without a configured issuer, protected routes answer 503. The
 Keycloak clients, the role and its mappings (`admin` user, the client's service account) are
 provisioned by keycloak-init in oan-helm.
 
