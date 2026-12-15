@@ -1,29 +1,13 @@
 """Sowing and Harvest rows ask whether the land is already recorded (web form only, for now)."""
-from pathlib import Path
-
-ZZ_OAN = Path(__file__).resolve().parents[1] / "src/openg2p_registry_cropsown_extension/meta_data/zz-oan"
-OVERLAY = ZZ_OAN / "97g_sowing_harvest_land_rows.sql"
-
-
 def test_each_status_gets_its_own_question_and_land_fields():
-    sql = OVERLAY.read_text(encoding="utf-8")
-    assert "'cropsown_sowing_details_section_01', 'cropsown_harvest_details_section_01'" in sql
-    assert sql.count("'widget-label', 'Is planning record created?'") == 2
-    assert '{"field": "is_land_recorded", "operator": "equals", "value": false}' in sql
-    assert '{"field": "is_cluster_land_recorded", "operator": "equals", "value": false}' in sql
-    assert "WHERE s.\"section_id\" = 'cropsown_planning_details_section_01'" in sql  # Independent land fields
-    assert "WHERE s.\"section_id\" = 'cropsown_cluster_details_section_01'" in sql  # cluster location fields
-    assert "'cluster_' || key" in sql and "'oan-parent-column', 'cluster_'" in sql  # no clash, cascade kept
-    assert "widget-required\" = true" not in sql and "- 'widget-required'" in sql  # nothing required
-
-
-def test_the_questions_come_after_the_land_ids_and_before_the_dates():
-    sql = OVERLAY.read_text(encoding="utf-8")
-    assert sql.index("Part 1: Land ID for each Cluster status") < sql.index("pg_temp.sowing_harvest_land_recorded")
-    names = sorted(p.name for p in ZZ_OAN.glob("*.sql"))
-    assert names.index(OVERLAY.name) > names.index("97c_planning_map_location.sql")
-    assert names[-1] == "98_ethiopian_dates.sql"
-    assert len({n.split("_")[0] for n in names}) == len(names)
+    for section_id in ("cropsown_sowing_details_section_01", "cropsown_harvest_details_section_01"):
+        columns = {w["column-key"]: w for w in widgets(sections()[section_id]) if "column-key" in w}
+        for key in ("is_land_recorded", "is_cluster_land_recorded"):
+            assert columns[key]["widget-label"] == "Is planning record created?", (section_id, key)
+            assert not columns[key].get("widget-required")
+        for key in ("plot_category", "land_area", "region", "kebele", "cluster_region", "cluster_longitude"):
+            assert key in columns and not columns[key].get("widget-required"), (section_id, key)
+        assert columns["cluster_woreda"]["oan-parent-column"] == "cluster_zone", section_id
 
 
 def test_sowing_and_harvest_records_store_the_answers_and_land_fields():
@@ -41,6 +25,7 @@ from types import SimpleNamespace  # noqa: E402
 from unittest.mock import AsyncMock, patch  # noqa: E402
 
 import pytest  # noqa: E402
+from seed_rows import sections, widgets
 
 
 class Session:

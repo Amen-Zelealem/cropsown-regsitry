@@ -19,6 +19,7 @@ rules = importlib.import_module(PACKAGE + ".register_domain.services.field_rules
 required_intake = importlib.import_module(PACKAGE + ".required_intake")
 intake = importlib.import_module(PACKAGE + ".register_domain.services.crop_intake_service")
 from openg2p_registry_core.errors import G2PRegistryException
+from seed_rows import sections, translations, widgets
 
 META = Path(importlib.import_module(PACKAGE).__file__).parent / "meta_data"
 
@@ -43,23 +44,12 @@ def test_an_unknown_season_says_choose_a_season_without_codes():
 
 def _master_data_fields():
     found = set()
-    text = (META / "register-metadata" / "g2p_register_sections.sql").read_text(encoding="utf-8")
-    for blob in re.findall(r"'(\{.*?\})'(?=,|\))", text, re.S):
-        try:
-            schema = json.loads(blob.replace("''", "'"))
-        except ValueError:
-            continue
-        stack = [schema]
-        while stack:
-            node = stack.pop()
-            if isinstance(node, list):
-                stack.extend(node)
-            elif isinstance(node, dict):
-                source = node.get("widget-data-source")
-                params = source.get("params") if isinstance(source, dict) else None
-                if isinstance(params, dict) and params.get("attribute_id"):
-                    found.add(node.get("column-key") or (node.get("widget-data-path") or "").rsplit(".", 1)[-1])
-                stack.extend(node.values())
+    for schema in sections().values():
+        for node in widgets(schema):
+            source = node.get("widget-data-source")
+            params = source.get("params") if isinstance(source, dict) else None
+            if isinstance(params, dict) and params.get("attribute_id"):
+                found.add(node.get("column-key") or (node.get("widget-data-path") or "").rsplit(".", 1)[-1])
     return found
 
 
@@ -88,10 +78,8 @@ def test_a_message_that_is_not_about_a_list_is_unchanged():
     assert messages.reword("Planned area must be greater than zero.") == "Planned area must be greater than zero."
 
 
-def test_the_translation_is_seeded_without_replacing_other_keys():
-    sql = (META / "zz-oan" / "87_code_choice_message.sql").read_text(encoding="utf-8")
-    assert '"validation_code_choice": "{label}: choose {noun} from the list."' in sql
-    assert sql.index("validation_code_choice") < sql.index('COALESCE("domain_translation"') and "\r" not in sql
+def test_the_translation_is_seeded():
+    assert translations()["validation_code_choice"] == "{label}: choose {noun} from the list."
 
 
 def test_the_installed_validator_rewords_what_core_refuses(monkeypatch):

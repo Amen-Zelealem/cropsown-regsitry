@@ -51,10 +51,7 @@ OLD = "FR-[0-9]{12}"
 
 
 @pytest.mark.parametrize("path", [
-    PACKAGE / "meta_data/register-metadata/zzzzzz_field_rules.sql",
-    PACKAGE / "meta_data/zz-oan/10_farmer_lookup.sql",
-    PACKAGE / "meta_data/zz-oan/40_farmer_tab_layout.sql",
-    PACKAGE / "meta_data/zz-oan/41_crop_record_tab_layout.sql",
+    PACKAGE / "meta_data/register-metadata/g2p_register_sections.sql",
     PACKAGE / "register_domain/services/g2p_register_domain_service_crop_sown.py",
 ])
 def test_every_shipped_farmer_id_pattern_takes_ten_or_twelve_digits(path):

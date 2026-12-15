@@ -1,4 +1,4 @@
-from .enricher_services import G2PDciCropSownCreateEnricherService, G2PPassThroughEnricherService
+from .enricher_services import G2PPassThroughEnricherService
 
 # The Celery worker loads this package on its first ingested message, after the application has started and
 # before any change request is created; complete the pipeline's change request worker here.

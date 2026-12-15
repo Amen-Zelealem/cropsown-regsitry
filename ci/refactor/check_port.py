@@ -83,11 +83,8 @@ def verify(repo: Path, domain: str) -> dict:
         # to any-n/1 in place (reviewed: test/test_default_approvals.py).
         # 60_farmer_from_registry_auto_approve.sql: the Farmer-from-the-Farmer-Registry policies (reviewed:
         # test/test_farmer_from_registry_search.py, docs/farmer-from-registry-search.md).
-        # 70_staff_role_approvers.sql adds the staff portal role rules: validator at stage 1,
-        # Data Supervisor at stage 2 (reviewed: test/test_staff_role_approvers.py).
         supported = {"10_approval_policy.sql", "20_approval_stage.sql", "30_approver_rule.sql", "40_callback_secret.sql.tpl",
-                     "50_either_officer_or_admin.sql", "60_farmer_from_registry_auto_approve.sql",
-                     "70_staff_role_approvers.sql"}
+                     "50_either_officer_or_admin.sql", "60_farmer_from_registry_auto_approve.sql"}
         files = {path.name for path in awe.iterdir() if path.is_file()}
         if files != supported:
             errors.append("Unreviewed or legacy approval seed files remain")

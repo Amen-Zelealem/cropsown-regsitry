@@ -5,6 +5,7 @@ from sqlalchemy import text, select
 from openg2p_registry_core.errors import G2PRegistryErrorCodes, G2PRegistryException
 from openg2p_registry_core.models import RegisterPurposeEnum
 from .calendar_utils import ethiopian_date_text
+from .domain_validation_utils import is_record_deleted
 
 _logger = logging.getLogger("cropsown-intake-validation")
 
@@ -86,23 +87,6 @@ def parse_date_flexible(val) -> date | None:
             pass
 
     return None
-
-
-def is_record_deleted(record: dict) -> bool:
-    if not isinstance(record, dict):
-        return False
-    if record.get("_delete") or record.get("is_deleted") or record.get("_deleted") or record.get("deleted"):
-        return True
-    edit_action = str(record.get("edit_action") or "").strip().upper()
-    if edit_action in ("DELETE", "REMOVE", "DELETED", "REMOVED"):
-        return True
-    action = str(record.get("_action") or record.get("action") or "").strip().upper()
-    if action in ("DELETE", "REMOVE", "DELETED", "REMOVED"):
-        return True
-    status = str(record.get("record_status") or record.get("status") or record.get("_status") or "").strip().upper()
-    if status in ("DELETED", "REMOVED", "DELETE", "REMOVE"):
-        return True
-    return False
 
 
 def is_clustered_row(row: dict) -> bool:

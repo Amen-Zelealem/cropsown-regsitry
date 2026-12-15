@@ -14,7 +14,7 @@ Submit (Crop)            Farmer Registry                 Crop connector / pipeli
 ```
 
 * **New farmer: an intake (form submission).** The pipeline's ADD fills the Farmer sections from
-  `templates/crop_farmer_search_response_intake.j2` (seed `meta_data/zz-oan/97v_farmer_from_registry_search.sql`).
+  `templates/crop_farmer_search_response_intake.j2` (seed `meta_data/register-metadata`).
 * **Farmer already here: a change request.** An UPDATE of a known record is always a change request in the OpenG2P
   pipeline; one request per message, for the identity section (seed `97w_farmer_update_from_registry.sql`).
 * **Approval is configuration.**

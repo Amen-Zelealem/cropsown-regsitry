@@ -17,6 +17,7 @@ import datetime
 
 from ..services import G2PRegisterDomainServiceInfestation
 from .enums import GrowthStageEnum, SeverityLevelEnum
+from .intake_parent_link import IntakeParentLinkMixin
 
 
 class G2PInfestation:
@@ -29,7 +30,7 @@ class G2PInfestation:
     cluster_status: Mapped[str] = mapped_column(String, nullable=True)
     cluster_name: Mapped[str] = mapped_column(String, nullable=True)
     infestation_type: Mapped[str] = mapped_column(String, nullable=True)      # Attribute lookup (INFESTATION_TYPE)
-    pest_name: Mapped[str] = mapped_column(String, nullable=True)             # Typed text (zz-oan/97j_pest_name_text.sql)
+    pest_name: Mapped[str] = mapped_column(String, nullable=True)             # Typed text
     weed_name: Mapped[str] = mapped_column(String, nullable=True)             # Attribute lookup (WEED)
     disease_name: Mapped[str] = mapped_column(String, nullable=True)          # Attribute lookup (CROP_DISEASE)
     disease_type: Mapped[list[str]] = mapped_column(JSONB, nullable=True)     # Attribute lookup (CROP_DISEASE), several allowed
@@ -100,20 +101,9 @@ class G2PRegisterHistoryInfestation(G2PRegisterHistory, G2PInfestation):
 
 
 # All Intake Form classes should have the prefix G2PIntakeForm
-class G2PIntakeFormInfestation(G2PIntakeForm, G2PRegister, G2PInfestation):
+class G2PIntakeFormInfestation(IntakeParentLinkMixin, G2PIntakeForm, G2PRegister, G2PInfestation):
     __tablename__ = "g2p_intake_form_infestations"
     __table_args__ = {"extend_existing": True}
-
-    async def get_link_internal_record_id(self, session):
-        from .crop_sown import G2PIntakeFormCropSown
-        result = await session.execute(
-            select(G2PIntakeFormCropSown).where(
-                G2PIntakeFormCropSown.submission_id == self.submission_id
-            )
-        )
-        crop_sown = result.scalars().first()
-        if crop_sown:
-            self.link_internal_record_id = crop_sown.internal_record_id
 
     def get_search_text_fields(self) -> str:
         """Return infestation incident fields used to build search_text."""

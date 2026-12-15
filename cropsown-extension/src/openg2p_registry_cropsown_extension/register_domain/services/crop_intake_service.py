@@ -25,7 +25,7 @@ from ...direct_approval import DirectApprovalClosed
 from ...farmer_reference import messages
 from ...farmer_reference.configuration import setting
 from ...farmer_reference.profile import FarmerReferenceError, intake_identity
-from ...farmer_reference.request import farmer_gate, local_farmer
+from ...farmer_reference.request import farmer_gate, local_farmer, registry_identity_problem
 from ...fayda_id_view import FaydaIdMixin
 from ...required_intake import RequiredFieldsMixin
 
@@ -192,6 +192,11 @@ class CropIntakeService(FaydaIdMixin, RequiredFieldsMixin, DirectApprovalClosed,
             held = await farmer_gate(session, row.farmer_id, row.fayda_fan_id, row.fayda_fin)
             if held and await local_farmer(session, row.farmer_id) is not None:
                 _refuse(held)
+            if held:
+                # The Farmer is not here yet, so the Fayda ID is checked with the Farmer Registry now.
+                mismatch = await registry_identity_problem(row.farmer_id, row.fayda_fan_id, row.fayda_fin)
+                if mismatch:
+                    _refuse(mismatch)
             await session.flush()
         if not bearer_token:
             # Ingestion workers have no human bearer; a narrowly scoped service

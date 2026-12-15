@@ -31,7 +31,10 @@ still have the same one. See [promotion version](../ci/release/README.md).
 2. **Merge `develop` into `staging`.** The staging build promotes the chart develop built from the same tree. It adds
    the rc tag to the same image digests, deploys to staging and publishes the rc chart to `repository/staging/`.
    Nothing is rebuilt.
-3. **Production.** Not defined yet ([deployment](deployment.md#production)).
+3. **Production.** Merge `staging` into `main` by pull request. Pin the staging rc UAT ran in
+   [`ci/deploy/oan-chart-prod.json`](../ci/deploy/oan-chart-prod.json), with ATI's values and `upgradeFrom`. On `main`,
+   run the operator action `prod-dry-run`. After release approval, take the database backup and run `prod-deploy`
+   with its reference ([deployment](deployment.md#production), [prod rollback](prod-rollback.md)).
 
 Before step 2, add the changes to [CHANGELOG.md](../CHANGELOG.md) under a heading for the version being promoted.
 
@@ -62,6 +65,7 @@ What the pipelines do today:
 - New Dev: the deploy is not `--atomic`, so a failed upgrade leaves the release `failed` until the next good build.
 - Staging: a failed upgrade is rolled back to the last deployed Helm revision.
 - A Helm rollback restores the chart and values, not data that hooks or users wrote.
+- Production: `prod-deploy` is `--atomic`; the runbook is [prod rollback](prod-rollback.md).
 - Data is restored only from a backup. See [rollback and recovery](deployment.md#rollback-and-recovery).
 
 The rollback policy is still to be agreed: when a release is rolled back instead of fixed forward, who decides, and

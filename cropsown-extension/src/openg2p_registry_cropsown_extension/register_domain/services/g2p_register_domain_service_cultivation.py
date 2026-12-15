@@ -9,6 +9,7 @@ from .domain_compute_utils import (
     is_date_in_season,
 )
 
+from .planning_prefill import PLANNING_PREFILL, fill_from_planning
 from .domain_validation_utils import as_float, parse_date, validation_error, field_label
 
 _logger = logging.getLogger("g2p-register-domain-service")
@@ -138,7 +139,9 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
         """Yes to "Is planning record created?": a Planning row with this Land ID exists
         for the same farmer, crop year and season (this intake's own Planning rows, the
         farmer's matching crop records, or the crop record being edited). When neither
-        the intake nor the record can be told, nothing is refused."""
+        the intake nor the record can be told, nothing is refused. The land and crop
+        details the row leaves empty are filled from that Planning row (the one of the
+        same crop when there are several), so they are not entered twice."""
         answer = record.get("is_planning_record_created")
         if not (answer is True or str(answer).strip().lower() in ("true", "yes")):
             return
@@ -149,13 +152,18 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
 
         from .cropsown_intake_validation_service import get_master_records_for_submission
 
+        columns = ", ".join(PLANNING_PREFILL)
+        order = "ORDER BY (commodity = :commodity) DESC NULLS LAST"
+        params = {"land": land_id, "commodity": str(record.get("commodity") or "").strip()}
         record_ids: list[str] = []
         submission_id = record.get("submission_id")
         if submission_id:
             found = (await session.execute(
-                text("SELECT 1 FROM g2p_intake_form_plannings WHERE submission_id = :sid AND TRIM(land_id) = :land LIMIT 1"),
-                {"sid": str(submission_id), "land": land_id})).first()
+                text(f"SELECT {columns} FROM g2p_intake_form_plannings WHERE submission_id = :sid "
+                     f"AND TRIM(land_id) = :land {order} LIMIT 1"),
+                {**params, "sid": str(submission_id)})).mappings().first()
             if found:
+                fill_from_planning(record, found)
                 return
             record_ids, _, _, _ = await get_master_records_for_submission(session, str(submission_id))
         if record.get("link_internal_record_id"):
@@ -164,10 +172,11 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
             return
         if record_ids:
             found = (await session.execute(
-                text("SELECT 1 FROM g2p_register_plannings WHERE link_internal_record_id = ANY(:ids) "
-                     "AND record_status = 'ACTIVE' AND TRIM(land_id) = :land LIMIT 1"),
-                {"ids": record_ids, "land": land_id})).first()
+                text(f"SELECT {columns} FROM g2p_register_plannings WHERE link_internal_record_id = ANY(:ids) "
+                     f"AND record_status = 'ACTIVE' AND TRIM(land_id) = :land {order} LIMIT 1"),
+                {**params, "ids": record_ids})).mappings().first()
             if found:
+                fill_from_planning(record, found)
                 return
         validation_error(
             f"No planning record found for Land ID '{land_id}' for this farmer in this crop year and season. "

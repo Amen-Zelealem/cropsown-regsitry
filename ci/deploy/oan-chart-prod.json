@@ -1,0 +1,29 @@
+{
+  "registry": {
+    "repository": "https://raw.githubusercontent.com/Centre-for-Open-Societal-Systems/oan-helm/eb6908dd453d5e266237f2c12a309edbbdc9760f/repository/staging/",
+    "name": "openg2p-cropsown-registry",
+    "version": "1.0.0-staging.60",
+    "sha256": "36698e49a95d9fc66da55c3fbd279b26136dd7dc5f582a0616a8ec59562a424f",
+    "sourceCommit": "8e3bb0e45ea6e7ba7df855720bdc3869cb6ad209",
+    "promotedFrom": "1.0.0-develop.317",
+    "platformVersion": "1.2.2-rc.614",
+    "promotionReady": true,
+    "environment": "prod",
+    "namespace": "crop",
+    "release": "cropsown-registry",
+    "upgradeFrom": [],
+    "cluster": {
+      "kubeconfigCredential": "prod-crop-kubeconfig",
+      "apiServers": ["https://rancher.ati.gov.et/k8s/clusters/c-m-jxz2kvq4"]
+    },
+    "values": {
+      "commit": "0b34d378ef2e5ebd514b76f780e92e988d9269c4",
+      "files": [
+        {"path": "environments/ati/values/domain.yaml", "sha256": "56c017564f20ce7c1d7596ada9059b1a37b2f372bea64639e5c875a085e03aef"},
+        {"path": "environments/ati/values/hosts/crop.yaml", "sha256": "a7415cf43b7a9e1aa07e2050784e7efe295a483b13c193e1cc54b7e3a60e3884"},
+        {"path": "environments/ati/values/crop.yaml", "sha256": "38be1287fd91ac3e6e07a3642cbfd985cf184e579468e1effb020d4d43ffbffd"}
+      ],
+      "hostsCheck": {"path": "environments/ati/install/hosts-check.sh", "sha256": "426f9fbec65f5a57d7045f7873eebbcf5d87228bee853892346285201bc6771f"}
+    }
+  }
+}

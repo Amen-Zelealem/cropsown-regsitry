@@ -116,6 +116,35 @@ def test_submit_stops_on_a_fayda_id_that_is_not_the_farmers():
     assert "does not belong" in caught.value.message
 
 
+def test_submit_stops_on_a_fayda_id_the_farmer_registry_says_is_not_the_farmers_while_the_farmer_is_not_here():
+    svc, session = service([row(fayda_fin="123456789012")])
+    gate, local = farmer_is("asked for", here=False)
+    mismatch = AsyncMock(return_value="The Farmer ID and Fayda ID belong to different farmers")
+    with gate, local, patch.object(intake, "registry_identity_problem", mismatch), \
+            pytest.raises(G2PRegistryException) as caught:
+        submit(svc, session)
+    assert "different farmers" in caught.value.message
+    mismatch.assert_awaited_once_with(GOOD, None, "123456789012")
+
+
+def test_submit_goes_through_when_the_farmer_registry_has_no_complaint_about_the_fayda_id():
+    svc, session = service([row(fayda_fin="123456789012")])
+    gate, local = farmer_is("asked for", here=False)
+    with gate, local, patch.object(intake, "registry_identity_problem", AsyncMock(return_value=None)):
+        result, _ = submit(svc, session)
+    assert result == "finalised"
+
+
+def test_the_farmer_registry_is_not_asked_again_when_the_farmer_is_here_and_the_gate_is_open():
+    svc, session = service([row(fayda_fin="123456789012")])
+    ask = AsyncMock()
+    with patch.object(intake, "farmer_gate", AsyncMock(return_value=None)), \
+            patch.object(intake, "registry_identity_problem", ask):
+        result, _ = submit(svc, session)
+    assert result == "finalised"
+    ask.assert_not_awaited()
+
+
 def approve(svc, session):
     with patch.object(intake.G2PIntakeFormDataService, "approve_submission_with_session",
                       AsyncMock(return_value="approved")) as platform:

@@ -21,12 +21,12 @@ sanity smoke tests (`test/sanity`). The seed is written to be replayed: every IN
 
 | | Dev (New Dev) | Staging | Production |
 | --- | --- | --- | --- |
-| Source branch | `develop` | `staging` | not defined yet |
-| Pipeline | [`ci/pipelines/dev.groovy`](../ci/pipelines/dev.groovy) | [`ci/pipelines/staging.groovy`](../ci/pipelines/staging.groovy) | not defined yet |
-| Namespace, release | `crop`, `cropsown-registry` | `crop`, `cropsown-registry` | not defined yet |
-| Registry UI | `https://crop-registry.development.oanstaging.com` | `https://crop-registry.qa.oanstaging.com` | not defined yet |
-| Values | oan-helm `environments/dev/values/cropsown.yaml` | oan-helm `environments/staging/values/cropsown.yaml` | not defined yet |
-| Chart installed | the chart the build packaged; [`oan-chart.json`](../ci/deploy/oan-chart.json) for a deploy run by hand | the rc of the chart develop built from the same tree | not defined yet |
+| Source branch | `develop` | `staging` | `main` |
+| Pipeline | [`ci/pipelines/dev.groovy`](../ci/pipelines/dev.groovy) | [`ci/pipelines/staging.groovy`](../ci/pipelines/staging.groovy) | operator actions `prod-dry-run`, `prod-deploy` → [`ci/pipelines/prod.groovy`](../ci/pipelines/prod.groovy) |
+| Namespace, release | `crop`, `cropsown-registry` | `crop`, `cropsown-registry` | `crop`, `cropsown-registry` (ATI's oan-cluster) |
+| Registry UI | `https://crop-registry.development.oanstaging.com` | `https://crop-registry.qa.oanstaging.com` | `https://crop-registry-oan.ati.gov.et` |
+| Values | oan-helm `environments/dev/values/cropsown.yaml` | oan-helm `environments/staging/values/cropsown.yaml` | oan-helm `environments/ati/values/{domain,hosts/crop,crop}.yaml` at the pinned commit |
+| Chart installed | the chart the build packaged; [`oan-chart.json`](../ci/deploy/oan-chart.json) for a deploy run by hand | the rc of the chart develop built from the same tree | the staging rc pinned in [`oan-chart-prod.json`](../ci/deploy/oan-chart-prod.json) |
 
 ### Dev
 
@@ -53,11 +53,32 @@ the dashboard UI follow in the same build. `LOAD_SAMPLE_DATA` (off by default) l
 
 ### Production
 
-Not defined yet. Open questions, to be decided before this section is written:
+Production is ATI's oan-cluster. Nothing reaches it on a merge: the operator job on `main` runs it, a person starts
+it and the Jenkins `admin` user approves each run.
 
-- the cluster, namespace and the Commons endpoints production uses;
-- the backup method and when it runs;
-- the rollback policy (see [release](release.md#rollback)).
+| `OPERATOR_ACTION` (on `main`) | Effect |
+| --- | --- |
+| `prod-dry-run` | `helm upgrade --dry-run=server` of the pinned chart with ATI's values. Changes nothing. |
+| `prod-deploy` | Upgrades the release to the pinned chart, `--atomic --wait --timeout 30m`. Needs `PROD_BACKUP_REF`, the reference of the database backup taken for this deploy ([prod rollback](prod-rollback.md)). |
+
+[`ci/deploy/oan-chart-prod.json`](../ci/deploy/oan-chart-prod.json) pins:
+
+- the chart: a **staging rc**, so production runs only what UAT ran, from oan-helm `repository/staging/` at a full
+  commit, with its SHA-256, source commit and platform version;
+- the values: ATI's `environments/ati` files at one oan-helm commit, each with its SHA-256, and `hosts-check.sh`
+  from the same commit. A change in oan-helm reaches production only through a new pin;
+- `upgradeFrom`: the versions production may be upgraded from. Staging rcs are numbered by the staging Jenkins build,
+  and that counter restarted (`1.0.0-staging.60` was published before `1.0.0-staging.1`), so version order cannot
+  tell an upgrade from a downgrade. A deploy runs only when production runs the pinned version or one listed here;
+- the kubeconfig credential (`prod-crop-kubeconfig`) and ATI's API server.
+
+[`ci/deploy/deploy-prod.sh`](../ci/deploy/deploy-prod.sh) checks, before Helm changes anything: the kubeconfig,
+the archive and values checksums, the running release against the pin, the Secrets, Service and database router
+that oan-helm `environments/ati/install/crop.sh` checks, and every web address with `hosts-check.sh`. The first
+install on ATI stays with `crop.sh` in oan-helm. [`test/test_prod_pin.py`](../test/test_prod_pin.py) guards the pin.
+
+To move production to a new rc: pin it (with the oan-helm commit whose ATI values match it), list the version
+production runs in `upgradeFrom`, review the migrations between the two source commits, and run `prod-dry-run`.
 
 ## Gates before a deploy
 
@@ -79,3 +100,5 @@ Not defined yet. Open questions, to be decided before this section is written:
 - A Helm rollback restores the chart and values, not data that hooks or users wrote. Data is restored from a backup.
   On dev, that is the archive `fresh-install` writes before it drops the databases. Staging has no backup step in its
   pipeline yet.
+- Production: `prod-deploy` is `--atomic`, so a failed upgrade returns to the previous revision's objects and images.
+  Startup migrations and the db-seed hook are not undone. See [prod rollback](prod-rollback.md).

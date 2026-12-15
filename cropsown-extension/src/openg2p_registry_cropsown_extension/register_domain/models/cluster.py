@@ -15,6 +15,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from ..services import G2PRegisterDomainServiceCluster
 from ..services.cluster_ids import register_cluster_id_generation
 from .enums import AgroEcologicalZoneEnum
+from .intake_parent_link import IntakeParentLinkMixin
 
 
 class G2PCluster:
@@ -113,24 +114,13 @@ class G2PRegisterHistoryCluster(G2PRegisterHistory, G2PCluster, G2PGeoHistory):
 
 
 # All Intake Form classes should have the prefix G2PIntakeForm
-class G2PIntakeFormCluster(G2PIntakeForm, G2PRegister, G2PCluster, G2PGeo):
+class G2PIntakeFormCluster(IntakeParentLinkMixin, G2PIntakeForm, G2PRegister, G2PCluster, G2PGeo):
     __tablename__ = "g2p_intake_form_clusters"
     __table_args__ = {"extend_existing": True}
 
     latitude: Mapped[str] = mapped_column(String, nullable=True)
     longitude: Mapped[str] = mapped_column(String, nullable=True)
     altitude: Mapped[str] = mapped_column(String, nullable=True)
-
-    async def get_link_internal_record_id(self, session):
-        from .crop_sown import G2PIntakeFormCropSown
-        result = await session.execute(
-            select(G2PIntakeFormCropSown).where(
-                G2PIntakeFormCropSown.submission_id == self.submission_id
-            )
-        )
-        crop_sown = result.scalars().first()
-        if crop_sown:
-            self.link_internal_record_id = crop_sown.internal_record_id
 
     def get_search_text_fields(self) -> str:
         """Return cluster information fields used to build search_text."""

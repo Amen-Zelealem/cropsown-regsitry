@@ -21,12 +21,10 @@ from openg2p_registry_cropsown_extension.register_domain.services import (
 from openg2p_registry_cropsown_extension.register_domain.services.g2p_register_domain_service_crop_sown import (
     G2PRegisterDomainServiceCropSown,
 )
+from seed_rows import sections, translations, widgets
 
 RECORD_ID = "1aa7c675-91d6-40be-86ba-41d7b9172049"
 PREFIX = "6b06a95a-9a6c-5a33-a33d-c1625716c59c."
-OVERLAY = (Path(module.__file__).resolve().parents[2] / "meta_data" / "zz-oan" / "94_crop_record_header_readonly.sql")
-
-
 class Rows:
     def __init__(self, rows):
         self.rows = rows
@@ -161,12 +159,8 @@ def test_approval_rejects_a_changed_crop_sown_id_year_or_season(item, fails):
 
 
 def test_the_crop_record_section_shows_the_three_fields_as_not_editable():
-    sql = OVERLAY.read_text(encoding="utf-8")
-    assert "'cropsown_cropsown_record_section_01'" in sql
-    assert "IN ('functional_record_id', 'crop_year', 'farmer_id', 'fayda_fan_id')" in sql and '"widget": "display"' in sql
-    assert "= 'production_season'" in sql and '{"widget-readonly": true}' in sql
-    # the intake record name label shares this file (98 must be the last overlay)
-    assert "jsonb_build_object('intake_record_id', 'ID')" in sql
-    later = sorted(p.name for p in OVERLAY.parent.glob("*.sql"))
-    assert later.index(OVERLAY.name) > later.index("41_crop_record_tab_layout.sql")
-    assert later.index(OVERLAY.name) < later.index("98_ethiopian_dates.sql")
+    found = {w["widget-id"]: w for w in widgets(sections()["cropsown_cropsown_record_section_01"]) if "widget-id" in w}
+    for key in ("functional_record_id", "crop_year", "farmer_id", "fayda_fan_id"):
+        assert found[key]["widget"] == "display", key
+    assert found["production_season"]["widget-readonly"] is True
+    assert translations()["intake_record_id"] == "ID"

@@ -1,7 +1,11 @@
 """Two native stages per policy, each completed by the named officer or admin; never auto-approval."""
 import json
 import re
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "cropsown-extension/tests"))
+import seed_rows  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 ADMIN_RULE = {"rule_type": "user", "rule_value": {"user_id": "admin"}, "kind": "approver", "required": False}
@@ -19,10 +23,7 @@ def test_all_domain_and_reference_policies_complete_on_the_named_officer_or_admi
         for stage, reviewer in zip(policy["stages"], ("alex.carter", "nina.patel")):
             assert stage["mode"] == "any-n" and stage["mode_value"] == 1
             assert stage["on_empty"] == "block"
-            assert stage["rules"][:2] == [{"rule_type": "user", "rule_value": {"user_id": reviewer},
-                                           "kind": "approver", "required": False}, ADMIN_RULE]
-            # The staff portal role rules (test_staff_role_approvers.py) follow the named officer and admin.
-            assert all(rule["rule_type"] == "role" for rule in stage["rules"][2:])
+            assert stage["rules"] == [{"rule_type": "user", "rule_value": {"user_id": reviewer}, "kind": "approver", "required": False}, ADMIN_RULE]
 
 
 def test_seeds_match_the_declared_policies_and_move_older_databases_in_place():
@@ -31,7 +32,7 @@ def test_seeds_match_the_declared_policies_and_move_older_databases_in_place():
     assert sorted(p.name for p in seeds.iterdir() if p.is_file()) == [
         "10_approval_policy.sql", "20_approval_stage.sql", "30_approver_rule.sql",
         "40_callback_secret.sql.tpl", "50_either_officer_or_admin.sql",
-        "60_farmer_from_registry_auto_approve.sql", "70_staff_role_approvers.sql"]
+        "60_farmer_from_registry_auto_approve.sql"]
     stage_sql = (seeds / "20_approval_stage.sql").read_text()
     rule_sql = (seeds / "30_approver_rule.sql").read_text()
     assert "Officers" not in stage_sql and stage_sql.count("'Stage 1 officers'") == stage_sql.count("'Stage 2 officers'") == 3
@@ -59,24 +60,9 @@ def test_seeds_match_the_declared_policies_and_move_older_databases_in_place():
 
 def test_default_bindings_do_not_request_geographic_candidates_or_install_override():
     package = next(ROOT.glob("*-extension/src/openg2p_registry_*_extension"))
-    for filename in ("zzz_default_approval_awe.sql", "zzz_farmer_reference_awe.sql"):
-        sql = (package / "meta_data/register-metadata" / filename).read_text()
-        assert "geo_woreda" not in sql
-        assert "farmer_reference_approver_ids" not in sql
-        if filename == "zzz_default_approval_awe.sql":
-            assert "context_field_names=NULL" in sql
-        else:
-            # The Farmer-reference binding sends change_type and source for the
-            # policy to test; test_verified_update_policy.py covers it.
-            assert "context_field_names=EXCLUDED.context_field_names" in sql
-        assert "ON CONFLICT (awe_policy_config_id) DO UPDATE" in sql
-        assert "DELETE FROM" not in sql
+    bindings = seed_rows.rows("g2p_registry_awe_policy_configurations")
+    defaults = [r for r in bindings if r["policy_key"].endswith(".default")]
+    assert defaults and all(not r.get("context_field_names") for r in defaults)
+    text = str(bindings)
+    assert "geo_woreda" not in text and "farmer_reference_approver_ids" not in text
     assert "install_geo_approval" not in (package / "app.py").read_text()
-
-
-def test_the_binding_reset_keeps_the_farmer_binding_and_needs_no_archive_table():
-    package = next(ROOT.glob("*-extension/src/openg2p_registry_*_extension"))
-    reset = (package / "meta_data/register-metadata/zzzzzzzzz_default_binding_reset.sql").read_text()
-    assert "approval_binding_archive" not in reset
-    assert reset.count("c.awe_policy_config_id <> 'd7114c08-d44a-5977-a6b7-e3ca91ad582d'") == 1
-    assert not (package / "meta_data/register-metadata/00_archive_approval_bindings.sql").exists()
