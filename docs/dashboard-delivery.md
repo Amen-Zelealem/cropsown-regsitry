@@ -45,3 +45,8 @@ change and run the registry CI build/deployment with its existing guards.
 Require the UI's IAM setup and authenticated chart smoke hooks to succeed;
 then confirm its tile in the central staff portal and open it with an
 approved viewer account. The UI's header links back to that central portal.
+
+## Prod
+
+Prod (ATI) takes the dashboard API and UI images promoted from `main` of their repositories, by digest, through
+the gated operator job: see [Crop dashboards on prod](operations/dashboard-production.md).
