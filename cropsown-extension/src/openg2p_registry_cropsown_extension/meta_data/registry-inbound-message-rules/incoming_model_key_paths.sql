@@ -2,7 +2,7 @@
 -- Edit the rows here. Every seed run upserts them, so an edit reaches existing
 -- databases; removing a row also needs a data migration.
 INSERT INTO "public"."incoming_model_key_paths" ("key_path_id","data_model_id","key_path_for_message_id","key_path_for_sender","key_path_for_signature","key_path_for_signature_payload","is_list","key_path_for_list_elements") VALUES
-('2d3155e7-3d92-5ec5-9ffb-795140c3f499','ff2f9803-5f2a-51e2-ab70-225cb58c01e6','$.body.header.message_id','$.body.header.sender_id','$.body.header.signature','$.body.message.payload',FALSE,''),
+('2d3155e7-3d92-5ec5-9ffb-795140c3f499','ff2f9803-5f2a-51e2-ab70-225cb58c01e6','$.body.message.payload.event_id','$.body.header.sender_id','$.body.header.signature','$.body.message.payload',FALSE,''),
 ('32184c82-a591-5a10-bf97-b1cf7efb089d','609e3d74-6701-5051-915e-c4a9b3c65b5b','$.body.header.message_id','$.body.header.sender_id','$.body.signature','$.body[''header'',''message'']',FALSE,''),
 ('4a5d9a8e-ffef-466a-9d00-d8bd39b0337c','c331ba96-ac35-4014-9d13-4ef327f6b79b','$.body.header.message_id','$.body.header.sender_id','$.body.signature','$.body[''header'',''message'']',FALSE,''),
 ('file_import_to_crop_cultivation_intake_key_path','file_import_to_crop_cultivation_intake','$.headers.message_id','$.headers.sender_id','$.headers.signature','$.body',FALSE,''),
