@@ -70,3 +70,9 @@ What the pipelines do today:
 
 The rollback policy is still to be agreed: when a release is rolled back instead of fixed forward, who decides, and
 how a database change is undone.
+
+## Staging on empty databases
+
+After a change that no upgrade can apply, run the staging job with **FRESH_INSTALL** ticked
+([`ci/deploy/fresh-install-staging.sh`](../ci/deploy/fresh-install-staging.sh)). The old databases are renamed
+to `<name>_bak_<time>`, not dropped.
