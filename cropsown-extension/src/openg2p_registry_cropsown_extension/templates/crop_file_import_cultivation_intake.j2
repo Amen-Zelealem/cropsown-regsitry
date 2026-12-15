@@ -7,6 +7,8 @@
   A value the register cannot take fails this row only, with the column named in the error.
 -#}
 {% macro fail(message) %}{{ {}[message].invalid }}{% endmacro %}
+{#- Fails the row with the message exactly as written: calling an undefined value built with the message as its hint raises it unchanged, in the plain and in the chainable environment alike, so it lands readable in the transformation error. -#}
+{% macro refuse(message) %}{{ unset.__class__(message)() }}{% endmacro %}
 {% set row = expanded if expanded is defined else {} %}
 {% set cell = {} %}
 {% for key, raw in row.items() %}{% set _ = cell.update({(key | string | trim | lower): ((raw if raw is not none else '') | string | trim)}) %}{% endfor %}
@@ -16,7 +18,7 @@
 {% for key in cell %}{% if key and key not in file_columns %}{{ fail('column ' ~ key ~ ' is not a Cultivation column: check that this file is for the Cultivation import') }}{% endif %}{% endfor %}
 
 {% set farmer_id = cell.get('farmer_id', '') | upper %}
-{% if not (farmer_id.startswith('FR-') and farmer_id.isascii() and farmer_id[3:].isdigit() and farmer_id | length == 13) %}{{ fail('column farmer_id must be FR- followed by 10 digits, got ' ~ farmer_id) }}{% endif %}
+{% if not (farmer_id.startswith('FR-') and farmer_id.isascii() and farmer_id[3:].isdigit() and farmer_id | length == 13) %}{{ refuse('Farmer ID must be FR- plus 10 digits') }}{% endif %}
 {% set fayda_id = cell.get('fayda_id', '') | replace(' ', '') %}
 {% if not (fayda_id.isdigit() and fayda_id | length in [12, 16]) %}{{ fail('column fayda_id must be a 16-digit FAN or a 12-digit FIN, got ' ~ fayda_id) }}{% endif %}
 {% set crop_year = cell.get('crop_year', '') %}

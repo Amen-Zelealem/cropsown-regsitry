@@ -22,6 +22,10 @@
 {% set land_id = farm.get("farm_identifier", "") %}
 {% set land_uuid = farm.get("farm_uuid", "") %}
 {% set full_name = (farmer_name.get('given_name', '') ~ ' ' ~ farmer_name.get('surname', '')).strip() %}
+{#- A Farmer ID that is given must be FR- plus 10 digits; a submission without one is left to the later steps, as before. Fails the row with the message exactly as written, in the plain and in the chainable environment alike. -#}
+{% macro refuse(message) %}{{ unset.__class__(message)() }}{% endmacro %}
+{% set farmer_id_check = (farmer.get('farmer_id') or '') | string | trim | upper %}
+{% if farmer_id_check and not (farmer_id_check.startswith('FR-') and farmer_id_check[3:].isdigit() and farmer_id_check.isascii() and farmer_id_check | length == 13) %}{{ refuse('Farmer ID must be FR- plus 10 digits') }}{% endif %}
 
 {
   "cs_cropsown_record": [

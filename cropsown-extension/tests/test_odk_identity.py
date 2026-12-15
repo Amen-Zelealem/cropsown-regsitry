@@ -5,7 +5,8 @@ import os
 from pathlib import Path
 
 import pytest
-from jinja2 import Environment
+from jinja2 import ChainableUndefined, Environment, Undefined
+from jinja2.exceptions import UndefinedError
 
 PACKAGE=os.environ.get('REGISTRY_EXTENSION_MODULE','openg2p_registry_cropsown_extension')
 ROOT=Path(importlib.import_module(PACKAGE).__file__).parent
@@ -79,3 +80,33 @@ def test_odk_infestation_types_use_the_pack_codes():
         'infestation_incidents':[{'infestation_land_info_id':'L1','infestation_type_ids':'pest weed disease'}]}))
     assert 'INFESTATION_TYPE_PEST' not in json.dumps(result)
     assert {'INFT_PEST','INFT_WEED','INFT_DISEASE'} <= set(json.dumps(result).replace('"',' ').replace('[',' ').replace(']',' ').replace(',',' ').split())
+
+
+INBOUND = {
+    'odk_to_crop_intake.j2': lambda farmer_id: {'farmer_identity': {'farmer_id': farmer_id}, 'planning': [{}]},
+    'dci_to_openg2p_cropsown.json.j2': lambda farmer_id: {'crop_sown_details': {'farmer_info': {'farmer_id': farmer_id}}},
+}
+READABLE = 'Farmer ID must be FR- plus 10 digits'
+
+
+def render_inbound(template, farmer_id, undefined):
+    source = (ROOT / 'templates' / template).read_text(encoding='utf-8')
+    return json.loads(Environment(undefined=undefined).from_string(source).render(expanded=INBOUND[template](farmer_id)))
+
+
+@pytest.mark.skipif(not IS_CROP, reason='crop templates')
+@pytest.mark.parametrize('undefined', [Undefined, ChainableUndefined])
+@pytest.mark.parametrize('template', sorted(INBOUND))
+def test_inbound_templates_take_a_ten_digit_farmer_id_and_a_missing_one(template, undefined):
+    assert render_inbound(template, 'FR-0000000001', undefined)
+    assert render_inbound(template, '', undefined)
+
+
+@pytest.mark.skipif(not IS_CROP, reason='crop templates')
+@pytest.mark.parametrize('undefined', [Undefined, ChainableUndefined])
+@pytest.mark.parametrize('farmer_id', ['FR-123456789012', 'FR-123456789'])
+@pytest.mark.parametrize('template', sorted(INBOUND))
+def test_inbound_templates_refuse_other_lengths_with_the_readable_message(template, farmer_id, undefined):
+    with pytest.raises(UndefinedError) as refused:
+        render_inbound(template, farmer_id, undefined)
+    assert str(refused.value) == READABLE
