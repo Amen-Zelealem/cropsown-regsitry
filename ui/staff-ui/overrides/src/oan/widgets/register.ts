@@ -12,3 +12,8 @@ widgetRegistry.register({ widget: 'oan-identity-verification', component: Identi
 // "oan-parent-column"; every other select renders exactly as before.
 import { CascadingSelectWidget } from './CascadingSelectWidget';
 widgetRegistry.register({ widget: 'select', component: CascadingSelectWidget as never });
+
+// Replaces the native number widget with a pass-through that adds a limit from another column
+// of the same row, only to columns marked "oan-max-column"; every other number renders as before.
+import { OanNumberWidget } from './OanNumberWidget';
+widgetRegistry.register({ widget: 'number', component: OanNumberWidget as never });

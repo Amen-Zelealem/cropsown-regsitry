@@ -3924,9 +3924,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "planned_area",
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
-         "widget-data-validation": {
-          "max": {"value": {"path": "land_area"}, "message": "Planned crop area cannot be greater than total land area"}
-         }
+         "oan-max-column": "land_area",
+         "oan-max-message": "Planned crop area ({value} hectares) cannot be greater than Total land area ({max} hectares)."
         },
         {
          "widget": "number",
