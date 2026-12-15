@@ -2,7 +2,6 @@
 offers and writes is the pack code, and the ODK template still reads the codes of earlier forms."""
 
 import csv
-import importlib.util
 import pathlib
 import re
 from seed_rows import sections
@@ -15,10 +14,6 @@ def test_gender_is_the_gender_code_everywhere_crop_sown_sets_it():
     text = str(sections())
     assert not re.search(r"'value': '(MALE|FEMALE)'", text)
     assert re.search(r"'value': 'Male'", text) and re.search(r"'value': 'Female'", text)
-    spec = importlib.util.spec_from_file_location("claims", ROOT / "register_domain" / "identity_claims.py")
-    claims = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(claims)
-    assert set(claims.CLAIM_MAPPING["gender"]["values"].values()) == {"Male", "Female"}
 
 
 # --- The ODK transform stores the code the form sends: a pack code is never rewritten ------------

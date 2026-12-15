@@ -15,7 +15,6 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from ..services import G2PRegisterDomainServiceProduction
 from .enums import GrowthStageEnum
-from .intake_parent_link import IntakeParentLinkMixin
 
 
 class G2PProduction:
@@ -50,7 +49,7 @@ class G2PRegisterHistoryProduction(G2PRegisterHistory, G2PProduction):
 
 
 # All Intake Form classes should have the prefix G2PIntakeForm
-class G2PIntakeFormProduction(IntakeParentLinkMixin, G2PIntakeForm, G2PRegister, G2PProduction):
+class G2PIntakeFormProduction(G2PIntakeForm, G2PRegister, G2PProduction):
     __tablename__ = "g2p_intake_form_productions"
     __table_args__ = {"extend_existing": True}
 

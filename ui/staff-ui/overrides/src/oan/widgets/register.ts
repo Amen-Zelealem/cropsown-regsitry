@@ -5,8 +5,6 @@ import { installCalendarPopupPlacement } from './calendarPopup';
 // Native defaults remain registered; add only the domain map widget.
 widgetRegistry.register({ widget: 'oan-geo-point', component: GeoPointWidget as never });
 
-import { IdentityVerificationWidget } from './IdentityVerificationWidget';
-widgetRegistry.register({ widget: 'oan-identity-verification', component: IdentityVerificationWidget as never });
 
 // Replaces the native select with a pass-through that adds row-level cascading
 // (Region -> Zone -> Woreda -> Kebele) only to table columns marked
