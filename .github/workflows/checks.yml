@@ -3,6 +3,7 @@ on:
   push:
     branches: ["**", "!dependabot/**"]
   pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,9 +12,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Extension Python guard tests
+        run: python -m unittest discover -s ci/guards -v
+      - name: Check extension Python growth
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_LABELS: ${{ toJSON(github.event.pull_request.labels) }}
+        run: |
+          python ci/guards/check_extension_python.py "$PR_BASE" "$PR_HEAD"
       - name: Release version tests
         run: python -m unittest discover -s ci/release -v
       - uses: actions/setup-node@v4
