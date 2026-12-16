@@ -130,7 +130,9 @@ class ClusterTests(unittest.TestCase):
 class ProdPipelineTests(unittest.TestCase):
     def test_prod_actions_run_only_on_main_and_deploy_needs_a_backup(self):
         operator = (ROOT / "ci/pipelines/operator.groovy").read_text(encoding="utf-8")
-        self.assertIn("env.BRANCH_NAME == 'main' ? ['prod-dry-run', 'prod-deploy']", operator)
+        # main runs the prod actions and the dashboard promotions (which only read staging), nothing that builds.
+        self.assertIn("env.BRANCH_NAME == 'main' ? ['dashboard-api-promote-main', 'dashboard-ui-promote-main', "
+                      "'prod-dry-run', 'prod-deploy']", operator)
         self.assertIn("prod-deploy needs PROD_BACKUP_REF", operator)
         self.assertIn("submitter: 'admin'", operator)
 

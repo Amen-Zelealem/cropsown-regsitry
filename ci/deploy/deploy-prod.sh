@@ -14,6 +14,12 @@
 # An upgrade needs PROD_BACKUP_REF: the reference of the crop database dump taken for this deploy
 # (docs/prod-rollback.md). Startup migrations and the db-seed hook change the database in place, and neither --atomic
 # nor helm rollback undoes that. --atomic restores the previous revision's objects and images when the upgrade fails.
+#
+# The dashboards (docs/operations/dashboard-production.md): the dashboard API image layer from
+# ci/deploy/dashboard-api-prod.json comes last (nothing while it is not promoted: the chart's own image, as before),
+# checked in the render before the upgrade and on the pods after it (ci/dashboard/verify-prod.sh api). Then the
+# dashboard UI release, ci/deploy/deploy-prod-dashboard-ui.sh (nothing while ci/deploy/dashboard-ui-prod.json is not
+# promoted). Both pins are checked before anything changes.
 set -euo pipefail
 : "${KUBECONFIG:?bind the prod kubeconfig (Jenkins credential prod-crop-kubeconfig)}"
 ns=crop release=cropsown-registry chart_name=openg2p-cropsown-registry
@@ -63,6 +69,14 @@ while read -r url sha; do
   flags+=(-f "$file")
   echo "   $url"
 done < <(chart values-files prod)
+# Last, so no layer above can change it: the dashboard API image promoted from its repository's main.
+python3 ci/deploy/dashboard_prod.py api check | sed 's/^/   /'
+python3 ci/deploy/dashboard_prod.py ui check | sed 's/^/   /'   # before the registry changes: a bad UI pin stops here
+if [ "$(python3 ci/deploy/dashboard_prod.py api promoted)" = true ]; then
+  python3 ci/deploy/dashboard_prod.py api values "$work/dashboard-api.yaml"
+  flags+=(-f "$work/dashboard-api.yaml")
+  echo "   ci/deploy/dashboard-api-prod.json"
+fi
 
 echo "== running release"
 helm get metadata "$release" -n "$ns" -o json > "$work/metadata.json" 2>/dev/null || : > "$work/metadata.json"
@@ -91,10 +105,15 @@ cp "$work/1-domain.yaml" "$work/values/domain.yaml"
 helm template "$release" "$archive" -n "$ns" "${flags[@]}" > "$work/render.yaml"
 sh "$work/install/hosts-check.sh" < "$work/render.yaml"
 
+echo "== dashboard API (render)"
+python3 ci/deploy/dashboard_prod.py api check-render "$work/render.yaml"
+
 if [ "${DRY_RUN:-0}" = 1 ]; then
   echo "== dry run (nothing applied)"
   helm upgrade "$release" "$archive" -n "$ns" "${flags[@]}" --dry-run=server --hide-secret \
     | awk '/^kind: /{k=$2} /^  name: /{if(k){print k, $2; k=""}}' | sort | uniq -c | sort -k2
+  # The dashboard UI release, as prod-deploy would deliver it after the registry (nothing while not promoted).
+  DRY_RUN=1 bash ci/deploy/deploy-prod-dashboard-ui.sh
   exit 0
 fi
 
@@ -102,3 +121,9 @@ echo "== upgrade to $chart_name $version (backup: $PROD_BACKUP_REF)"
 helm upgrade "$release" "$archive" -n "$ns" "${flags[@]}" --atomic --wait --timeout 30m
 helm history "$release" -n "$ns" --max 2
 kubectl -n "$ns" logs job/cropsown-registry-sanity --tail=3 2>/dev/null || echo "   (no sanity job log)"
+
+echo "== dashboard API (delivered)"
+bash ci/dashboard/verify-prod.sh api
+
+# Its own release, after the registry whose dashboard API it reads: ci/deploy/dashboard-ui-prod.json.
+bash ci/deploy/deploy-prod-dashboard-ui.sh
