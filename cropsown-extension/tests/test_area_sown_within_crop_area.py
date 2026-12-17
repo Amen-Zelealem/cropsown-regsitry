@@ -30,19 +30,18 @@ class Session:
     """`cultivations` are the (crop, Actual crop area) rows of Land ID L1 in the intake; `registered`
     those in the farmer's registered Cultivation records. Nothing else is found."""
 
-    def __init__(self, cultivations=(), registered=()):
-        self.cultivations, self.registered, self.queries = list(cultivations), list(registered), []
+    def __init__(self, cultivations=(), registered=(), plannings=(), registered_plannings=()):
+        self.rows = {"g2p_intake_form_cultivations": list(cultivations), "g2p_register_cultivations": list(registered),
+                     "g2p_intake_form_plannings": list(plannings), "g2p_register_plannings": list(registered_plannings)}
+        self.queries = []
 
     async def execute(self, statement, params=None):
         sql = str(statement)
         self.queries.append((sql, dict(params or {})))
-        rows = []
-        if " g2p_intake_form_cultivations " in sql and params.get("land") == "L1":
-            rows = self.cultivations
-        elif " g2p_register_cultivations " in sql and params.get("land") == "L1":
-            rows = self.registered
+        rows = next((held for table, held in self.rows.items() if f" {table} " in sql), []) \
+            if params.get("land") == "L1" else []
         return SimpleNamespace(fetchall=lambda: rows, fetchone=lambda: None, scalar=lambda: None,
-                               first=lambda: None,
+                               first=lambda: rows[0] if rows else None,
                                scalars=lambda: SimpleNamespace(all=lambda: [], first=lambda: None))
 
 
@@ -98,6 +97,33 @@ def test_no_cultivation_row_for_the_land_and_crop_refuses_nothing():
     sowing(Session(), area_sown=15)
     sowing(Session([("CROP_QUINOA", 5)]), area_sown=15)
     sowing(Session([("CROP_TEFF", None)]), area_sown=15)
+
+
+def test_with_no_cultivation_row_the_planning_land_area_of_the_land_bounds_area_sown():
+    # Planning holds L1 with 25 hectares; Cultivation has no row for this crop. The answer to
+    # "Is planning record created?" may be blank, No or Yes: the Planning area limits it all the same.
+    planning = [(25,)]
+    for answer in (None, False, True):
+        row = {"is_land_recorded": answer, "land_area": None}
+        sowing(Session(plannings=planning), **row, area_sown=20)
+        sowing(Session(plannings=planning), **row, area_sown=25)
+        assert refused(session=Session(plannings=planning), **row, area_sown=30) == (
+            "Area sown (30 hectares) for Teff on Land ID 'L1' cannot be more than the Total land area "
+            "(25 hectares) in Planning.")
+    sowing(Session(registered_plannings=planning), land_area=None, area_sown=25)
+    assert "Total land area (25 hectares) in Planning" in refused(
+        session=Session([("CROP_QUINOA", 5)], registered_plannings=planning), land_area=None, area_sown=30)
+
+
+def test_the_cultivation_row_wins_over_the_planning_land_area():
+    sowing(Session(TEFF_10, plannings=[(25,)]), area_sown=10)
+    assert "Actual crop area (10 hectares) in Cultivation" in refused(
+        session=Session(TEFF_10, plannings=[(25,)]), area_sown=20)
+
+
+def test_with_no_planning_row_either_the_rows_own_total_land_area_still_limits_it():
+    sowing(Session(), area_sown=20)
+    assert "Total land area (20 hectares)." in refused(session=Session(), area_sown=25)
 
 
 def test_total_land_area_is_still_enforced():
