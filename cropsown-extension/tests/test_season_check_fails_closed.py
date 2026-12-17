@@ -1,9 +1,10 @@
-"""The season check of a section fails open: when it cannot decide, the row is let through.
+"""The season check of a section fails closed: when it cannot decide, the row is refused.
 
 A section compares its Season with the Production season of the Crop record. When the
 Production season cannot be found, because there is none yet or because the read failed while
-the platform supplied no session, nothing is compared and the row is saved. A mismatch that was
-found is refused, and what the check refuses on Submit does not depend on this read."""
+the platform supplied no session, the row is refused with a message the user can act on. A
+mismatch that was found is refused too, and what the check refuses on Submit does not depend on
+this read."""
 import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
@@ -35,33 +36,51 @@ def save_planning(row):
     run(G2PRegisterDomainServicePlanning().validate_domain_attributes([row], session=None))
 
 
+class EmptyDatabase:
+    """A session whose queries find nothing."""
+
+    async def __aenter__(self):
+        return SimpleNamespace(execute=AsyncMock(return_value=SimpleNamespace(fetchone=lambda: None)))
+
+    async def __aexit__(self, *exc):
+        return False
+
+
 def failing_session_maker():
     def maker():
         raise RuntimeError("database unavailable")
     return maker
 
 
-def test_a_read_that_fails_without_a_session_finds_no_season():
+NOT_FOUND = "could not be found. Enter the Production season in Farmer identity and save it first"
+NOT_READ = "could not be checked just now. Wait a minute and try again"
+
+
+def test_a_read_that_fails_without_a_session_is_refused():
     with patch("openg2p_fastapi_common.context.get_async_session_maker", failing_session_maker):
-        assert run(utils.resolve_production_season({"submission_id": "s1"}, None)) is None
+        with pytest.raises(G2PRegistryException, match=NOT_READ):
+            run(utils.resolve_production_season({"submission_id": "s1"}, None))
 
 
-def test_a_record_without_any_pointer_to_a_crop_record_finds_no_season():
-    assert run(utils.resolve_production_season({"land_id": "L1"}, SimpleNamespace())) is None
+def test_a_record_without_any_pointer_to_a_crop_record_is_refused():
+    with pytest.raises(G2PRegistryException, match=NOT_FOUND):
+        run(utils.resolve_production_season({"land_id": "L1"}, SimpleNamespace()))
 
 
 def test_a_season_in_the_record_is_used_without_reading_the_database():
     assert run(utils.resolve_production_season({"production_season": "SEASON_BELG"}, None)) == "SEASON_BELG"
 
 
-def test_a_section_is_saved_when_the_production_season_cannot_be_read():
+def test_a_section_is_refused_when_the_production_season_cannot_be_read():
     with patch("openg2p_fastapi_common.context.get_async_session_maker", failing_session_maker):
-        save_planning({**ROW, "submission_id": "s1"})
+        with pytest.raises(G2PRegistryException, match=NOT_READ):
+            save_planning({**ROW, "submission_id": "s1"})
 
 
-def test_a_section_is_saved_when_there_is_no_production_season_yet():
-    with patch.object(utils, "resolve_production_season", AsyncMock(return_value=None)):
-        save_planning(ROW)
+def test_a_section_is_refused_when_there_is_no_production_season_yet():
+    with patch.object(utils, "intake_session", EmptyDatabase):
+        with pytest.raises(G2PRegistryException, match=NOT_FOUND):
+            save_planning(ROW)
 
 
 def test_a_section_with_another_season_than_the_production_season_is_refused():

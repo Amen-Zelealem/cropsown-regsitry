@@ -21,7 +21,7 @@ B = {"region": "ET07", "zone": "ET0701", "woreda": "ET070101", "kebele": "ET0701
 
 
 def plan(commodity, location, land_id="LAND-001"):
-    return {"land_id": land_id, "season": "SEASON_MEHER", "commodity": commodity, "land_area": 2,
+    return {"land_id": land_id, "season": "SEASON_MEHER", "production_season": "SEASON_MEHER", "commodity": commodity, "land_area": 2,
             "planned_area": 1, **location}
 
 

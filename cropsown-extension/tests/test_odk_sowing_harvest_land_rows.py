@@ -77,4 +77,4 @@ def test_the_rows_pass_the_land_id_rules_on_save():
     )
     row = sowing({'land_info_id': 'OLD', 'cluster_status_ids': 'clustered',
                   'clustered_details': {'cluster_name': 'FPC'}})
-    asyncio.run(G2PRegisterDomainServiceSowing().validate_domain_attributes([row], None))
+    asyncio.run(G2PRegisterDomainServiceSowing().validate_domain_attributes([{**row, 'production_season': 'SEASON_MEHER'}], None))

@@ -60,21 +60,17 @@ Removing it before that leaves no way for a new farmer to arrive.
 A section (Planning, Cultivation, Cluster, Cultivation cluster, Harvest) saved on "Next" compares its
 Season with the Production season of the Crop record, which `resolve_production_season` looks up.
 The platform gives `validate_domain_attributes` no session, so the lookup opens its own. The check
-fails open on purpose:
+fails closed: a section is never saved without the comparison.
 
 | Situation | Result |
 | --- | --- |
 | Production season found and different from the section's Season | Refused: "Season ... does not match the Production season ..." |
 | Production season found and the same | Saved |
-| Production season not found (no Crop record yet, or no pointer to it) | Saved, nothing to compare |
-| The lookup fails (database error, no session can be opened) | Saved, nothing to compare |
+| Production season not found (no Crop record yet, or no pointer to it) | Refused: "The Production season could not be found. Enter the Production season in Farmer identity and save it first." |
+| The lookup fails (database error, no session can be opened) | Refused: "The Production season could not be checked just now. Wait a minute and try again." |
 | Any other cross-section check that cannot read (`run_record_cross_validation`, `run_previous_section_validation`) | Skipped; a refusal it does raise still stops the save |
 
-A database fault therefore never blocks a save. It is not the only guard: Submit refuses a blank or
-invalid crop year and production season, and a saved Crop record keeps its season. Neither this
-repository's docs nor CONTRIBUTING call for the check to fail closed, so it stays as it is. The OpenG2P docs were not checked. The
-cases are pinned in `cropsown-extension/tests/test_season_check_fails_open.py`; changing the
-behaviour means changing that file with it.
+The cases are pinned in `cropsown-extension/tests/test_season_check_fails_closed.py`.
 
 ## To ask OpenG2P for
 
