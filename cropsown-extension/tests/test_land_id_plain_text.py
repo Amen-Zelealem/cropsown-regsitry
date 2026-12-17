@@ -51,3 +51,27 @@ def test_no_format_is_left_anywhere():
     seeded = str(sections()) + str(english)
     assert "validation_land_id" in str(sections())
     assert "RN or RC" not in seeded and "validation_rule_land_id_format" not in seeded
+
+
+@pytest.mark.parametrize("field", ["land_id", "cluster_land_id"])
+def test_fifty_characters_are_accepted_and_fifty_one_are_refused(field):
+    assert issues(field, "A" * 50) == []
+    assert issues(field, "A" * 51) == ["validation_rule_land_id_long"]
+
+
+def test_the_too_long_message_names_the_field_and_the_limit():
+    assert field_rules.explain(field_rules.Issue("land_id", "validation_rule_land_id_long")) == \
+        "Land ID: enter at most 50 characters."
+    assert field_rules.explain(field_rules.Issue("cluster_land_id", "validation_rule_land_id_long")) == \
+        "Land ID (cluster): enter at most 50 characters."
+
+
+def test_every_channel_shares_the_check():
+    """Web, ODK, file import and change requests all save through validate_record_fields."""
+    import asyncio
+
+    from openg2p_registry_core.errors import G2PRegistryException
+
+    with pytest.raises(G2PRegistryException) as error:
+        asyncio.run(field_rules.validate_record_fields([{"land_id": "B" * 51}], table=True))
+    assert "Land ID (row 1): enter at most 50 characters." in error.value.message

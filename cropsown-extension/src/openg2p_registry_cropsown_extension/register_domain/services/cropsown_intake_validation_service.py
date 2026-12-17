@@ -277,6 +277,58 @@ async def validate_land_recorded(record: dict, session) -> None:
                 )
 
 
+async def _cultivated_crop_area(record: dict, session) -> float | None:
+    """The Actual crop area of the Cultivation row of this record's Land ID and crop: this intake's
+    row, else the farmer's registered Cultivation record. None when no such row has an area."""
+    from .domain_validation_utils import as_float
+
+    land_id = str(record.get("land_id") or "").strip()
+    commodity = record.get("commodity")
+    if not land_id or not commodity:
+        return None
+    submission_id = record.get("submission_id")
+    record_ids = [str(record["link_internal_record_id"])] if record.get("link_internal_record_id") else []
+    sources = []
+    if submission_id:
+        sources.append(("g2p_intake_form_cultivations", "submission_id = :key", {"key": str(submission_id)}))
+        record_ids = [*(await get_master_records_for_submission(session, str(submission_id)))[0], *record_ids]
+    if record_ids:
+        sources.append(("g2p_register_cultivations",
+                        "link_internal_record_id = ANY(:key) AND record_status = 'ACTIVE'", {"key": record_ids}))
+    for table, where, params in sources:
+        rows = (await session.execute(
+            text(f"SELECT commodity, actual_crop_area FROM {table} WHERE {where} AND TRIM(land_id) = :land"),
+            {**params, "land": land_id})).fetchall()
+        areas = [as_float(area) for crop, area in rows if commodity_matches(crop, commodity)]
+        areas = [area for area in areas if area is not None]
+        if areas:
+            return max(areas)
+    return None
+
+
+async def validate_area_sown_within_crop_area(record: dict, session) -> None:
+    """Area sown may not be more than the Actual crop area of the same Land ID and crop in the
+    farmer's Cultivation row (the Total land area limit is checked as well, elsewhere). With no
+    Cultivation row for that land and crop, or none with an area, there is nothing to compare
+    and nothing is refused: the farmer may sow a crop that Cultivation did not record."""
+    if session is None:
+        return
+    from .domain_validation_utils import as_float
+    from .plain_text import area_text, commodity_label
+
+    sown = as_float(record.get("area_sown"))
+    if sown is None:
+        return
+    land = str(record.get("land_id") or "").strip()
+    allowed = await _cultivated_crop_area(record, session)
+    if allowed is not None and sown > allowed + 1e-6:
+        validation_error(
+            f"Area sown ({area_text(sown)} hectares) for {commodity_label(record.get('commodity'))} on Land ID "
+            f"'{land}' cannot be more than the Actual crop area "
+            f"({area_text(allowed)} hectares) in Cultivation."
+        )
+
+
 async def validate_area_sown_per_land(records: list[dict], session) -> None:
     """Independent Sowing rows of one Land ID together: their Area sown may not add up to more
     than the land's Total land area, as Planning and Cultivation add up their crop areas. The

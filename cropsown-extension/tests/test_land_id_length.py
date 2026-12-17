@@ -11,7 +11,7 @@ def land_id_widgets():
     for schema in sections().values():
         for widget in widgets(schema):
             path = widget.get("widget-data-path")
-            if isinstance(path, str) and path in LAND_ID_COLUMNS:
+            if (isinstance(path, str) and path.split(".")[-1] in LAND_ID_COLUMNS) or str(widget.get("widget-label", "")).startswith("Land ID"):
                 found.append(widget)
     return found
 

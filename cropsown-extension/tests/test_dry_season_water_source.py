@@ -27,8 +27,8 @@ MESSAGE = ("Water source cannot be Rainfed when the Season is Irrigation (dry se
            "Choose the irrigation water source.")
 
 # The WATER_SOURCE codes of the ETH-OAN pack the registry is seeded with (openg2p-data #94, Gen1
-# codes): Rainfed is "rainfall". The earlier "WS_RAINFED" is on records saved before.
-RAINFED_CODES = ("rainfall", "WS_RAINFED")
+# codes): Rainfed is "rainfall"; the WS_* codes were retired in version 2 of the list.
+RAINFED_CODES = ("rainfall",)
 IRRIGATION_CODES = ("irrigation_ground", "irrigation_surface", "well_water", "water_harvesting", "surface_water")
 
 SECTIONS = {
