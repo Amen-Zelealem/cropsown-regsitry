@@ -53,6 +53,7 @@ DATE_FIELDS = frozenset(
 # alone is refused, on every channel (web, ODK, file import, change requests); an empty
 # value is left to the required rules.
 LAND_ID_FIELDS = frozenset({"land_id", "cluster_land_id"})
+LAND_ID_MAX_LENGTH = 50  # as the form's maxLength and the Farmer register's Land ID
 
 # Sowing date and Date of observation may be future dates; they are only checked as dates
 # (DATE_FIELDS), on every channel (web, ODK, file import, change requests).
@@ -141,6 +142,7 @@ MESSAGES = {
     "validation_rule_day": "{label}: enter a whole number from 1 to 31.",
     "validation_rule_mobile": "{label}: enter a valid Ethiopian mobile number (e.g. +251911234567 or 0911234567).",
     "validation_rule_land_id_blank": "{label}: enter the ID from the land certificate.",
+    "validation_rule_land_id_long": "{label}: enter at most 50 characters.",
 }
 
 
@@ -201,6 +203,9 @@ def clean_records(records):
             if field in LAND_ID_FIELDS and isinstance(value, str) and value != "" and not value.strip():
                 # Checked before blanks are skipped: a Land ID of spaces alone is refused.
                 problems.append(Issue(field, "validation_rule_land_id_blank"))
+                continue
+            if field in LAND_ID_FIELDS and isinstance(value, str) and len(value) > LAND_ID_MAX_LENGTH:
+                problems.append(Issue(field, "validation_rule_land_id_long"))
                 continue
             if value is None or isinstance(value, str) and not value.strip():
                 continue
