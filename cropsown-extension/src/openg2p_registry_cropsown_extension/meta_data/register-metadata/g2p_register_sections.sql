@@ -126,7 +126,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
            "message": "Land ID in cluster must match land ID specified in crop planning"
           },
           "pattern": "\\S",
-          "patternMessage": "validation_land_id"
+          "patternMessage": "validation_land_id",
+          "maxLength": 50
          }
         },
         {
@@ -921,7 +922,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
            "message": "Land ID in cultivation cluster must match land ID specified in crop planning"
           },
           "pattern": "\\S",
-          "patternMessage": "validation_land_id"
+          "patternMessage": "validation_land_id",
+          "maxLength": 50
          }
         },
         {
@@ -1438,7 +1440,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-required": true,
          "widget-data-path": "land_id",
-         "widget-data-validation": {"pattern": "\\S", "patternMessage": "validation_land_id"}
+         "widget-data-validation": {"pattern": "\\S", "patternMessage": "validation_land_id", "maxLength": 50}
         },
         {
          "widget": "select",
@@ -2150,7 +2152,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
            }
           ]
          },
-         "widget-data-validation": {"pattern": "\\S", "patternMessage": "validation_land_id"}
+         "widget-data-validation": {"pattern": "\\S", "patternMessage": "validation_land_id", "maxLength": 50}
         },
         {
          "widget": "select",
@@ -2391,7 +2393,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
            }
           ]
          },
-         "widget-data-validation": {"pattern": "\\S", "patternMessage": "validation_land_id"}
+         "widget-data-validation": {"pattern": "\\S", "patternMessage": "validation_land_id", "maxLength": 50}
         },
         {
          "widget": "select",
@@ -2864,7 +2866,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-required": true,
          "widget-data-path": "land_id",
-         "widget-data-validation": {"pattern": "\\S", "patternMessage": "validation_land_id"}
+         "widget-data-validation": {"pattern": "\\S", "patternMessage": "validation_land_id", "maxLength": 50}
         },
         {
          "widget": "select",
@@ -3591,7 +3593,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-required": true,
          "widget-data-path": "land_id",
-         "widget-data-validation": {"pattern": "\\S", "patternMessage": "validation_land_id"}
+         "widget-data-validation": {"pattern": "\\S", "patternMessage": "validation_land_id", "maxLength": 50}
         },
         {
          "widget": "select",
@@ -4325,7 +4327,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
            }
           ]
          },
-         "widget-data-validation": {"pattern": "\\S", "patternMessage": "validation_land_id"}
+         "widget-data-validation": {"pattern": "\\S", "patternMessage": "validation_land_id", "maxLength": 50}
         },
         {
          "widget": "select",
@@ -4567,7 +4569,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
            }
           ]
          },
-         "widget-data-validation": {"pattern": "\\S", "patternMessage": "validation_land_id"}
+         "widget-data-validation": {"pattern": "\\S", "patternMessage": "validation_land_id", "maxLength": 50}
         },
         {
          "widget": "select",
