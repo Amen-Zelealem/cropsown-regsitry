@@ -43,7 +43,8 @@ class Session:
 
 def sowing(**row):
     record = {"cluster_status": ["INDEPENDENT"], "land_id": "L1", "commodity": "CROP_TEFF",
-              "season": "SEASON_MEHER", "is_land_recorded": False, "submission_id": "sub-1", **row}
+              "season": "SEASON_MEHER", "production_season": "SEASON_MEHER", "is_land_recorded": False,
+              "submission_id": "sub-1", **row}
     session = Session()
     asyncio.run(G2PRegisterDomainServiceSowing().validate_domain_attributes([record], session=session))
     return session
@@ -51,7 +52,8 @@ def sowing(**row):
 
 def harvest(**row):
     record = {"cluster_status": ["INDEPENDENT"], "land_id": "L1", "commodity": "CROP_TEFF",
-              "season": "SEASON_MEHER", "is_land_recorded": False, "submission_id": "sub-1", **row}
+              "season": "SEASON_MEHER", "production_season": "SEASON_MEHER", "is_land_recorded": False,
+              "submission_id": "sub-1", **row}
     session = Session()
     asyncio.run(G2PRegisterDomainServiceHarvest().validate_domain_attributes([record], session=session))
     return session

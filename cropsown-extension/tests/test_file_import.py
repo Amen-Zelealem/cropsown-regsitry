@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 import pytest
-from jinja2 import Environment
+from jinja2 import ChainableUndefined, Environment, Undefined
 from jinja2.exceptions import UndefinedError
 from seed_rows import rows, widgets
 
@@ -44,9 +44,13 @@ def sql(folder, name):
     return (META / folder / name).read_text(encoding='utf-8')
 
 
-def render(form, row):
+# The platform worker renders in ChainableUndefined (a missing key never raises) from 1.2 on, in plain Undefined before.
+ENVIRONMENTS = [Undefined, ChainableUndefined]
+
+
+def render(form, row, undefined=Undefined):
     template = (ROOT / 'templates' / f'crop_file_import_{form}_intake.j2').read_text(encoding='utf-8')
-    return json.loads(Environment().from_string(template).render(expanded=row))
+    return json.loads(Environment(undefined=undefined).from_string(template).render(expanded=row))
 
 
 def header(form):
@@ -316,7 +320,6 @@ def test_sowing_and_harvest_cluster_status_are_lists_and_headers_ignore_case():
 
 
 @pytest.mark.parametrize('form,change,message', [
-    ('planning', {'farmer_id': 'FR-1'}, 'column farmer_id'),
     ('planning', {'fayda_id': '12345'}, 'column fayda_id'),
     ('planning', {'crop_year': '26'}, 'column crop_year'),
     ('planning', {'production_season': ''}, 'column production_season'),
@@ -508,8 +511,25 @@ def test_file_import_takes_a_ten_digit_farmer_id(form, farmer_id):
 
 
 @pytest.mark.parametrize('form', sorted(FORMS))
+@pytest.mark.parametrize('undefined', ENVIRONMENTS)
+@pytest.mark.parametrize('farmer_id', ['FR-123456789012', 'FR-123456789', ''])
+def test_file_import_refuses_a_farmer_id_with_the_readable_message(form, farmer_id, undefined):
+    with pytest.raises(UndefinedError) as refused:
+        render(form, {**BASE, 'farmer_id': farmer_id, 'land_id': 'L1', 'commodity': 'CROP_TEFF'}, undefined)
+    assert str(refused.value) == 'Farmer ID must be FR- plus 10 digits'
+
+
+@pytest.mark.parametrize('form', sorted(FORMS))
+@pytest.mark.parametrize('undefined', ENVIRONMENTS)
+def test_file_import_without_a_farmer_id_column_is_still_refused(form, undefined):
+    row = {key: value for key, value in BASE.items() if key != 'farmer_id'}
+    with pytest.raises(UndefinedError, match='^Farmer ID must be FR- plus 10 digits$'):
+        render(form, {**row, 'land_id': 'L1', 'commodity': 'CROP_TEFF'}, undefined)
+
+
+@pytest.mark.parametrize('form', sorted(FORMS))
 @pytest.mark.parametrize('farmer_id', ['FR-', 'FR-123456789', 'FR-12345678901', 'FR-1234567890123', 'FR-12345A7890', '1234567890',
                                        'FR-' + '١' * 10, 'FR-' + '١' * 12, 'FR-' + '１' * 10])
 def test_file_import_rejects_other_farmer_id_lengths(form, farmer_id):
-    with pytest.raises(UndefinedError, match='column farmer_id must be FR- followed by 10 digits'):
+    with pytest.raises(UndefinedError, match='^Farmer ID must be FR- plus 10 digits$'):
         render(form, {**BASE, 'farmer_id': farmer_id, 'land_id': 'L1', 'commodity': 'CROP_TEFF'})

@@ -118,9 +118,10 @@ def validate_date_in_window(record: dict, field: str, label: str) -> None:
 
 
 # Irrigation (dry season) is farmed without rain, so Rainfed is not a water source for it
-# (Master Data lists CROP_SEASON and WATER_SOURCE).
+# (Master Data lists CROP_SEASON and WATER_SOURCE). The pack's Rainfed code is "rainfall"; the
+# older codes stay for records saved before.
 DRY_SEASON = "SEASON_IRRIGATION"
-RAINFED = ("WS_RAINFED", "RAINFED")
+RAINFED = ("RAINFALL", "WS_RAINFED", "RAINFED")
 
 
 def validate_water_source_for_season(record: dict, prod_season=None) -> None:
@@ -210,6 +211,7 @@ def get_attribute_variants(value, prefix: str = "") -> list[str]:
 
 
 async def resolve_production_season(record: dict, session) -> str | None:
+    """The Production season of the record's Crop record; fails closed: refuses when it cannot be found or read."""
     if not isinstance(record, dict):
         return None
 
@@ -243,8 +245,12 @@ async def resolve_production_season(record: dict, session) -> str | None:
         try:
             async with intake_session() as own_session:
                 return await resolve_production_season(enriched, own_session)
+        except G2PRegistryException:
+            raise
         except Exception:
-            return None
+            validation_error(
+                "The Production season could not be checked just now. Wait a minute and try again."
+            )
 
     submission_id = record.get("submission_id")
     if session and submission_id:
@@ -344,7 +350,9 @@ async def resolve_production_season(record: dict, session) -> str | None:
             if row_reg2 and row_reg2[0]:
                 return row_reg2[0]
 
-    return None
+    validation_error(
+        "The Production season could not be found. Enter the Production season in Farmer identity and save it first."
+    )
 
 
 async def run_previous_section_validation(validator, records: list[dict], session) -> None:

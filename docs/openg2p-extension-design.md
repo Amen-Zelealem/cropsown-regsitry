@@ -55,6 +55,23 @@ Removing the search depends on, in this order:
 
 Removing it before that leaves no way for a new farmer to arrive.
 
+## Season checks when the database cannot answer
+
+A section (Planning, Cultivation, Cluster, Cultivation cluster, Harvest) saved on "Next" compares its
+Season with the Production season of the Crop record, which `resolve_production_season` looks up.
+The platform gives `validate_domain_attributes` no session, so the lookup opens its own. The check
+fails closed: a section is never saved without the comparison.
+
+| Situation | Result |
+| --- | --- |
+| Production season found and different from the section's Season | Refused: "Season ... does not match the Production season ..." |
+| Production season found and the same | Saved |
+| Production season not found (no Crop record yet, or no pointer to it) | Refused: "The Production season could not be found. Enter the Production season in Farmer identity and save it first." |
+| The lookup fails (database error, no session can be opened) | Refused: "The Production season could not be checked just now. Wait a minute and try again." |
+| Any other cross-section check that cannot read (`run_record_cross_validation`, `run_previous_section_validation`) | Skipped; a refusal it does raise still stops the save |
+
+The cases are pinned in `cropsown-extension/tests/test_season_check_fails_closed.py`.
+
 ## To ask OpenG2P for
 
 - Start approval for a change request raised by ingestion, and create the section payload

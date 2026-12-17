@@ -16,6 +16,8 @@ class Initializer(BaseInitializer):
     def initialize(self, **kwargs):
         super().initialize()
         CoreInitializer().initialize()
+        from .farmer_reference.ingest import install as install_farmer_ingest
+        install_farmer_ingest()
         for name in SERVICE_NAMES:
             getattr(services, name)()
         from .awe_proxy import install as install_scoped_awe_tasks

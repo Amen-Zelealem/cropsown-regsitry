@@ -39,7 +39,7 @@ class Session:
 
 def row(commodity, area_sown, **extra):
     return {"cluster_status": ["INDEPENDENT"], "land_id": "plot-1", "commodity": commodity,
-            "season": "SEASON_MEHER", "submission_id": "sub-1", "area_sown": area_sown, **extra}
+            "season": "SEASON_MEHER", "production_season": "SEASON_MEHER", "submission_id": "sub-1", "area_sown": area_sown, **extra}
 
 
 def sow(rows, totals=None):
