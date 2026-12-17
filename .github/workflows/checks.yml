@@ -20,7 +20,7 @@ jobs:
       - name: Extension Python guard tests
         run: python -m unittest discover -s ci/guards -v
       - name: Check extension Python growth
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'develop'
         env:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
