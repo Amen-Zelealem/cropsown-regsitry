@@ -67,10 +67,12 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
                 # await self._validate_land_id_matches_planning(record, session=session)  # Land ID match not used in the current workflow
                 await self._validate_sowing_after_cultivation(record, session=session)
                 await self._validate_date_in_season_enhanced(record, "sowing_date", session=session)
-            # Area sown is checked only against Total land area (Total cultivated area for a
-            # Clustered row): the row's own, above, or with a Yes the land's, below. It is not
-            # compared with the crop areas of Planning or Cultivation.
+            # Area sown is checked against Total land area (Total cultivated area for a Clustered
+            # row): the row's own, above, or with a Yes the land's, below; and against the Actual
+            # crop area of the same Land ID and crop in Cultivation.
             from .domain_validation_utils import run_record_cross_validation
+            from .cropsown_intake_validation_service import validate_area_sown_within_crop_area
+            await run_record_cross_validation(validate_area_sown_within_crop_area, record, session)
             # "Is planning record created?" Yes: the Land ID is in Planning or Cultivation
             # (Clustered: Cluster or Cultivation cluster) of this farmer, year and season, and
             # Area sown is not more than that land's total area (Cultivation first).

@@ -1,5 +1,5 @@
 """Sowing with no matching Cultivation is checked against Planning: the sowing date
-against the Planned date. Areas are not compared across sections (see test_area_total_land_only)."""
+against the Planned date. Area sown is compared with the Actual crop area of Cultivation (see test_area_sown_within_crop_area)."""
 import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
