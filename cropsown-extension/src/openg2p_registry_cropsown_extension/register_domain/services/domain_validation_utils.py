@@ -118,9 +118,10 @@ def validate_date_in_window(record: dict, field: str, label: str) -> None:
 
 
 # Irrigation (dry season) is farmed without rain, so Rainfed is not a water source for it
-# (Master Data lists CROP_SEASON and WATER_SOURCE).
+# (Master Data lists CROP_SEASON and WATER_SOURCE). The pack's Rainfed code is "rainfall"; the
+# older codes stay for records saved before.
 DRY_SEASON = "SEASON_IRRIGATION"
-RAINFED = ("WS_RAINFED", "RAINFED")
+RAINFED = ("RAINFALL", "WS_RAINFED", "RAINFED")
 
 
 def validate_water_source_for_season(record: dict, prod_season=None) -> None:
