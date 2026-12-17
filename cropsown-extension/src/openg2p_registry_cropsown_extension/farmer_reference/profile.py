@@ -1,6 +1,6 @@
 """Farmer ID and Fayda ID rules for the Farmer link.
 
-The Farmer ID (FR- plus 10 or 12 digits) is the link key. The Fayda ID is optional:
+The Farmer ID (FR- plus 10 digits) is the link key. The Fayda ID is optional:
 a FIN is 12 digits, a FAN is 16. No function here talks to the Farmer Registry.
 """
 from __future__ import annotations
@@ -22,7 +22,7 @@ class FarmerReferenceError(ValueError):
 
 
 def normalize_farmer_id(value: object) -> str:
-    if not isinstance(value, str) or not re.fullmatch(r"FR-(?:[0-9]{10}|[0-9]{12})", value.strip()):
+    if not isinstance(value, str) or not re.fullmatch(r"FR-[0-9]{10}", value.strip()):
         raise FarmerReferenceError("FARMER_REFERENCE_INVALID_FARMER_ID")
     return value.strip()
 

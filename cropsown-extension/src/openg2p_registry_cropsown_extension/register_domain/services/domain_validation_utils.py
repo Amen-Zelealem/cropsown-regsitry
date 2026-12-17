@@ -210,6 +210,17 @@ def get_attribute_variants(value, prefix: str = "") -> list[str]:
 
 
 async def resolve_production_season(record: dict, session) -> str | None:
+    """The Production season of the record's Crop record, or None when it cannot be found.
+
+    The sections compare their own Season with it ("Season ... does not match the Production
+    season ..."). None means "no season to compare with", and the section then accepts its row.
+    That includes a read that fails when the platform supplied no session (below): the season
+    check fails open, so a database fault never blocks a save. It is not the only guard: Submit
+    refuses a blank or invalid crop year and season (CropIntakeService._season_problem), and a
+    saved Crop record keeps its season (_validate_immutability_of_season_and_year). A mismatch
+    that was found is always refused. tests/test_season_check_fails_open.py pins both sides.
+    The repository docs and CONTRIBUTING do not ask for the check to fail closed; the OpenG2P
+    docs were not checked."""
     if not isinstance(record, dict):
         return None
 
@@ -243,7 +254,7 @@ async def resolve_production_season(record: dict, session) -> str | None:
         try:
             async with intake_session() as own_session:
                 return await resolve_production_season(enriched, own_session)
-        except Exception:
+        except Exception:  # noqa: BLE001 - fails open on purpose, see the docstring
             return None
 
     submission_id = record.get("submission_id")

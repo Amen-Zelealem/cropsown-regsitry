@@ -9,6 +9,7 @@ from .domain_compute_utils import (
     is_date_in_season,
 )
 
+from .planning_prefill import PLANNING_PREFILL, fill_from_planning
 from .domain_validation_utils import as_float, parse_date, validation_error, field_label
 
 _logger = logging.getLogger("g2p-register-domain-service")
@@ -138,7 +139,9 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
         """Yes to "Is planning record created?": a Planning row with this Land ID exists
         for the same farmer, crop year and season (this intake's own Planning rows, the
         farmer's matching crop records, or the crop record being edited). When neither
-        the intake nor the record can be told, nothing is refused."""
+        the intake nor the record can be told, nothing is refused. The land and crop
+        details the row leaves empty are filled from that Planning row (the one of the
+        same crop when there are several), so they are not entered twice."""
         answer = record.get("is_planning_record_created")
         if not (answer is True or str(answer).strip().lower() in ("true", "yes")):
             return
@@ -149,13 +152,18 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
 
         from .cropsown_intake_validation_service import get_master_records_for_submission
 
+        columns = ", ".join(PLANNING_PREFILL)
+        order = "ORDER BY (commodity = :commodity) DESC NULLS LAST"
+        params = {"land": land_id, "commodity": str(record.get("commodity") or "").strip()}
         record_ids: list[str] = []
         submission_id = record.get("submission_id")
         if submission_id:
             found = (await session.execute(
-                text("SELECT 1 FROM g2p_intake_form_plannings WHERE submission_id = :sid AND TRIM(land_id) = :land LIMIT 1"),
-                {"sid": str(submission_id), "land": land_id})).first()
+                text(f"SELECT {columns} FROM g2p_intake_form_plannings WHERE submission_id = :sid "
+                     f"AND TRIM(land_id) = :land {order} LIMIT 1"),
+                {**params, "sid": str(submission_id)})).mappings().first()
             if found:
+                fill_from_planning(record, found)
                 return
             record_ids, _, _, _ = await get_master_records_for_submission(session, str(submission_id))
         if record.get("link_internal_record_id"):
@@ -164,10 +172,11 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
             return
         if record_ids:
             found = (await session.execute(
-                text("SELECT 1 FROM g2p_register_plannings WHERE link_internal_record_id = ANY(:ids) "
-                     "AND record_status = 'ACTIVE' AND TRIM(land_id) = :land LIMIT 1"),
-                {"ids": record_ids, "land": land_id})).first()
+                text(f"SELECT {columns} FROM g2p_register_plannings WHERE link_internal_record_id = ANY(:ids) "
+                     f"AND record_status = 'ACTIVE' AND TRIM(land_id) = :land {order} LIMIT 1"),
+                {**params, "ids": record_ids})).mappings().first()
             if found:
+                fill_from_planning(record, found)
                 return
         validation_error(
             f"No planning record found for Land ID '{land_id}' for this farmer in this crop year and season. "
@@ -199,24 +208,7 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
     #     if cult_date is None:
     #         return
 
-    #     planned_date = await self._resolve_planning_date(record, session)
-    #     if planned_date is not None and cult_date < planned_date:
-    #         crop_name = record.get("commodity") or ""
-    #         crop_str = f" for Crop '{crop_name}'" if crop_name else ""
-    #         validation_error(
-    #             f"Cultivation date ({cult_date.strftime('%Y-%m-%d')}) cannot be earlier than "
-    #             f"Planned date ({planned_date.strftime('%Y-%m-%d')}) from Crop planning{crop_str}."
-    #         )
 
-    # async def _resolve_planning_date(self, record: dict, session) -> date | None:
-    #     if not session:
-    #         return None
-    #     land_id = str(record.get("land_id") or "").strip()
-    #     commodity = record.get("commodity")
-    #     submission_id = record.get("submission_id")
-    #     link_internal_record_id = record.get("link_internal_record_id")
-    #     internal_record_id = record.get("internal_record_id")
-    #     fayda_fan_id = record.get("fayda_fan_id")
 
     #     if not commodity or not str(commodity).strip():
     #         return None
@@ -226,93 +218,14 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
 
     #     from sqlalchemy import text
 
-    #     if submission_id:
-    #         query = "SELECT planned_date, commodity FROM g2p_intake_form_plannings WHERE submission_id = :sub_id"
-    #         params = {"sub_id": submission_id}
-    #         if land_id:
-    #             query += " AND land_id = :land_id"
-    #             params["land_id"] = land_id
-    #         res = await session.execute(text(query), params)
-    #         rows = res.fetchall()
-    #         for r in rows:
-    #             p_date, p_comm = r[0], r[1]
-    #             if p_comm and any(v.upper() == str(p_comm).strip().upper() for v in comm_variants):
-    #                 if p_date:
-    #                     return parse_date(p_date)
 
-    #     master_ids = set()
-    #     if link_internal_record_id:
-    #         master_ids.add(str(link_internal_record_id))
-    #     if internal_record_id:
-    #         res_root = await session.execute(
-    #             text("SELECT internal_record_id::text FROM g2p_register_crop_sowns WHERE internal_record_id = :rec_id AND record_status = 'ACTIVE'"),
-    #             {"rec_id": str(internal_record_id)}
-    #         )
-    #         if res_root.fetchone():
-    #             master_ids.add(str(internal_record_id))
-    #         else:
-    #             res_child = await session.execute(
-    #                 text("SELECT link_internal_record_id::text FROM g2p_register_cultivations WHERE internal_record_id = :rec_id"),
-    #                 {"rec_id": str(internal_record_id)}
-    #             )
-    #             row_c = res_child.fetchone()
-    #             if row_c and row_c[0]:
-    #                 master_ids.add(str(row_c[0]))
 
     #     crop_year = record.get("crop_year")
     #     prod_season = record.get("production_season")
 
-    #     if submission_id and (not fayda_fan_id or not crop_year or not prod_season):
-    #         res_f = await session.execute(
-    #             text("SELECT fayda_fan_id, crop_year, production_season FROM g2p_intake_form_crop_sowns WHERE submission_id = :sub_id"),
-    #             {"sub_id": submission_id}
-    #         )
-    #         f_row = res_f.fetchone()
-    #         if f_row:
-    #             fayda_fan_id = fayda_fan_id or f_row[0]
-    #             crop_year = crop_year or f_row[1]
-    #             prod_season = prod_season or f_row[2]
 
-    #     if fayda_fan_id:
-    #         query_m = "SELECT internal_record_id::text, crop_year, production_season FROM g2p_register_crop_sowns WHERE fayda_fan_id = :fayda AND record_status = 'ACTIVE'"
-    #         params_m = {"fayda": str(fayda_fan_id).strip()}
-    #         if crop_year:
-    #             query_m += " AND crop_year = :c_year"
-    #             params_m["c_year"] = str(crop_year).strip()
-    #         res_m = await session.execute(text(query_m), params_m)
-    #         for r in res_m.fetchall():
-    #             r_id, r_year, r_season = r[0], r[1], r[2]
-    #             if prod_season and r_season:
-    #                 p_clean = str(prod_season).replace("CROP_SEASON_", "").strip().upper()
-    #                 r_clean = str(r_season).replace("CROP_SEASON_", "").strip().upper()
-    #                 if p_clean == r_clean:
-    #                     master_ids.add(str(r_id))
-    #             else:
-    #                 master_ids.add(str(r_id))
 
-    #     if master_ids:
-    #         query = "SELECT planned_date, commodity FROM g2p_register_plannings WHERE link_internal_record_id = ANY(:m_ids) AND record_status = 'ACTIVE'"
-    #         params = {"m_ids": list(master_ids)}
-    #         if land_id:
-    #             query += " AND land_id = :land_id"
-    #             params["land_id"] = land_id
-    #         res = await session.execute(text(query), params)
-    #         rows = res.fetchall()
-    #         for r in rows:
-    #             p_date, p_comm = r[0], r[1]
-    #             if p_comm and any(v.upper() == str(p_comm).strip().upper() for v in comm_variants):
-    #                 if p_date:
-    #                     return parse_date(p_date)
 
-    #     if land_id:
-    #         query = "SELECT planned_date, commodity FROM g2p_register_plannings WHERE land_id = :land_id AND record_status = 'ACTIVE' ORDER BY created_at DESC"
-    #         res = await session.execute(text(query), {"land_id": land_id})
-    #         rows = res.fetchall()
-    #         for r in rows:
-    #             p_date, p_comm = r[0], r[1]
-    #             if p_comm and any(v.upper() == str(p_comm).strip().upper() for v in comm_variants):
-    #                 if p_date:
-    #                     return parse_date(p_date)
 
     #     return None
 

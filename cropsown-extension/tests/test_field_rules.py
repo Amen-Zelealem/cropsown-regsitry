@@ -84,13 +84,13 @@ def test_all_domain_date_columns_are_checked_without_becoming_required():
 
 def test_fan_fin_and_farmer_ids_normalize_without_cross_kind_conversion():
     row = {
-        "farmer_id": " FR-000000000001 ",
+        "farmer_id": " FR-0000000001 ",
         "fayda_fin": " 001234567890 ",
         "fayda_fan_id": "0000 0000 0000 0001",
     }
     assert rules.clean_records([row]) == []
     assert row == {
-        "farmer_id": "FR-000000000001",
+        "farmer_id": "FR-0000000001",
         "fayda_fin": "001234567890",
         "fayda_fan_id": "0000000000000001",
     }
@@ -188,7 +188,7 @@ def test_identity_section_needs_the_farmer_id_and_one_fayda_id():
     for problem in rules.clean_records([dict(empty)]):
         assert rules.explain(problem).startswith(("Farmer ID:", "Fayda ID:"))
     for fayda in ({"fayda_fin": "001234567890"}, {"fayda_fan_id": "0000000000000001"}):
-        record = {**empty, "farmer_id": "FR-000000000001", **fayda}
+        record = {**empty, "farmer_id": "FR-0000000001", **fayda}
         assert rules.identity_issues(record) == []
 
 
@@ -207,16 +207,16 @@ def test_identity_rule_skips_records_without_the_identity_fields():
 )
 def test_farmer_lookup_stores_the_one_fayda_id_as_fan_or_fin_by_length(typed, fan, fin):
     for prefix in ("", "register."):
-        record = {prefix + "farmer_id": "FR-000000000001", prefix + "fayda_id": typed}
+        record = {prefix + "farmer_id": "FR-0000000001", prefix + "fayda_id": typed}
         assert rules.clean_records([record]) == []
         assert prefix + "fayda_id" not in record
         assert record[prefix + "fayda_fan_id"] == fan
         assert record[prefix + "fayda_fin"] == fin
 
 
-@pytest.mark.parametrize("typed", ["12345", "00123456789012345", "FR-000000000001", "١٢٣٤٥٦٧٨٩٠١٢", 1234567890123456])
+@pytest.mark.parametrize("typed", ["12345", "00123456789012345", "FR-0000000001", "١٢٣٤٥٦٧٨٩٠١٢", 1234567890123456])
 def test_farmer_lookup_refuses_a_fayda_id_that_is_neither_fan_nor_fin(typed):
-    record = {"farmer_id": "FR-000000000001", "fayda_id": typed}
+    record = {"farmer_id": "FR-0000000001", "fayda_id": typed}
     problems = rules.clean_records([record])
     assert [problem.key for problem in problems] == ["validation_rule_fayda_id_format"]
     message = rules.explain(problems[0])
@@ -227,7 +227,7 @@ def test_farmer_lookup_refuses_a_fayda_id_that_is_neither_fan_nor_fin(typed):
 @pytest.mark.parametrize("blank", ["", "  ", None])
 def test_a_blank_fayda_box_clears_the_stored_fan_and_fin(blank):
     for prefix in ("", "register."):
-        record = {prefix + "farmer_id": "FR-000000000001", prefix + "fayda_id": blank}
+        record = {prefix + "farmer_id": "FR-0000000001", prefix + "fayda_id": blank}
         assert rules.clean_records([record]) == []
         assert record[prefix + "fayda_fan_id"] is None and record[prefix + "fayda_fin"] is None
 

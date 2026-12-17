@@ -27,7 +27,7 @@ class G2PCultivation:
     plot_category: Mapped[str] = mapped_column(String, nullable=True)         # Attribute lookup (PLOT_CATEGORY)
     land_area: Mapped[float] = mapped_column(Numeric, nullable=True)
     # Yes: the land details are in this farmer's Planning row of the same Land ID
-    # (checked on save); No: they are entered here (zz-oan/97f_cultivation_land_details.sql).
+    # (checked on save); No: they are entered here.
     is_planning_record_created: Mapped[bool] = mapped_column(Boolean, nullable=True)
     region: Mapped[str] = mapped_column(String, nullable=True)
     zone: Mapped[str] = mapped_column(String, nullable=True)
@@ -105,17 +105,6 @@ class G2PRegisterHistoryCultivation(G2PRegisterHistory, G2PCultivation):
 class G2PIntakeFormCultivation(G2PIntakeForm, G2PRegister, G2PCultivation):
     __tablename__ = "g2p_intake_form_cultivations"
     __table_args__ = {"extend_existing": True}
-
-    async def get_link_internal_record_id(self, session):
-        from .crop_sown import G2PIntakeFormCropSown
-        result = await session.execute(
-            select(G2PIntakeFormCropSown).where(
-                G2PIntakeFormCropSown.submission_id == self.submission_id
-            )
-        )
-        crop_sown = result.scalars().first()
-        if crop_sown:
-            self.link_internal_record_id = crop_sown.internal_record_id
 
     def get_search_text_fields(self) -> str:
         """Return cultivation / land preparation fields used to build search_text."""

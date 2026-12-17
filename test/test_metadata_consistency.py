@@ -12,8 +12,12 @@ The model's columns are read from source with ast, without importing it:
 
 import ast
 import re
+import sys
 from functools import cache
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "cropsown-extension/tests"))
+import seed_rows  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 EXT = ROOT / "cropsown-extension/src/openg2p_registry_cropsown_extension"
@@ -67,11 +71,22 @@ def test_core_columns_follow_the_platform_pin():
 
 def test_model_source_yields_every_register():
     registers, tables = models()
-    definitions = set(re.findall(r"\('[0-9a-f-]+','([A-Za-z]+)'", "".join(
-        (EXT / "meta_data/register-metadata" / name).read_text()
-        for name in ("g2p_register_definitions.sql", "zz_farmer_register.sql"))))
+    definitions = {r["register_mnemonic"] for r in seed_rows.rows("g2p_register_definitions")}
     assert set(registers) == definitions == {
         "Farmer", "CropSown", "Planning", "Cultivation", "Sowing", "Production", "Harvest", "Infestation",
         "Cluster", "CultivationCluster"}
     assert {"g2p_register_farmers", "g2p_register_harvests"} <= set(tables)
     assert {"internal_record_id", "fayda_fan_id", "latitude", "search_text"} <= columns("Farmer")
+
+
+
+def test_active_response_templates_are_seeded():
+    documents = {row["document_id"]: row for row in seed_rows.rows("g2p_registry_documents")}
+    for model in seed_rows.rows("data_models"):
+        document_id = model["response_template_document_id"]
+        if not model["is_active"] or document_id is None:
+            continue
+        assert document_id in documents, f'{model["data_model_mnemonic"]} references missing document {document_id}'
+        document = documents[document_id]
+        assert document["bucket"] == "templates"
+        assert (EXT / "templates" / document["document_store_id"]).is_file()

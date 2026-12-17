@@ -9,13 +9,14 @@ from types import SimpleNamespace
 
 import pytest
 from jinja2 import Environment
+from seed_rows import rows
 
 PACKAGE = Path(__file__).resolve().parents[1] / "src/openg2p_registry_cropsown_extension"
 
 REFERENCE = {
     "farmer_id": "FR-8137503625", "fan": "0000202611240001", "fin": None, "first_name": "Abebe",
     "middle_name": "Kebede", "last_name": "Tadesse", "gender": "Female", "birth_date": "1985-03-15",
-    "language_spoken": "Amharic", "first_name_amh": "አበበ", "marital_status": "single", "disabled": False,
+    "language_spoken": "Amharic", "first_name_amh": "አበበ", "marital_status": "SINGLE", "disabled": False,
     "income_sources": ["crop", "livestock"], "mobile_number": "912345678", "email": None,
     "latitude": 9.0054, "geo_lowest_level_value_id": "ET14010101", "geo_code_hierarchy_json": {"l0": "ET"},
 }
@@ -41,6 +42,19 @@ def test_the_answer_fills_the_farmer_sections():
     assert sections["cs_farmer_location"][0]["geo_lowest_level_value_id"] == "ET14010101"
 
 
+def test_the_identity_section_carries_the_marital_status_code():
+    # An update of a known farmer is a change request on the identity section only, so the code the Farmer
+    # Registry holds (its MARITAL_STATUS list) travels there, and the section shows it as a word.
+    assert render(REFERENCE)["cs_farmer_identity"][0]["marital_status"] == "SINGLE"
+    section = [r for r in rows("g2p_register_sections") if r["section_id"] == "cropsown_farmer_identity_section_01"][0]
+    (widget,) = [w for p in json.loads(section["section_ui_schema"])["panels"] for q in p["panels"]
+                 for w in q["widgets"] if w["widget-id"] == "marital_status"]
+    assert widget["widget-data-path"].endswith(".marital_status")
+    assert {o["value"]: o["label"] for o in widget["widget-data-source"]["options"]} == {
+        "SINGLE": "Single", "MARRIED": "Married", "WIDOWED": "Widowed", "DIVORCED": "Divorced",
+        "SEPARATED": "Separated", "UNKNOWN": "Unknown"}
+
+
 def test_a_value_the_answer_lacks_is_left_out_but_false_is_kept():
     sections = render(REFERENCE)
     assert "fayda_fin" not in sections["cs_farmer_identity"][0]
@@ -54,15 +68,18 @@ def test_a_farmer_with_only_an_id_still_renders():
     assert all(rows == [{}] for name, rows in sections.items() if name != "cs_farmer_identity")
 
 
-def test_seed_files_name_the_template_the_form_and_the_policy():
-    seed = (PACKAGE / "meta_data/zz-oan/97v_farmer_from_registry_search.sql").read_text(encoding="utf-8")
-    update = (PACKAGE / "meta_data/zz-oan/97w_farmer_update_from_registry.sql").read_text(encoding="utf-8")
-    policies = (PACKAGE / "awe_meta_data/60_farmer_from_registry_auto_approve.sql").read_text(encoding="utf-8")
-    assert "crop_farmer_search_response_intake.j2" in seed
-    assert "registry.intake_form.cropsown-farmer.auto-approve" in seed and "registry.intake_form.cropsown-farmer.auto-approve" in policies
-    assert "registry.change_request.cropsown-farmer.verified-update-skips-review" in update and "registry.change_request.cropsown-farmer.verified-update-skips-review" in policies
-    # one binding per scope: the update seed repoints the identity section's existing binding, adding none
-    assert "INSERT INTO \"public\".\"g2p_registry_awe_policy_configurations\"" not in update and "d7114c08-d44a-5977-a6b7-e3ca91ad582d" in update
+def test_seeded_rows_name_the_template_the_form_and_the_policy():
+    documents = str(rows("g2p_registry_documents")) + str(rows("incoming_templates"))
+    assert "crop_farmer_search_response_intake" in documents
+    bindings = rows("g2p_registry_awe_policy_configurations")
+    keys = [r["policy_key"] for r in bindings]
+    approvals = (PACKAGE / "awe_meta_data/60_farmer_from_registry_auto_approve.sql").read_text(encoding="utf-8")
+    for key in ("registry.intake_form.cropsown-farmer.auto-approve",
+                "registry.change_request.cropsown-farmer.verified-update-skips-review"):
+        assert key in keys and key in approvals
+    # One binding per scope: the identity section's existing binding carries the verified-update policy.
+    (binding,) = [r for r in bindings if r["awe_policy_config_id"] == "d7114c08-d44a-5977-a6b7-e3ca91ad582d"]
+    assert binding["policy_key"] == "registry.change_request.cropsown-farmer.verified-update-skips-review"
 
 
 class FakeClient:
@@ -111,13 +128,12 @@ def test_without_the_url_the_feature_is_off(monkeypatch):
 
 
 def test_the_profile_notice_goes_through_the_same_form_template_and_identity_section():
-    notice = (PACKAGE / "meta_data/zz-oan/97x_farmer_profile_notice.sql").read_text(encoding="utf-8")
-    assert "farmer-registry[.]farmer-profile[.]v1" in notice
-    assert "farmer_registry_search_response_form" in notice            # ADD: the same intake form
-    assert "cropsown_farmer_identity_section_01" in notice             # UPDATE: the same section
-    assert "crop_farmer_search_response_intake_document" in notice     # the same template
-    assert "$.body.message.payload.farmer_reference.farmer_id" in notice and "G2PPassThroughEnricherService" in notice
-    assert "awe_policy_configurations" not in notice                   # approval stays with 97v and 97w
+    seeded = str(rows("data_models")) + str(rows("incoming_model_semantic_patterns")) + str(rows("incoming_templates")) \
+        + str(rows("incoming_model_register_semantic_patterns")) + str(rows("incoming_model_key_paths"))
+    for expected in ("farmer-registry[.]farmer-profile[.]v1", "farmer_registry_search_response_form",
+                     "cropsown_farmer_identity_section_01", "crop_farmer_search_response_intake_document",
+                     "$.body.message.payload.farmer_reference.farmer_id", "G2PPassThroughEnricherService"):
+        assert expected in seeded, expected
 
 
 class _Gate:
@@ -154,3 +170,41 @@ def test_the_gate_lets_a_farmer_through_whose_ids_agree_and_refuses_one_whose_id
     assert gate.run("0012 3456 7890 1234", None) is None and gate.run(None, None) is None
     assert "does not belong to farmer FR-0123456789" in gate.run("9999999999999999", None)
     assert gate.asked == []
+
+
+class _Lookup:
+    def __init__(self, outcome):
+        self.outcome = outcome
+
+    async def lookup(self, farmer_id, uid=None, *, fin=None):
+        if isinstance(self.outcome, Exception):
+            raise self.outcome
+        return self.outcome
+
+
+def _identity_problem(monkeypatch, outcome, *ids):
+    from openg2p_registry_cropsown_extension.farmer_reference import request
+    monkeypatch.setattr(request, "configured_lookup", lambda: _Lookup(outcome))
+    return asyncio.run(request.registry_identity_problem("FR-0123456789", *ids))
+
+
+from openg2p_registry_cropsown_extension.farmer_reference.profile import FarmerReferenceError  # noqa: E402
+
+
+def test_a_fayda_id_the_farmer_registry_says_is_not_the_farmers_is_a_sentence_at_submit(monkeypatch):
+    mismatch = FarmerReferenceError("FARMER_REFERENCE_IDENTITY_MISMATCH")
+    text = _identity_problem(monkeypatch, mismatch, None, "123456789012")
+    assert "belong to different farmers" in text and "FR-0123456789" in text
+
+
+@pytest.mark.parametrize("code", ["FARMER_REFERENCE_NOT_FOUND", "FARMER_REFERENCE_LOOKUP_UNAVAILABLE",
+                                  "FARMER_REFERENCE_LOOKUP_CONFIGURATION_REQUIRED"])
+def test_a_farmer_the_registry_has_not_got_or_cannot_answer_for_is_left_to_the_approval_check(monkeypatch, code):
+    assert _identity_problem(monkeypatch, FarmerReferenceError(code), None, "123456789012") is None
+
+
+def test_a_matching_fayda_id_passes_and_no_fayda_id_asks_nothing(monkeypatch):
+    assert _identity_problem(monkeypatch, object(), None, "123456789012") is None
+    from openg2p_registry_cropsown_extension.farmer_reference import request
+    monkeypatch.setattr(request, "configured_lookup", lambda: pytest.fail("asked without a Fayda ID"))
+    assert asyncio.run(request.registry_identity_problem("FR-0123456789", None, None)) is None

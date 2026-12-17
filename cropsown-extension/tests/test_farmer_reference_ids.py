@@ -4,7 +4,7 @@ import pytest
 from openg2p_registry_cropsown_extension.farmer_reference import profile
 from openg2p_registry_cropsown_extension.farmer_reference.profile import FarmerReferenceError
 
-FARMER10, FARMER12 = "FR-0123456789", "FR-012345678901"
+FARMER10, FARMER12 = "FR-0123456789", "FR-2345678901"
 FIN, FAN = "001234567890", "0012345678901234"
 
 

@@ -53,17 +53,6 @@ class G2PIntakeFormProduction(G2PIntakeForm, G2PRegister, G2PProduction):
     __tablename__ = "g2p_intake_form_productions"
     __table_args__ = {"extend_existing": True}
 
-    async def get_link_internal_record_id(self, session):
-        from .crop_sown import G2PIntakeFormCropSown
-        result = await session.execute(
-            select(G2PIntakeFormCropSown).where(
-                G2PIntakeFormCropSown.submission_id == self.submission_id
-            )
-        )
-        crop_sown = result.scalars().first()
-        if crop_sown:
-            self.link_internal_record_id = crop_sown.internal_record_id
-
     def get_search_text_fields(self) -> str:
         """Return crop production fields used to build search_text."""
         return G2PRegisterDomainServiceProduction().construct_search_text(self.to_dict())

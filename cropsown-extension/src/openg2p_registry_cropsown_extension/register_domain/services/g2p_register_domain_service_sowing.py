@@ -136,55 +136,15 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
     #     prod_season = record.get("production_season")
     #     submission_id = record.get("submission_id")
 
-    #     if session and submission_id:
-    #         if not fayda_fan_id or not crop_year or not prod_season:
-    #             from sqlalchemy import text
-    #             res_hdr = await session.execute(
-    #                 text("SELECT fayda_fan_id, crop_year, production_season FROM g2p_intake_form_crop_sowns WHERE submission_id = :sub_id"),
-    #                 {"sub_id": submission_id}
-    #             )
-    #             row_hdr = res_hdr.fetchone()
-    #             if row_hdr:
-    #                 fayda_fan_id = fayda_fan_id or row_hdr[0]
-    #                 crop_year = crop_year or row_hdr[1]
-    #                 prod_season = prod_season or row_hdr[2]
 
     #     if not fayda_fan_id:
     #         return
 
-    #     from sqlalchemy import text
-    #     query = (
-    #         "SELECT internal_record_id::text, crop_year, production_season "
-    #         "FROM g2p_register_crop_sowns "
-    #         "WHERE fayda_fan_id = :fayda AND record_status = 'ACTIVE'"
-    #     )
-    #     params = {"fayda": str(fayda_fan_id).strip()}
-    #     if crop_year:
-    #         query += " AND crop_year = :c_year"
-    #         params["c_year"] = str(crop_year).strip()
 
     #     res = await session.execute(text(query), params)
     #     rows = res.fetchall()
 
-    #     matched = False
-    #     if prod_season:
-    #         p_clean = str(prod_season).replace("CROP_SEASON_", "").strip().upper()
-    #         for r in rows:
-    #             r_season = r[2]
-    #             r_clean = str(r_season or "").replace("CROP_SEASON_", "").strip().upper()
-    #             if p_clean == r_clean:
-    #                 matched = True
-    #                 break
-    #     elif len(rows) > 0:
-    #         matched = True
 
-    #     if not matched:
-    #         year_str = f" in Crop Year '{crop_year}'" if crop_year else ""
-    #         season_str = f" and Season '{prod_season}'" if prod_season else ""
-    #         validation_error(
-    #             f"No existing crop sown record found for Fayda ID '{fayda_fan_id}'{year_str}{season_str}. "
-    #             f"Sowing cannot create a new crop sown record. Please ensure a Cultivation/crop sown record already exists for this Farmer identity."
-    #         )
 
     async def _validate_sowing_after_cultivation(self, record: dict, session) -> None:
         sowing_date = parse_date(record.get("sowing_date"))

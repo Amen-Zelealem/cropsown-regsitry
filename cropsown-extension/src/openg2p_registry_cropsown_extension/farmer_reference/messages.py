@@ -11,14 +11,14 @@ _CHECK_IDS = "Check the Farmer ID and Fayda ID against the farmer's Farmer Regis
 _REGISTER_FIRST = ("If the farmer is not registered yet, register them in the Farmer Registry first; "
                    "this intake can be submitted once that registration is approved")
 _TRY_AGAIN = "Nothing was submitted. Try again in a few minutes; if it keeps failing, tell the administrator"
-_FARMER_ID = "Farmer ID: enter the farmer's Farmer Registry ID (FR- followed by 10 or 12 digits)"
+_FARMER_ID = "Farmer ID: enter the farmer's Farmer Registry ID (FR- followed by 10 digits)"
 _DIFFERENT_FARMERS = ("The Farmer ID and Fayda ID belong to different farmers in the Farmer Registry ({ids}). "
                       + _CHECK_IDS)
 
 MESSAGES = {
     "FARMER_REFERENCE_FARMER_ID_REQUIRED": _FARMER_ID,
     "FARMER_REFERENCE_INVALID_FARMER_ID":
-        "Farmer ID: enter FR- followed by exactly 10 or 12 digits, preserving leading zeroes",
+        "Farmer ID: enter FR- followed by exactly 10 digits, preserving leading zeroes",
     "FARMER_REFERENCE_INVALID_UID":
         "Fayda FAN: enter exactly 16 digits, or enter the 12-digit FIN instead",
     "FARMER_REFERENCE_NOT_FOUND":

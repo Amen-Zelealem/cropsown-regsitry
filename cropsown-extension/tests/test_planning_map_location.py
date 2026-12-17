@@ -1,43 +1,28 @@
 """Crop planning rows take their position from a map instead of a typed GPS coordinate.
 
-The overlay replaces the Planning table's GPS coordinate column with Map location,
+The Planning table has, in place of a GPS coordinate column, with Map location,
 Latitude and Longitude; the map fills the row's Latitude, Longitude, Region, Zone and
 Woreda (GeoPointWidget table-row mode). gps_coordinate stays in the database.
 """
 import json
 from pathlib import Path
+from seed_rows import sections, widgets
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = ROOT / "cropsown-extension/src/openg2p_registry_cropsown_extension"
-ZZ_OAN = PACKAGE / "meta_data/zz-oan"
-OVERLAY = ZZ_OAN / "97c_planning_map_location.sql"
 WIDGETS = ROOT / "ui/staff-ui/overrides/src/oan/widgets"
 
 
-def test_only_the_planning_table_swaps_gps_for_the_map():
-    sql = OVERLAY.read_text(encoding="utf-8")
-    assert "WHERE \"section_id\" = 'cropsown_planning_details_section_01'" in sql
-    for other in ("cropsown_cluster_details_section_01", "cropsown_cultivation_cluster_details_section_01",
-                  "cropsown_cropsown_location_section_03"):
-        assert other not in sql
-    # the land map after Kebele (Land details), the crop map after Expected yield (Crop planned inputs)
-    assert "IF col->>'column-key' = 'kebele' THEN" in sql and "ELSIF col->>'column-key' = 'expected_yield' THEN" in sql
-    assert sql.count("'column-group', 'Land details'") == 3 and sql.count("'column-group', 'Crop planned inputs'") == 3
-    assert "'oan-row-paths', jsonb_build_object('latitude', 'crop_latitude', 'longitude', 'crop_longitude')" in sql
-    assert sql.count("'levels'") == 1  # only the land map fills Region, Zone and Woreda
-    for key in ("'map_location'", "'latitude'", "'longitude'", "'oan-geo-point'", "'oan-row-paths'"):
-        assert key in sql
-    assert "'l1', 'region', 'l2', 'zone', 'l3', 'woreda', 'l4', 'kebele'" in sql
-    assert "'column-visible-in-table', false" in sql
-    # typed in the row's own columns, not in boxes of the map
-    assert "'Latitude', 'widget-readonly', false" in sql and "'Longitude', 'widget-readonly', false" in sql
-
-
-def test_the_overlay_runs_after_the_cascade_and_before_the_dates():
-    names = sorted(p.name for p in ZZ_OAN.glob("*.sql"))
-    assert names[-1] == "98_ethiopian_dates.sql"
-    assert names.index(OVERLAY.name) > names.index("97b_cascading_location.sql")
-    assert len({n.split("_")[0] for n in names}) == len(names)
+def test_the_planning_table_takes_its_position_from_the_map():
+    columns = {w["column-key"]: w for w in widgets(sections()["cropsown_planning_details_section_01"])
+               if "column-key" in w}
+    assert "gps_coordinate" not in columns
+    for key in ("map_location", "latitude", "longitude", "crop_latitude", "crop_longitude"):
+        assert key in columns, key
+    assert columns["map_location"]["widget"] == "oan-geo-point"
+    assert not columns["latitude"].get("widget-readonly") and not columns["longitude"].get("widget-readonly")
+    for other in ("cropsown_cluster_details_section_01", "cropsown_cultivation_cluster_details_section_01"):
+        assert "oan-row-paths" not in str(sections()[other]), other
 
 
 def test_the_planning_model_keeps_gps_and_adds_latitude_and_longitude():

@@ -6,11 +6,19 @@ the git log and the pull requests.
 
 ## [Unreleased]
 
+### Removed
+
+- Staff-role approver rules: approvals name `alex.carter` then `nina.patel`, plus `admin`, as OpenG2P's reference setup names users.
+
 ### Added
 
+- A production release from `main`: `ci/deploy/oan-chart-prod.json` pins the staging rc UAT ran with ATI's values from
+  oan-helm `environments/ati`, and the operator actions `prod-dry-run` and `prod-deploy` on `main` deploy it to ATI
+  (`ci/pipelines/prod.groovy`, `ci/deploy/deploy-prod.sh`): `--atomic`, a database backup reference required, and only
+  from the pinned version or one listed in `upgradeFrom`. Rollback runbook: `docs/prod-rollback.md`. Guard:
+  `test/test_prod_pin.py`.
 - An infestation row can name several diseases: Disease type is a list of CROP_DISEASE codes (a jsonb column, a multi-select on the
-  form, a select_multiple question on the Sowing ODK form, semicolon separated in file import). Existing text columns are
-  converted by `native_schema_compat.sql`.
+  form, a select_multiple question on the Sowing ODK form, semicolon separated in file import).
 - Staff portal roles approve through the workflow engine: Data Validator (change requests) or Intake Validator
   (intake) at stage 1 and Data Supervisor at stage 2, as AWE role rules on the staff portal client
   (`awe_meta_data/70_staff_role_approvers.sql`). Before, only the named officers and `admin` were ever assigned an
@@ -28,6 +36,9 @@ the git log and the pull requests.
 
 ### Changed
 
+- Amharic translations for every field label on the registers, intake forms and popups (about 250 labels, plus Harvest, Sowing
+  and Other that stayed English). With the portal in Amharic, Planning and Submission no longer show English labels.
+  Afaan Oromoo and Tigrinya still need translated labels from native speakers.
 - Land ID and Land ID (cluster) are plain text with no enforced format; only a value of spaces alone is refused
   (#317).
 - Sowing date and Date of observation may be future dates (#317).

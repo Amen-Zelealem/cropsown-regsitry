@@ -1,27 +1,15 @@
 """Sowing rows: Season (Independent) and Season (cluster) (Clustered) are required while
 they are shown, by a `require` rule with the column's own show condition."""
-from pathlib import Path
-
 from openg2p_registry_cropsown_extension.required_fields import widget_state
+from seed_rows import sections, widgets
 
-ZZ_OAN = (Path(__file__).resolve().parents[1]
-          / "src/openg2p_registry_cropsown_extension/meta_data/zz-oan")
-OVERLAY = ZZ_OAN / "97p_sowing_season_required.sql"
-
-
-def test_the_overlay_adds_a_require_rule_to_the_two_sowing_seasons_only():
-    sql = OVERLAY.read_text(encoding="utf-8")
-    assert "IF node->>'column-key' IN ('season', 'cluster_season') THEN" in sql
-    assert "jsonb_build_object('action', 'require', 'condition', show_rule)" in sql
-    assert "WHERE \"section_id\" = 'cropsown_sowing_details_section_01';" in sql
-    assert "widget-required" not in sql.split("CREATE OR REPLACE FUNCTION")[1].split("$$;")[0]
-    assert "RAISE EXCEPTION 'Sowing Season / Season (cluster) are not required while shown'" in sql
-
-
-def test_the_overlay_sorts_after_the_cluster_status_list_and_before_the_dates():
-    names = sorted(p.name for p in ZZ_OAN.glob("*.sql"))
-    assert names.index("97k_cluster_status_list.sql") < names.index(OVERLAY.name) < names.index("98_ethiopian_dates.sql")
-    assert len({n.split("_")[0] for n in names}) == len(names)
+def test_the_two_sowing_season_columns_are_required_while_shown():
+    found = {w["column-key"]: w for w in widgets(sections()["cropsown_sowing_details_section_01"])
+             if w.get("column-key") in ("season", "cluster_season")}
+    assert set(found) == {"season", "cluster_season"}
+    for node in found.values():
+        rules = {a["action"]: a["condition"] for a in node["widget-data-options"]["actions"]}
+        assert rules["require"] == rules["show"]
 
 
 def column(value):

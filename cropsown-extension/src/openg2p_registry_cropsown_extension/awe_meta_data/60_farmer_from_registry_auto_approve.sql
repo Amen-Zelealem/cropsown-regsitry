@@ -1,10 +1,10 @@
 -- Intake policy for a Farmer taken from the Farmer registry's search answer: no human review.
 -- The answer is already signed by the Farmer registry, consent-filtered and checked against the Crop
 -- registry's partner list before it reaches the pipeline, so the intake is approved by the workflow engine
--- itself. The one stage carries a skip_if rule that is always true; when every stage is skipped the engine
+-- itself. Both stages carry a skip_if rule that is always true; when every stage is skipped the engine
 -- approves the request ("all_stages_skipped") and sends the usual request_approved callback.
 -- To require a person again, point the form's binding in
--- meta_data/zz-oan/97v_farmer_from_registry_search.sql at registry.intake_form.cropsown.default.
+-- meta_data/register-metadata at registry.intake_form.cropsown.default.
 INSERT INTO public.approval_policy (id,policy_key,version,name,description,status,artifact_type,created_by,forbid_self_approval,forbid_repeat_approvers,created_at,updated_at) VALUES
 ('f40b82fd-978c-5a3e-945c-93cdd7ce5af3','registry.intake_form.cropsown-farmer.auto-approve',1,'Farmer from Farmer registry - auto approve','Intake of a Farmer the Farmer registry answered for; approved without review','active','registry.intake_form','seed',FALSE,FALSE,NOW(),NOW())
 ON CONFLICT (policy_key,version) DO NOTHING;
@@ -12,7 +12,8 @@ ON CONFLICT (policy_key,version) DO NOTHING;
 INSERT INTO public.approval_stage (id,policy_id,stage_order,name,mode,mode_value,sla_hours,parallel_group,skip_if,on_empty,on_breach,escalation_rules_json,created_at,updated_at)
 SELECT v.id,p.id,v.stage_order,v.name,'any-n',1,CAST(NULL AS integer),CAST(NULL AS integer),CAST('{"==": [1, 1]}' AS json),'block',CAST(NULL AS integer),'null',NOW(),NOW()
 FROM (VALUES
-('9baf48e3-ea21-5d17-b288-4dcb333d9632','registry.intake_form.cropsown-farmer.auto-approve',1,'Auto approval')) AS v(id,policy_key,stage_order,name)
+('9baf48e3-ea21-5d17-b288-4dcb333d9632','registry.intake_form.cropsown-farmer.auto-approve',1,'Auto approval'),
+('f04eb1d0-c0ca-52e1-8a20-782d17a1d564','registry.intake_form.cropsown-farmer.auto-approve',2,'Second approval')) AS v(id,policy_key,stage_order,name)
 JOIN public.approval_policy p ON p.policy_key=v.policy_key AND p.version=1
 WHERE NOT EXISTS (SELECT 1 FROM public.approval_stage s WHERE s.policy_id=p.id AND s.stage_order=v.stage_order)
 ON CONFLICT (id) DO NOTHING;
@@ -20,7 +21,8 @@ ON CONFLICT (id) DO NOTHING;
 INSERT INTO public.approver_rule (id,stage_id,rule_type,rule_value,kind,required,created_at,updated_at)
 SELECT v.id,s.id,'user',v.rule_value::json,'approver',FALSE,NOW(),NOW()
 FROM (VALUES
-('7704e7c6-ef00-5b19-8519-f8071f8cd72e','registry.intake_form.cropsown-farmer.auto-approve',1,'{"user_id": "admin"}')) AS v(id,policy_key,stage_order,rule_value)
+('7704e7c6-ef00-5b19-8519-f8071f8cd72e','registry.intake_form.cropsown-farmer.auto-approve',1,'{"user_id": "admin"}'),
+('c7ca0269-28f4-504e-847b-261cc49b5480','registry.intake_form.cropsown-farmer.auto-approve',2,'{"user_id": "admin"}')) AS v(id,policy_key,stage_order,rule_value)
 JOIN public.approval_policy p ON p.policy_key=v.policy_key AND p.version=1
 JOIN public.approval_stage s ON s.policy_id=p.id AND s.stage_order=v.stage_order
 WHERE NOT EXISTS (SELECT 1 FROM public.approver_rule r WHERE r.stage_id=s.id AND r.rule_type='user' AND r.rule_value::text=v.rule_value)
@@ -33,7 +35,7 @@ ON CONFLICT (id) DO NOTHING;
 -- approves the request itself ("all_stages_skipped") and sends the usual
 -- request_approved callback. An ADD, or anything unverified, is never skipped.
 --
--- The identity section's binding (meta_data/zz-oan/97w_farmer_update_from_registry.sql) names it. The pipeline
+-- The identity section's binding names it. The pipeline
 -- supplies change_type and source (pipeline_change_request.py): source is "farmer-registry" only for a message
 -- signed by the Farmer Registry's own key (partner PARTNER_FARMER_REGISTRY). A staff edit, or a notice the
 -- connector signed itself, has no such source and still goes to the two officer stages.

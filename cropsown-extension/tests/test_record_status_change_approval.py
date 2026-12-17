@@ -42,11 +42,11 @@ def change_request(section_id):
                            change_request_id="cr-1", submission_id=None)
 
 
-RECORD = SimpleNamespace(internal_record_id="record-1", farmer_id="FR-000000000001",
-                         crop_year="2026", record_name="FR-000000000001", functional_record_id="REG/S1/2026/71870",
+RECORD = SimpleNamespace(internal_record_id="record-1", farmer_id="FR-0000000001",
+                         crop_year="2026", record_name="FR-0000000001", functional_record_id="REG/S1/2026/71870",
                          created_by="Nina Patel", created_at=datetime(2026, 10, 30, 10, 21, 49, 271780))
 # What the header widget sends: the status and its reason, and the header's other values unchanged.
-ECHO = {"internal_record_id": "record-1", "edit_action": "UPDATE", "record_name": "FR-000000000001",
+ECHO = {"internal_record_id": "record-1", "edit_action": "UPDATE", "record_name": "FR-0000000001",
         "functional_record_id": "REG/S1/2026/71870", "created_by": "Nina Patel",
         "created_at": "2026-10-30T10:21:49.271780", "last_approved_at": "2026-10-30T10:24:25.262330",
         "last_approved_by": "Nina Patel"}
@@ -131,3 +131,19 @@ def test_closing_a_record_moves_no_lifecycle_stage():
     session = SimpleNamespace(get=AsyncMock(side_effect=AssertionError("record read")))
     asyncio.run(service.post_approve(change_request("cropsown_record_header"), session))
     session.get.assert_not_awaited()
+
+
+def test_the_one_record_rule_is_per_farmer_year_and_season():
+    """A farmer may hold one active record per season of a year (REG/S1.., REG/S2..)."""
+    from openg2p_registry_cropsown_extension.register_domain import models
+
+    record = SimpleNamespace(internal_record_id="record-1", farmer_id="FR-0000000001", crop_year="2026",
+                             production_season="SEASON_MEHER")
+    asked = []
+
+    async def execute(statement):
+        asked.append(statement.compile(compile_kwargs={"literal_binds": True}).string)
+        return SimpleNamespace(scalar_one=lambda: 0)
+    session = SimpleNamespace(get=AsyncMock(return_value=record), execute=execute)
+    asyncio.run(G2PRegisterDomainServiceCropSown()._check_unique_farmer_per_year(change_request("s"), session))
+    assert "production_season = 'SEASON_MEHER'" in asked[0]

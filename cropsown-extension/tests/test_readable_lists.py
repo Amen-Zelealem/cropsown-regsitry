@@ -17,6 +17,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from seed_rows import rows, translations
 
 pytest.importorskip("openg2p_registry_core")
 
@@ -24,7 +25,6 @@ PACKAGE = "openg2p_registry_cropsown_extension"
 CROP = "6b06a95a-9a6c-5a33-a33d-c1625716c59c"
 SRC = Path(importlib.import_module(PACKAGE).__file__).parent
 META = SRC / "meta_data"
-OVERLAY = META / "zz-oan" / "86_readable_lists.sql"
 LOADER = SRC.parents[2] / "docker" / "db-seed" / "load_sample_data.py"
 plain = importlib.import_module(PACKAGE + ".register_domain.services.plain_text")
 field_rules = importlib.import_module(PACKAGE + ".register_domain.services.field_rules")
@@ -34,35 +34,6 @@ INTAKE_FORMS = {
     "4a7c2c98-0ffb-41d8-8fea-f22349823675": "Crop sowing intake",
     "52150a37-153d-496d-9cd9-2a3815d6e13b": "Crop harvesting intake",
 }
-
-NL = chr(10)
-BLOCK = re.compile("'(\\{" + NL + ".*?" + NL + "\\})'::jsonb", re.S)
-
-
-def overlay_blocks():
-    return [json.loads(block) for block in BLOCK.findall(OVERLAY.read_text(encoding="utf-8"))]
-
-
-def overlay_translations():
-    merged = {}
-    for block in overlay_blocks():
-        merged.update(block)
-    return merged
-
-
-def test_corrected_keys_win_over_earlier_seeds_and_new_keys_keep_local_values():
-    text = OVERLAY.read_text(encoding="utf-8")
-    corrected, new_only = overlay_blocks()
-    stored_first = 'COALESCE("domain_translation"::jsonb, \'{}\'::jsonb) ||' + NL + "'{" + NL
-    ours_first = "}'::jsonb ||" + NL + '  COALESCE("domain_translation"::jsonb'
-    assert stored_first in text  # the corrected keys: ours last, so they win
-    assert ours_first in text  # the new keys: ours first, so a local value wins
-    assert set(new_only) == {"ADD", "FEMALE", "FINAL", "MALE", "PARTNER", "STAFF_PORTAL", "UPDATE", "cs_farmer_identity"}
-    assert not set(corrected) & set(new_only)
-    earlier = "".join(path.read_text(encoding="utf-8") for path in sorted(META.rglob("*.sql")) if path != OVERLAY)
-    for key in new_only:  # no other seed file writes these
-        assert '"' + key + '":' not in earlier, key
-
 
 # --- the planning record name -------------------------------------------------
 
@@ -106,22 +77,8 @@ def test_the_domain_service_builds_the_name_from_words():
 
 # --- the seed overlay ---------------------------------------------------------
 
-def test_overlay_runs_after_the_readable_text_overlay_with_a_number_of_its_own():
-    names = sorted(path.name for path in (META / "zz-oan").glob("*.sql"))
-    assert names.index("85_readable_text.sql") < names.index("86_readable_lists.sql")
-    assert len({name.split("_")[0] for name in names}) == len(names)
-
-
-def test_overlay_leaves_the_fayda_verification_overlay_alone():
-    raw = OVERLAY.read_bytes()
-    text = raw.decode("utf-8")
-    assert b"\r" not in raw
-    assert "identity_verification" not in text
-    assert "70_no_fayda_verification_widget" in text  # named only to say it is not touched
-
-
 def test_list_words_for_gender_action_source_and_status():
-    words = overlay_translations()
+    words = translations()
     assert (words["FEMALE"], words["MALE"], words["OTHER"]) == ("Female", "Male", "Other")
     assert (words["ADD"], words["UPDATE"]) == ("Add", "Update")
     assert (words["FINAL"], words["STAFF_PORTAL"], words["PARTNER"]) == ("Final", "Staff portal", "Partner")
@@ -145,9 +102,8 @@ def generated_words():
     return sql, json.loads(block)
 
 
-def test_no_commodity_or_season_word_is_typed_into_the_overlay():
-    assert not [key for key in overlay_translations() if key.startswith(("CROP_", "SEASON_"))]
-    assert "86b_list_words.sql" in (SRC.parents[2] / "docker" / "db-seed" / "Dockerfile").read_text(encoding="utf-8")
+def test_the_seed_image_adds_the_list_words_from_the_pack():
+    assert "registry_languages_list_words.sql" in (SRC.parents[2] / "docker" / "db-seed" / "Dockerfile").read_text(encoding="utf-8")
 
 
 def test_the_generator_renders_the_pack_labels():
@@ -187,7 +143,7 @@ def test_the_build_check_compares_record_name_words_with_the_pack():
 
 
 def test_the_fayda_number_has_one_name():
-    words = overlay_translations()
+    words = translations()
     for key in ("fayda_fan_id", "Fayda ID (FAN)", "link_foundational_id"):
         assert words[key] == "Fayda FAN ID"
     assert words["validation_fayda_fan_id"].startswith("Fayda FAN ID: enter exactly 16 digits")
@@ -203,17 +159,16 @@ def test_the_fayda_number_has_one_name():
 
 
 def test_the_register_name_is_sentence_case():
-    words = overlay_translations()
+    words = translations()
     assert words["Crop Sown Registry"] == "Crop sown registry"
     assert words["cropsown_intake_tab"] == "Crop sown registry intake form"
-    assert "SET \"register_subject\" = 'Crop sown registry'" in OVERLAY.read_text(encoding="utf-8")
+    assert {d["register_id"]: d["register_subject"] for d in rows("g2p_register_definitions")}[CROP] == "Crop sown registry"
 
 
-def test_overlay_names_every_intake_form_by_id():
-    text = OVERLAY.read_text(encoding="utf-8")
-    for form_id, name in INTAKE_FORMS.items():
-        assert f"SET \"form_mnemonic\" = '{name}'\nWHERE \"form_id\" = '{form_id}'" in text
-        assert not re.match(r"^\d", name)
+def test_every_intake_form_is_named():
+    names = {f["form_id"]: f["form_mnemonic"] for f in rows("g2p_intake_form_definitions")
+             if not f["used_only_in_ingestion_pipeline"]}
+    assert names == INTAKE_FORMS
 
 
 def test_the_sample_loader_uses_the_new_form_names_and_keeps_its_record_ids():
@@ -239,9 +194,7 @@ class ReadableListsReplayTests(unittest.IsolatedAsyncioTestCase):
     async def replay(self):
         files = sorted(
             list((META / "register-metadata").glob("*.sql"))
-            + list((META / "registry-configurations").glob("registry_languages*.sql"))
-            + list((META / "zz-oan").glob("*.sql"))
-            + [META / "zzzzzz_field_translations.sql"])
+            + list((META / "registry-configurations").glob("registry_languages*.sql")))
         async with self.fixture.engine.begin() as connection:
             raw = await connection.get_raw_connection()
             for path in files:
@@ -289,7 +242,7 @@ class ReadableListsReplayTests(unittest.IsolatedAsyncioTestCase):
         sections, english, forms, definitions = await self.state()
         shown = dict(english.domain_translation)
 
-        # 93_plot_registered_question.sql asks the question the other way round (and swaps Yes/No).
+        # The seeded question asks the question the other way round (and swaps Yes/No).
         assert self.labels(sections, "is_plot_not_registered") == ["Is plot registered?"]
         assert self.labels(sections, "water_source_method") == ["Water application method"]
         assert self.labels(sections, "water_source_frequency") == ["Watering frequency"]
@@ -308,33 +261,3 @@ class ReadableListsReplayTests(unittest.IsolatedAsyncioTestCase):
         assert shown["cropsown_farmer_tab"] == "Farmer"  # the earlier overlays' keys survive the merge
 
 
-# --- the stored record names (needs a disposable PostgreSQL) -------------------
-
-SQL_FUNCTIONS = re.compile(r"(CREATE OR REPLACE FUNCTION pg_temp\.list_code_words.*?\$\$ LANGUAGE plpgsql IMMUTABLE;"
-                           r".*?CREATE OR REPLACE FUNCTION pg_temp\.planning_name.*?\$\$ LANGUAGE plpgsql IMMUTABLE;)", re.S)
-
-
-@unittest.skipUnless(os.environ.get("FARMER_TEST_DATABASE_URL"), "Requires disposable PostgreSQL")
-class StoredNameTests(unittest.IsolatedAsyncioTestCase):
-    async def test_the_rewrite_gives_the_names_new_records_get(self):
-        import asyncpg
-        url = os.environ["FARMER_TEST_DATABASE_URL"].replace("postgresql+asyncpg://", "postgresql://")
-        connection = await asyncpg.connect(url)
-        try:
-            await connection.execute(SQL_FUNCTIONS.search(OVERLAY.read_text(encoding="utf-8")).group(1))
-            cases = [
-                ("CROP_MAIZE", "SEASON_MEHER", date(2026, 6, 15), Decimal("1.50")),
-                ("CROP_TEFF", "SEASON_BELG", None, None),
-                ("CROP_BLACK_CUMIN", "SEASON_IRRIGATION", date(2025, 12, 1), Decimal("10")),
-                ("CROP_MARJORAM_OREGANO", "CROP_SEASON_BEGA", date(2026, 1, 1), Decimal("0.25")),
-                ("CROP_LEMON_SCENTED_EUCALYPTUS", None, date(2026, 1, 1), Decimal("3")),
-                ("CROP_MAIZE", "SEASON_MEHER", date(2026, 6, 15), Decimal("100")),
-            ]
-            for commodity, season, planned, area in cases:
-                stored = await connection.fetchval("SELECT pg_temp.planning_name($1, $2, $3, $4)",
-                                                   commodity, season, planned, area)
-                built = plain.planning_record_name({"commodity": commodity, "season": season,
-                                                    "planned_date": planned, "planned_area": area})
-                assert stored == built, (commodity, season, stored, built)
-        finally:
-            await connection.close()

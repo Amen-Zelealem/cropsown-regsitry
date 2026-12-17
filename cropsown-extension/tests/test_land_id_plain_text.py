@@ -8,9 +8,7 @@ import pytest
 pytest.importorskip("openg2p_registry_core")
 
 from openg2p_registry_cropsown_extension.register_domain.services import field_rules  # noqa: E402
-
-META = Path(field_rules.__file__).resolve().parents[2] / "meta_data"
-
+from seed_rows import sections, translations
 
 def issues(field, value):
     return [p.key for p in field_rules.clean_records([{field: value}]) if p.field == field]
@@ -47,9 +45,9 @@ def test_the_message():
 
 def test_no_format_is_left_anywhere():
     assert not hasattr(field_rules, "LAND_ID_FORMAT") and not hasattr(field_rules, "LAND_ID_PREFIXES")
-    sql = (META / "register-metadata/zzzzzz_field_rules.sql").read_text(encoding="utf-8")
-    assert "WHEN field IN ('land_id','cluster_land_id') THEN pattern:='\\S'; message_key:='validation_land_id';" in sql
-    translations = (META / "zzzzzz_field_translations.sql").read_text(encoding="utf-8")
-    assert '"validation_rule_land_id_blank": "{label}: enter the ID from the land certificate."' in translations
-    assert '"validation_land_id": "Enter the ID from the land certificate."' in translations
-    assert "RN or RC" not in sql + translations and "validation_rule_land_id_format" not in translations
+    english = translations()
+    assert english["validation_rule_land_id_blank"] == "{label}: enter the ID from the land certificate."
+    assert english["validation_land_id"] == "Enter the ID from the land certificate."
+    seeded = str(sections()) + str(english)
+    assert "validation_land_id" in str(sections())
+    assert "RN or RC" not in seeded and "validation_rule_land_id_format" not in seeded

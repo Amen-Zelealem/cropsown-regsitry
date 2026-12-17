@@ -15,10 +15,7 @@ or that would divide by zero, is left blank.
 
 The figures are recalculated for the whole crop record whenever its Harvest,
 Planning or Cultivation rows are ingested or a change to them is approved, so a
-later correction to Planning or Cultivation shows up on the harvest. Existing
-records can be filled in once with (see harvest_backfill.py):
-
-    python -m openg2p_registry_cropsown_extension.harvest_backfill --backfill
+later correction to Planning or Cultivation shows up on the harvest.
 """
 
 import logging

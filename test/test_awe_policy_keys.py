@@ -12,7 +12,11 @@ that the two sides meet.
 """
 
 import re
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "cropsown-extension/tests"))
+import seed_rows  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 EXT = ROOT / "cropsown-extension/src/openg2p_registry_cropsown_extension"
@@ -30,25 +34,16 @@ def rows(paths, table):
 
 
 def bindings():
-    """{config id: (scope, register id, intake form id, section id, policy type, policy key)} after the seed."""
-    found = {}
-    # The seed replays meta_data in path order, so the last row for a config id is the one that stays.
-    for values in rows(sorted(META.rglob("*.sql")), "g2p_registry_awe_policy_configurations"):
-        for config_id, *binding in re.findall(
-                rf"\(\s*'([0-9a-f-]+)',\s*'(REGISTER|INTAKE_FORM|SECTION)',\s*{VALUE},\s*{VALUE},\s*{VALUE},"
-                rf"\s*'([^']*)',\s*'([^']*)'", values):
-            found[config_id] = tuple(binding)
-    return found
+    """{config id: (scope, register id, intake form id, section id, policy type, policy key)} as seeded."""
+    columns = ("policy_scope", "register_id", "intake_form_id", "section_id", "policy_type", "policy_key")
+    return {r["awe_policy_config_id"]: tuple(r[c] or "" for c in columns)
+            for r in seed_rows.rows("g2p_registry_awe_policy_configurations")}
 
 
 def test_registry_bindings_join_the_awe_policies():
-    seeds = sorted(META.rglob("*.sql"))
-    registers = {i for values in rows(seeds, "g2p_register_definitions")
-                 for i in re.findall(r"\(\s*'([^']+)'\s*,\s*'[A-Za-z]+'", values)}
-    forms = {form: register for values in rows(seeds, "g2p_intake_form_definitions")
-             for form, register in re.findall(r"\(\s*'([^']+)'\s*,\s*'([^']+)'", values)}
-    sections = {(register, section) for values in rows(seeds, "g2p_register_sections")
-                for register, section in re.findall(r"\(\s*'([^']+)'\s*,\s*'([^']+)'", values)}
+    registers = {r["register_id"] for r in seed_rows.rows("g2p_register_definitions")}
+    forms = {r["form_id"]: r["register_id"] for r in seed_rows.rows("g2p_intake_form_definitions")}
+    sections = {(r["register_id"], r["section_id"]) for r in seed_rows.rows("g2p_register_sections")}
     awe = sorted(AWE.glob("*.sql"))
     policies = {key: (status, artifact) for values in rows(awe, "approval_policy") for key, status, artifact in
                 re.findall(r"\('[0-9a-f-]+','([^']+)',\d+,'[^']*',(?:'[^']*'|NULL),'([a-z]+)','([^']+)'", values)}
@@ -56,10 +51,8 @@ def test_registry_bindings_join_the_awe_policies():
               for key, order in re.findall(r"\('[0-9a-f-]+','([^']+)',(\d+),'[^'{][^']*'\)", values)}
     rules = {(key, order) for values in rows(awe, "approver_rule")
              for key, order in re.findall(r"\('[0-9a-f-]+','([^']+)',(\d+),'\{", values)}
-    reset = re.findall(r"\('([0-9a-f-]+)','(change_request|intake_form)','([^']+)'\)",
-                       (META / "register-metadata/zzzzzzzzz_default_binding_reset.sql").read_text())
     bound = bindings()
-    assert len(registers) == 10 and len(forms) >= 4 and len(bound) >= 7 and len(reset) == 3
+    assert len(registers) == 10 and len(forms) >= 4 and len(bound) >= 7
     assert len(policies) == 5 and stages and rules
 
     problems = []
@@ -76,13 +69,26 @@ def test_registry_bindings_join_the_awe_policies():
             problems.append((config_id, "policy not active or of another artifact type", key, policies[key]))
         elif not any(k == key for k, _ in stages):
             problems.append((config_id, "policy has no stage", key))
-    for register, artifact, key in reset:
-        if register not in registers or policies.get(key) != ("active", "registry." + artifact):
-            problems.append(("reset", "no active AWE policy of this artifact type", register, key))
     problems += [("stage", "no AWE policy", key) for key, _ in stages if key not in policies]
-    # 70_staff_role_approvers.sql still lists rows for the retired verified-update policy; they join to nothing.
-    retired = "verified-update-skips-review"
     problems += [("rule", "no such stage", key, order) for key, order in rules
-                 if (key, order) not in stages and not key.endswith(retired)]
+                 if (key, order) not in stages]
     problems += [("stage", "no approver rule", key, order) for key, order in stages if (key, order) not in rules]
     assert not problems, problems
+
+
+def test_every_intake_form_resolves_to_an_intake_policy():
+    """The platform resolves an intake form's policy as its own binding, else the register's intake binding.
+
+    An intake form with neither is saved with no approval task and can never be approved, because direct
+    approval is closed. The register-level row covers a form added after this seed.
+    """
+    bound = list(bindings().values())
+    forms = {r["form_id"]: r["register_id"] for r in seed_rows.rows("g2p_intake_form_definitions")}
+    own = {form for scope, _, form, _, policy_type, _ in bound
+           if scope == "INTAKE_FORM" and policy_type == "registry.intake_form"}
+    fallback = {register for scope, register, _, _, policy_type, _ in bound
+                if scope == "REGISTER" and policy_type == "registry.intake_form"}
+    unbound = sorted(form for form, register in forms.items() if form not in own and register not in fallback)
+    assert not unbound, f"intake forms with no approval policy: {unbound}"
+    crop_register = "6b06a95a-9a6c-5a33-a33d-c1625716c59c"
+    assert crop_register in fallback, "the crop register needs a register-level intake policy"

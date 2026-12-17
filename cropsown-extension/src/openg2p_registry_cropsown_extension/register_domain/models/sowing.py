@@ -25,7 +25,6 @@ class G2PSowing:
     cluster_land_id: Mapped[str] = mapped_column(String, nullable=True)        # Land ID (cluster): the land of a Clustered row; land_id is the Independent one
     # "Is planning record created?" for Independent (is_land_recorded) and Clustered
     # (is_cluster_land_recorded); No stores the land / cluster location here
-    # (zz-oan/97g_sowing_harvest_land_rows.sql).
     is_land_recorded: Mapped[bool] = mapped_column(Boolean, nullable=True)
     is_cluster_land_recorded: Mapped[bool] = mapped_column(Boolean, nullable=True)
     is_plot_not_registered: Mapped[bool] = mapped_column(Boolean, nullable=True)
@@ -101,17 +100,6 @@ class G2PRegisterHistorySowing(G2PRegisterHistory, G2PSowing):
 class G2PIntakeFormSowing(G2PIntakeForm, G2PRegister, G2PSowing):
     __tablename__ = "g2p_intake_form_sowings"
     __table_args__ = {"extend_existing": True}
-
-    async def get_link_internal_record_id(self, session):
-        from .crop_sown import G2PIntakeFormCropSown
-        result = await session.execute(
-            select(G2PIntakeFormCropSown).where(
-                G2PIntakeFormCropSown.submission_id == self.submission_id
-            )
-        )
-        crop_sown = result.scalars().first()
-        if crop_sown:
-            self.link_internal_record_id = crop_sown.internal_record_id
 
     def get_search_text_fields(self) -> str:
         """Return sowing fields used to build search_text."""

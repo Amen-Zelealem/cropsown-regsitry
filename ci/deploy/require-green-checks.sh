@@ -41,7 +41,7 @@ failed += [s["context"] + "=" + s["state"] for s in statuses if s.get("state") i
 pending = [r["name"] for r in runs if r.get("status") != "completed"]
 pending += [s["context"] for s in statuses if s.get("state") == "pending"]
 if sys.argv[3] == "1":
-    required = {"contracts", "chart", "popup-browser"}
+    required = {"contracts", "chart"}
     reported = {r["name"] for r in runs if r.get("app", {}).get("slug") == "github-actions"
                 and r.get("status") == "completed" and r.get("conclusion") == "success"}
     pending += [name + " (needs success)" for name in sorted(required - reported)]

@@ -14,9 +14,12 @@ Submit (Crop)            Farmer Registry                 Crop connector / pipeli
 ```
 
 * **New farmer: an intake (form submission).** The pipeline's ADD fills the Farmer sections from
-  `templates/crop_farmer_search_response_intake.j2` (seed `meta_data/zz-oan/97v_farmer_from_registry_search.sql`).
+  `templates/crop_farmer_search_response_intake.j2` (seed `meta_data/register-metadata`).
 * **Farmer already here: a change request.** An UPDATE of a known record is always a change request in the OpenG2P
   pipeline; one request per message, for the identity section (seed `97w_farmer_update_from_registry.sql`).
+  The platform classifies an update to one section per message, so the profile fields an update must carry sit in the
+  identity section: marital status is there as a read-only choice that holds the Farmer Registry's code (SINGLE, MARRIED,
+  WIDOWED, DIVORCED, SEPARATED, UNKNOWN) and shows its word.
 * **Approval is configuration.**
   * A new farmer arrives through a form only the pipeline fills, so its intake binding is an auto-approve policy
     (one stage whose `skip_if` is always true; the workflow engine approves without a task).
@@ -29,12 +32,13 @@ Submit (Crop)            Farmer Registry                 Crop connector / pipeli
   * The levels are the ministry's: edit that policy's stages in the AWE editor (a stage without `skip_if` is
     always required), point the binding at `registry.change_request.cropsown-farmer.default`, or at any policy
     it builds.
-* **Submit.** A Crop record whose Farmer is not in the Farmer register stops at Submit. With
-  `REGISTRY_FARMER_REFERENCE_ASYNC_SEARCH_URL` set, the registry asks the Farmer Registry for the Farmer
-  (`farmer_reference/request.py`, `farmer_gate`) and refuses with "Submit again in a minute"; once the answer has
-  added the Farmer, Submit goes through. With it unset, such a record is refused outright: the earlier
-  synchronous existence check was removed, so nothing else can vouch for the Farmer. A Fayda ID that is not the
-  Farmer's own is refused. A Farmer ID the Farmer Registry does not know is asked for at Submit and never arrives.
+* **Submit, then approval.** A Crop record whose Farmer is not in the Farmer register is submitted as usual. With
+  `REGISTRY_FARMER_REFERENCE_ASYNC_SEARCH_URL` set, Submit asks the Farmer Registry for the Farmer
+  (`farmer_reference/request.py`, `farmer_gate`). The approval is refused until the answer has added the Farmer: the
+  decision call is stopped before the workflow engine records it (`awe_proxy.py`), and each attempt asks again.
+  Rejecting never waits. With the setting unset, such a record can be submitted but not approved. A Fayda ID that
+  is not the Farmer's own is refused at Submit, or at approval when the Farmer arrives later. A Farmer ID the
+  Farmer Registry does not know never arrives, so the approver rejects it.
 * **Intake auto-approve (accepted tradeoff).** The pipeline-only Farmer intake form is bound to a policy that
   approves without a task. What guards it is the signature on the message (PARTNER_FARMER_REGISTRY's key) and
   that no human can use that form; an unsolicited but validly signed answer from the Farmer Registry would still

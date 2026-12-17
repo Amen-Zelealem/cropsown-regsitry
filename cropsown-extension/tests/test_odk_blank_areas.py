@@ -13,7 +13,7 @@ ROOT = Path(importlib.import_module(PACKAGE).__file__).parent
 
 pytestmark = pytest.mark.skipif('cropsown' not in PACKAGE, reason='crop transform')
 
-IDENTITY = {'farmer_identity': {'farmer_id': 'FR-000000000001', 'fayda_id': '001234567890'},
+IDENTITY = {'farmer_identity': {'farmer_id': 'FR-0000000001', 'fayda_id': '001234567890'},
             'production_season_info': {'crop_year': '2026', 'production_season': 'SEASON_MEHER'},
             '__system': {'submissionDate': '2026-11-11T08:00:00Z'}}
 INDEPENDENT = {'is_land_recorded': 'no', 'land_info_id': 'L1', 'land_area': 3}

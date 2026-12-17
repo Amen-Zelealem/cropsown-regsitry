@@ -41,13 +41,6 @@ def widgets(node):
             yield from widgets(value)
 
 
-def test_overlay_runs_after_every_register_metadata_file():
-    # The seed applies every file under meta_data in sorted path order.
-    files = sorted(str(path.relative_to(META)).replace("\\", "/") for path in META.rglob("*.sql"))
-    lookup = files.index("zz-oan/10_farmer_lookup.sql")
-    assert all(index < lookup for index, name in enumerate(files) if name.startswith("register-metadata/"))
-
-
 @unittest.skipUnless(os.environ.get("FARMER_TEST_DATABASE_URL"), "Requires disposable PostgreSQL")
 class FarmerLookupSectionTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
@@ -58,7 +51,7 @@ class FarmerLookupSectionTests(unittest.IsolatedAsyncioTestCase):
         await self.fixture.asyncTearDown()
 
     async def replay(self):
-        paths = sorted((META / "register-metadata").glob("*.sql")) + sorted((META / "zz-oan").glob("*.sql"))
+        paths = sorted((META / "register-metadata").glob("*.sql"))
         async with self.fixture.engine.begin() as connection:
             raw = await connection.get_raw_connection()
             for path in paths:
@@ -109,12 +102,12 @@ class FarmerLookupSectionTests(unittest.IsolatedAsyncioTestCase):
             for typed, fan, fin in (("001234567890", None, "001234567890"),
                                     ("0012 3456 7890 1234", "0012345678901234", None)):
                 submission = await service.save_intake_form_submission_with_session(
-                    None, LOOKUP, [{"farmer_id": "FR-000000000001", "fayda_id": typed}],
+                    None, LOOKUP, [{"farmer_id": "FR-0000000001", "fayda_id": typed}],
                     section.section_register_id, tab.form_id, REGISTER, "synthetic-lookup-test", session)
                 submission.application_reference = "lookup-" + uuid4().hex
                 await session.flush()
                 row = (await session.execute(select(root).where(
                     root.submission_id == submission.submission_id))).scalar_one()
-                self.assertEqual(row.farmer_id, "FR-000000000001")
+                self.assertEqual(row.farmer_id, "FR-0000000001")
                 self.assertEqual(row.fayda_fan_id, fan)
                 self.assertEqual(row.fayda_fin, fin)
