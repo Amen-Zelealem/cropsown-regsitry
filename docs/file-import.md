@@ -11,7 +11,7 @@ The Crop Sown registry takes intakes from a CSV or Excel file through the staff 
 
 ## File rules
 
-- One file per form. The first row holds the column names exactly as below (letter case is ignored). A column not listed for that form fails the row, naming the column, so a file made for another form is not imported by mistake. Columns may be in any order.
+- One file per form. The first row holds the column names exactly as below (letter case is ignored). A column not listed for that form fails the row, naming the column, so a file made for another form is not imported by mistake. Columns may be in any order. A file with none of the form's columns (an image or any file that is not a CSV or Excel sheet of the template) fails the row saying so. The file itself is accepted at upload and the failure shows in Incoming Messages: refusing a file at upload time needs a change in the platform.
 - One row is one intake. A planning, cultivation or sowing row can also carry up to **three child rows** of its form (clusters, cultivation clusters or infestations) in numbered column groups, see each form below. More child rows: add them in the staff portal or by change request after the intake exists.
 - A blank cell means "not given". Required columns are checked when the intake is saved and submitted.
 - Numbers use a decimal point and no thousands separator. Dates are `YYYY-MM-DD` (a time after the date is dropped, as Excel writes it). Yes/no columns take `yes`, `no`, `true`, `false`, `1` or `0`.

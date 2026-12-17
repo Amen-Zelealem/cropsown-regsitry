@@ -54,6 +54,7 @@ the git log and the pull requests.
 
 ### Fixed
 
+- Bulk upload: a file that is not a CSV or Excel sheet of the form (an image, a document) fails its row with "This file is not a CSV or Excel file of the <form> template" and says which sample file to use. The platform still accepts the file at upload; refusing it there needs a platform change.
 - A field's validation message shows its sentence in the registry's language instead of its key: a wrong Farmer
   ID said `validation_farmer_id`, an early date `validation_sowing_date_min`. The pinned widget package shows a
   schema's `patternMessage` / `minDateMessage` as it is, so the staff UI override translates `validation_*` keys in

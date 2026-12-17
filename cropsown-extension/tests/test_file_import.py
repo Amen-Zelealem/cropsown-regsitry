@@ -405,6 +405,18 @@ def test_a_file_made_for_another_form_fails_the_row(form, other):
         render(form, full_row(other))
 
 
+@pytest.mark.parametrize('form', FORMS)
+@pytest.mark.parametrize('undefined', ENVIRONMENTS)
+@pytest.mark.parametrize('columns', [
+    {'\ufffdPNG\x1a': '', 'IHDR\x00\x00': '\x00'},   # the bytes of an image read as a sheet
+    {'name': 'Abebe', 'village': 'Gara'},                 # a sheet with other columns
+])
+def test_a_file_with_no_column_of_the_form_says_it_is_not_a_csv_or_excel_file_of_the_template(form, undefined, columns):
+    label = {'harvesting': 'Harvest'}.get(form, form.capitalize())
+    with pytest.raises(UndefinedError, match=rf'This file is not a CSV or Excel file of the {label} template.*Download sample file'):
+        render(form, columns, undefined)
+
+
 def test_the_upload_message_says_the_file_was_uploaded_not_imported():
     # The platform shows import_successful when the file is queued; rows are checked afterwards.
     seeded = str([r['core_translation'] for r in rows('registry_languages')]
