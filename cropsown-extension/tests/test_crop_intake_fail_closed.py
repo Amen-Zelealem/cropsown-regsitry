@@ -198,3 +198,13 @@ def test_approval_fills_a_blank_farmer_name_from_the_farmer_register(entered, ke
     with patch.object(intake, "farmer_gate", AsyncMock(return_value=None)):
         approve(svc, session)
     assert crop.farmer_name == kept
+
+
+@pytest.mark.parametrize("entered, kept", [(None, "Abebe Kebede"), ("", "Abebe Kebede"), ("Typed Name", "Typed Name")])
+def test_submit_fills_a_blank_farmer_name_so_the_cards_show_it(entered, kept):
+    """The intake list and the approval task read the record name when the intake is submitted."""
+    crop = row(farmer_name=entered)
+    svc, session = service([crop])
+    with patch.object(intake, "farmer_gate", AsyncMock(return_value=None)):
+        submit(svc, session)
+    assert crop.farmer_name == kept
