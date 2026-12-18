@@ -10,6 +10,10 @@ the git log and the pull requests.
 
 - Staff-role approver rules: approvals name `alex.carter` then `nina.patel`, plus `admin`, as OpenG2P's reference setup names users.
 
+### Fixed
+
+- A Farmer deactivated (or reactivated) in the Farmer Registry now changes the Farmer's status here: the Farmer profile notice asks for a change on the Farmer record status section, which follows the same approval policy as the identity update from the notice.
+
 ### Added
 
 - A production release from `main`: `ci/deploy/oan-chart-prod.json` pins the staging rc UAT ran with ATI's values from

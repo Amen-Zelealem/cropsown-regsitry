@@ -47,6 +47,8 @@ Submit (Crop)            Farmer Registry                 Crop connector / pipeli
 
 ## The Farmer's own change notice
 
+The platform sends one notice to one section, the identity section, which holds no status. So a verified profile notice that says ACTIVE or INACTIVE, for a Farmer here with the other status, also raises a change request on the record status section (`farmer_reference/status.py`). It names the verified sender and uses the same approval policy as the identity section.
+
 On every approved farmer change the Farmer Registry also publishes `farmer-registry.farmer-profile.v1`: the farmer
 id and the same `farmer_reference` block as the search answer (without the photo and the land list). The Crop
 connector receiver wraps and signs it, and the pipeline treats it exactly like the search answer (seed `97x`):
