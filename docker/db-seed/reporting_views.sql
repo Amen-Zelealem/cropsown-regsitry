@@ -223,3 +223,124 @@ CREATE UNIQUE INDEX IF NOT EXISTS cs_rpt_sowing_pk ON cs_rpt_sowing (sowing_id);
 CREATE INDEX IF NOT EXISTS cs_rpt_sowing_crop_sown_idx ON cs_rpt_sowing (crop_sown_id);
 CREATE INDEX IF NOT EXISTS cs_rpt_sowing_commodity_idx ON cs_rpt_sowing (commodity);
 CREATE INDEX IF NOT EXISTS cs_rpt_sowing_geo_idx ON cs_rpt_sowing (region_code, zone_code, woreda_code, kebele_code);
+
+-- =============================================================================
+-- Plan, cultivation and harvest lines
+-- =============================================================================
+-- One row per ACTIVE planning, cultivation and harvest line, with the
+-- registration's geography, status, crop year and season carried down, the same
+-- filter columns as cs_rpt_sowing so the dashboard applies one set of filters to
+-- every view. Areas are hectares and quantities quintals (1 quintal = 100 kg),
+-- the units the register's forms record. Retired lines are not carried.
+--
+--   cs_rpt_planning     planned area, expected yield and the forecast production
+--   cs_rpt_cultivation  actual crop area and actual yield
+--   cs_rpt_harvest      area harvested and quantity harvested
+--
+-- Expected yield is entered in quintals for the planning line as a whole (the
+-- register's own yield performance is quantity harvested / expected yield), so
+-- the forecast production of a line is that expected yield.
+DROP MATERIALIZED VIEW IF EXISTS cs_rpt_planning CASCADE;
+DROP MATERIALIZED VIEW IF EXISTS cs_rpt_cultivation CASCADE;
+DROP MATERIALIZED VIEW IF EXISTS cs_rpt_harvest CASCADE;
+
+CREATE MATERIALIZED VIEW cs_rpt_planning AS
+SELECT
+    pl.internal_record_id                                   AS planning_id,
+    c.crop_sown_id,
+    pl.record_status,
+    c.record_status                                         AS crop_sown_record_status,
+    c.status,
+    c.lifecycle_stage,
+    c.crop_year,
+    c.production_season,
+    c.farmer_key,
+
+    NULLIF(TRIM(pl.commodity), '')                          AS commodity,
+    COALESCE(NULLIF(TRIM(cm.value_display), ''), NULLIF(TRIM(pl.commodity), '')) AS commodity_name,
+    NULLIF(TRIM(pl.season), '')                             AS season,
+    COALESCE(NULLIF(TRIM(se.value_display), ''), NULLIF(TRIM(pl.season), ''))    AS season_name,
+    pl.planned_area::numeric(18, 6)                         AS planned_area_ha,
+    pl.expected_yield::numeric(18, 6)                       AS expected_yield_qtl,
+    pl.expected_yield::numeric(18, 6)                       AS forecast_production_qtl,
+    pl.planned_date,
+
+    c.region_name, c.zone_name, c.woreda_name, c.kebele_name,
+    c.region_code, c.zone_code, c.woreda_code, c.kebele_code
+FROM g2p_register_plannings pl
+JOIN cs_rpt_crop_sown c ON c.crop_sown_id = pl.link_internal_record_id
+LEFT JOIN cs_rpt_attribute_labels cm ON cm.value_id = pl.commodity
+LEFT JOIN cs_rpt_attribute_labels se ON se.value_id = pl.season
+WHERE pl.record_status = 'ACTIVE';
+
+CREATE UNIQUE INDEX IF NOT EXISTS cs_rpt_planning_pk ON cs_rpt_planning (planning_id);
+CREATE INDEX IF NOT EXISTS cs_rpt_planning_crop_sown_idx ON cs_rpt_planning (crop_sown_id);
+CREATE INDEX IF NOT EXISTS cs_rpt_planning_commodity_idx ON cs_rpt_planning (commodity);
+CREATE INDEX IF NOT EXISTS cs_rpt_planning_geo_idx ON cs_rpt_planning (region_code, zone_code, woreda_code, kebele_code);
+
+CREATE MATERIALIZED VIEW cs_rpt_cultivation AS
+SELECT
+    cu.internal_record_id                                   AS cultivation_id,
+    c.crop_sown_id,
+    cu.record_status,
+    c.record_status                                         AS crop_sown_record_status,
+    c.status,
+    c.lifecycle_stage,
+    c.crop_year,
+    c.production_season,
+    c.farmer_key,
+
+    NULLIF(TRIM(cu.commodity), '')                          AS commodity,
+    COALESCE(NULLIF(TRIM(cm.value_display), ''), NULLIF(TRIM(cu.commodity), '')) AS commodity_name,
+    NULLIF(TRIM(cu.season), '')                             AS season,
+    COALESCE(NULLIF(TRIM(se.value_display), ''), NULLIF(TRIM(cu.season), ''))    AS season_name,
+    cu.actual_crop_area::numeric(18, 6)                     AS actual_crop_area_ha,
+    cu.actual_yield::numeric(18, 6)                         AS actual_yield_qtl,
+    cu.actual_cultivation_date                              AS cultivation_date,
+
+    c.region_name, c.zone_name, c.woreda_name, c.kebele_name,
+    c.region_code, c.zone_code, c.woreda_code, c.kebele_code
+FROM g2p_register_cultivations cu
+JOIN cs_rpt_crop_sown c ON c.crop_sown_id = cu.link_internal_record_id
+LEFT JOIN cs_rpt_attribute_labels cm ON cm.value_id = cu.commodity
+LEFT JOIN cs_rpt_attribute_labels se ON se.value_id = cu.season
+WHERE cu.record_status = 'ACTIVE';
+
+CREATE UNIQUE INDEX IF NOT EXISTS cs_rpt_cultivation_pk ON cs_rpt_cultivation (cultivation_id);
+CREATE INDEX IF NOT EXISTS cs_rpt_cultivation_crop_sown_idx ON cs_rpt_cultivation (crop_sown_id);
+CREATE INDEX IF NOT EXISTS cs_rpt_cultivation_commodity_idx ON cs_rpt_cultivation (commodity);
+CREATE INDEX IF NOT EXISTS cs_rpt_cultivation_geo_idx ON cs_rpt_cultivation (region_code, zone_code, woreda_code, kebele_code);
+
+-- A clustered harvest row holds its figures in the cluster_* columns; it is read
+-- from them only when the independent pair is empty, as the register does.
+CREATE MATERIALIZED VIEW cs_rpt_harvest AS
+SELECT
+    hv.internal_record_id                                   AS harvest_id,
+    c.crop_sown_id,
+    hv.record_status,
+    c.record_status                                         AS crop_sown_record_status,
+    c.status,
+    c.lifecycle_stage,
+    c.crop_year,
+    c.production_season,
+    c.farmer_key,
+
+    NULLIF(TRIM(hv.commodity), '')                          AS commodity,
+    COALESCE(NULLIF(TRIM(cm.value_display), ''), NULLIF(TRIM(hv.commodity), '')) AS commodity_name,
+    (CASE WHEN hv.area_harvested IS NOT NULL OR hv.qty_harvested IS NOT NULL
+          THEN hv.area_harvested ELSE hv.cluster_area_harvested END)::numeric(18, 6) AS area_harvested_ha,
+    (CASE WHEN hv.area_harvested IS NOT NULL OR hv.qty_harvested IS NOT NULL
+          THEN hv.qty_harvested ELSE hv.cluster_qty_harvested END)::numeric(18, 6)   AS qty_harvested_qtl,
+    COALESCE(hv.harvest_date, hv.cluster_harvest_date)      AS harvest_date,
+
+    c.region_name, c.zone_name, c.woreda_name, c.kebele_name,
+    c.region_code, c.zone_code, c.woreda_code, c.kebele_code
+FROM g2p_register_harvests hv
+JOIN cs_rpt_crop_sown c ON c.crop_sown_id = hv.link_internal_record_id
+LEFT JOIN cs_rpt_attribute_labels cm ON cm.value_id = hv.commodity
+WHERE hv.record_status = 'ACTIVE';
+
+CREATE UNIQUE INDEX IF NOT EXISTS cs_rpt_harvest_pk ON cs_rpt_harvest (harvest_id);
+CREATE INDEX IF NOT EXISTS cs_rpt_harvest_crop_sown_idx ON cs_rpt_harvest (crop_sown_id);
+CREATE INDEX IF NOT EXISTS cs_rpt_harvest_commodity_idx ON cs_rpt_harvest (commodity);
+CREATE INDEX IF NOT EXISTS cs_rpt_harvest_geo_idx ON cs_rpt_harvest (region_code, zone_code, woreda_code, kebele_code);
