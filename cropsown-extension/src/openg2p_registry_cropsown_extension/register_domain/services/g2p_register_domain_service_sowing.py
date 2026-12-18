@@ -72,6 +72,9 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
             # row): the row's own, above, or with a Yes the land's, below; and against the Actual
             # crop area of the same Land ID and crop in Cultivation.
             from .domain_validation_utils import run_record_cross_validation
+            # The crop is one Cultivation recorded for this land, when it recorded any.
+            from .cropsown_intake_validation_service import validate_sown_crop_cultivated
+            await run_record_cross_validation(validate_sown_crop_cultivated, record, session)
             from .cropsown_intake_validation_service import validate_area_sown_within_crop_area
             await run_record_cross_validation(validate_area_sown_within_crop_area, record, session)
             # "Is planning record created?" Yes: the Land ID is in Planning or Cultivation

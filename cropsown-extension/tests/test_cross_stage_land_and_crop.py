@@ -169,10 +169,16 @@ def test_odk_rows_with_a_changed_land_id_are_refused(service, rows, earlier, wha
     assert f"{what} for Land ID" in refused(service, rows(land="1111"), Session(**earlier))
 
 
+def not_cultivated(crop="Teff", recorded="Faba bean", label="Land ID"):
+    return (f"Crop '{crop}' in Sowing is not recorded for {label} '9657' in Cultivation. Sow a crop "
+            f"Cultivation recorded for this land ({recorded}), or check the Land ID.")
+
+
 def test_a_changed_crop_keeps_the_rule_of_its_stage():
-    # Planned and actual crops may differ; a harvest is of a crop recorded for the land.
+    # Planned and actual crops may differ; sowing is of a crop Cultivation recorded for the land,
+    # harvest of a crop recorded for it.
     save(CULTIVATION, odk_cultivation(crop="teff"), Session(**PLANNED))
-    save(SOWING, odk_sowing(crop="teff"), Session(**CULTIVATED))
+    assert refused(SOWING, odk_sowing(crop="teff"), Session(**CULTIVATED)) == not_cultivated()
     assert "is not recorded for Land ID '9657' in Sowing" in refused(HARVEST, odk_harvest(crop="teff"),
                                                                     Session(**SOWN))
 
@@ -193,3 +199,44 @@ def test_a_land_no_earlier_stage_holds_takes_its_own_total_land_area():
            "sowing_date": "2026-10-10"}
     save(SOWING, [{**stage(20, **row), "land_id": "1111"}], Session(**CULTIVATED))
     save(SOWING, [stage(20, **row)], Session())
+
+
+WEB_SOWING = {"cluster_status": ["INDEPENDENT"], "is_land_recorded": False, "area_sown": 10,
+              "sowing_date": "2026-10-10"}
+
+
+def test_a_web_sowing_of_a_crop_cultivation_did_not_record_is_refused():
+    save(SOWING, [stage(30, **WEB_SOWING)], Session(**CULTIVATED))
+    assert refused(SOWING, [stage(30, "teff", **WEB_SOWING)], Session(**CULTIVATED)) == not_cultivated()
+
+
+def test_a_sowing_of_any_crop_recorded_for_the_land_is_saved():
+    both = {"cultivations": [stage(30), stage(30, "teff")]}
+    save(SOWING, [stage(30, "teff", **WEB_SOWING)], Session(**both))
+
+
+@pytest.mark.parametrize("earlier", [
+    {}, PLANNED,
+    {"cultivations": [{**stage(30), "land_id": "1111"}]},
+    {"cultivations": [{**stage(30), "season": "SEASON_BELG"}]},
+])
+def test_a_land_cultivation_has_no_row_for_in_the_season_takes_any_crop(earlier):
+    save(SOWING, [stage(30, "teff", **WEB_SOWING)], Session(**earlier))
+
+
+def test_a_crop_cultivated_in_this_intake_or_in_the_record_is_accepted():
+    session = Session(cultivations=[stage(30)])
+    session.tables["g2p_intake_form_cultivations"] = [stage(30, "teff")]
+    for crop in ("teff", "faba_bean"):
+        save(SOWING, [stage(30, crop, **WEB_SOWING)], session)
+
+
+def test_a_clustered_sowing_is_held_to_the_crops_of_its_cultivation_cluster():
+    row = {"cluster_status": ["CLUSTERED"], "cluster_land_id": "9657", "cluster_name": "FPC",
+           "season": "SEASON_MEHER", "cluster_area_hectare": 30, "cluster_area_sown": 10,
+           "sowing_date": "2026-10-10"}
+    cluster = Session(cultivation_clusters=[{"land_id": "9657", "cluster_name": "FPC", "season": "SEASON_MEHER",
+                                             "primary_commodity": "faba_bean", "secondary_commodity": "maize"}])
+    save(SOWING, [{**row, "commodity": "maize"}], cluster)
+    assert refused(SOWING, [{**row, "commodity": "teff"}], cluster) == not_cultivated(
+        recorded="Faba bean, Maize", label="Land ID (cluster)")

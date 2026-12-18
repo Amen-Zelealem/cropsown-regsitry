@@ -19,7 +19,8 @@ from openg2p_registry_cropsown_extension.register_domain.services import (  # no
     cropsown_intake_validation_service as checks,
 )
 from test_cross_stage_land_and_crop import (  # noqa: E402
-    CULTIVATED, CULTIVATION, HARVEST, PLANNED, SOWING, SOWN, Session, changed_area, refused, save, stage,
+    CULTIVATED, CULTIVATION, HARVEST, PLANNED, SOWING, SOWN, Session, changed_area, not_cultivated, refused, save,
+    stage,
 )
 from test_file_import import BASE, render  # noqa: E402
 
@@ -114,3 +115,27 @@ def test_a_change_request_with_a_changed_total_land_area_is_refused(service, own
     with pytest.raises(Exception) as error:
         change(service, {**row, "land_area": 20}, session)
     assert error.value.message == changed_area(20, stage_name)
+
+
+def test_a_file_sowing_of_a_crop_cultivation_did_not_record_is_refused():
+    def rows(crop):
+        extra = {**FILE_FORMS[1][3], "land_area": "30", "commodity": crop}
+        return render("sowing", {**FILE_ROW, **extra})["cs_sowing_details"]
+
+    save(SOWING, rows("faba_bean"), Session(**CULTIVATED))
+    assert refused(SOWING, rows("teff"), Session(**CULTIVATED)) == not_cultivated()
+
+
+@pytest.mark.parametrize("linked", [True, False])
+def test_a_change_request_to_a_crop_cultivation_did_not_record_is_refused(linked):
+    _, own, extra, earlier, _ = CHANGES[1]
+    edited = {"internal_record_id": "row-1", "link_internal_record_id": "rec-1"}
+    session = Session(**{**earlier, own: [edited]})
+    session.tables["g2p_register_crop_sowns"] = [{"production_season": "SEASON_MEHER"}]
+    row = {"edit_action": "UPDATE", "internal_record_id": "row-1", **stage(30, **extra)}
+    if linked:
+        row["link_internal_record_id"] = "rec-1"
+    change(SOWING, row, session)
+    with pytest.raises(Exception) as error:
+        change(SOWING, {**row, "commodity": "teff"}, session)
+    assert error.value.message == not_cultivated()
