@@ -138,7 +138,7 @@ Import configuration: `file_import_to_crop_cultivation_intake`.
 | `da_mobile_number` | `cs_cultivation_details` | No | Text |
 | `supervisor_name` | `cs_cultivation_details` | No | Text |
 | `supervisor_mobile_number` | `cs_cultivation_details` | No | Text |
-| `land_area` | `cs_cultivation_details` | No | Number, digits and an optional decimal point. Required when `actual_crop_area` is given. |
+| `land_area` | `cs_cultivation_details` | No | Number, digits and an optional decimal point. Required when `actual_crop_area` is given. Must equal the Total land area an earlier stage holds for the same Land ID. |
 | `actual_crop_area` | `cs_cultivation_details` | No | Number, digits and an optional decimal point |
 | `actual_yield` | `cs_cultivation_details` | No | Number, digits and an optional decimal point |
 | `actual_seed_qty` | `cs_cultivation_details` | No | Number, digits and an optional decimal point |
@@ -240,7 +240,7 @@ Import configuration: `file_import_to_crop_sowing_intake`.
 | `is_plot_not_registered` | `cs_sowing_details` | No | yes or no (also true/false, 1/0). Read when `is_land_recorded` is not yes. |
 | `plot_category` | `cs_sowing_details` | No | Code from the PLOT_CATEGORY list. Read when `is_land_recorded` is not yes. |
 | `ownership_type` | `cs_sowing_details` | No | Code from the LAND_OWNERSHIP_TYPE list. Read when `is_land_recorded` is not yes. |
-| `land_area` | `cs_sowing_details` | No | Number, digits and an optional decimal point. Read when `is_land_recorded` is not yes. |
+| `land_area` | `cs_sowing_details` | No | Number, digits and an optional decimal point. Read when `is_land_recorded` is not yes. Must equal the Total land area an earlier stage holds for the same Land ID. |
 | `soil_fertility_type` | `cs_sowing_details` | No | Code from the SOIL_FERTILITY list. Read when `is_land_recorded` is not yes. |
 | `region` | `cs_sowing_details` | No | The land's Region: Master Data geo unit id (Gen1 code), for example ET04. Read when `is_land_recorded` is not yes. |
 | `zone` | `cs_sowing_details` | No | The land's Zone: Gen1 code, for example ET0404. Read when `is_land_recorded` is not yes. |
@@ -323,7 +323,7 @@ Import configuration: `file_import_to_crop_harvesting_intake`.
 | `is_plot_not_registered` | `cs_harvest_details` | No | yes or no (also true/false, 1/0). Read when `is_land_recorded` is not yes. |
 | `plot_category` | `cs_harvest_details` | No | Code from the PLOT_CATEGORY list. Read when `is_land_recorded` is not yes. |
 | `ownership_type` | `cs_harvest_details` | No | Code from the LAND_OWNERSHIP_TYPE list. Read when `is_land_recorded` is not yes. |
-| `land_area` | `cs_harvest_details` | No | Number, digits and an optional decimal point. Read when `is_land_recorded` is not yes. |
+| `land_area` | `cs_harvest_details` | No | Number, digits and an optional decimal point. Read when `is_land_recorded` is not yes. Must equal the Total land area an earlier stage holds for the same Land ID. |
 | `soil_fertility_type` | `cs_harvest_details` | No | Code from the SOIL_FERTILITY list. Read when `is_land_recorded` is not yes. |
 | `region` | `cs_harvest_details` | No | The land's Region: Master Data geo unit id (Gen1 code), for example ET04. Read when `is_land_recorded` is not yes. |
 | `zone` | `cs_harvest_details` | No | The land's Zone: Gen1 code, for example ET0404. Read when `is_land_recorded` is not yes. |

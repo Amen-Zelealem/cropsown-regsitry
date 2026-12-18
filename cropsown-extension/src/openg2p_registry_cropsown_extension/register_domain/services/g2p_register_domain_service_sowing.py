@@ -1,5 +1,6 @@
 import logging
 from datetime import date
+from functools import partial
 
 from openg2p_registry_core.services import G2PRegisterDomainService
 from .calendar_utils import ethiopian_date_text
@@ -78,6 +79,10 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
             # Area sown is not more than that land's total area (Cultivation first).
             from .cropsown_intake_validation_service import validate_land_recorded
             await run_record_cross_validation(validate_land_recorded, record, session)
+            # A Total land area given on the row is the one the earlier stage holds for this Land ID.
+            from .cropsown_intake_validation_service import validate_land_total_unchanged
+            await run_record_cross_validation(
+                partial(validate_land_total_unchanged, earlier=("cultivations", "plannings")), record, session)
             # The map can hand back numbers; the columns hold text.
             for key in ("latitude", "longitude", "cluster_latitude", "cluster_longitude"):
                 if isinstance(record.get(key), (int, float)) and not isinstance(record.get(key), bool):

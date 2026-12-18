@@ -1,5 +1,6 @@
 import logging
 from datetime import date
+from functools import partial
 
 from openg2p_registry_core.services import G2PRegisterDomainService
 from .calendar_utils import ethiopian_date_text
@@ -54,6 +55,10 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
             # and season) must have the Land ID. No: the land details are entered here.
             from .domain_validation_utils import run_record_cross_validation
             await run_record_cross_validation(self._validate_planning_record_exists, record, session)
+            # The Total land area is the one Planning holds for this Land ID.
+            from .cropsown_intake_validation_service import validate_land_total_unchanged
+            await run_record_cross_validation(
+                partial(validate_land_total_unchanged, earlier=("plannings",)), record, session)
 
             from .domain_validation_utils import resolve_production_season
             prod_season = await resolve_production_season(record, session)

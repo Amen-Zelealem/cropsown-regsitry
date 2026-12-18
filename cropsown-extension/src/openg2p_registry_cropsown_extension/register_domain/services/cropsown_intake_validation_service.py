@@ -195,7 +195,7 @@ LAND_RECORDED = (
      (("cluster_area_sown", "Area sown, cluster"), ("cluster_area_harvested", "Area harvested, cluster")),
      "Total cultivated area"),
 )
-SECTION_NAMES = {"cultivations": "Cultivation", "plannings": "Planning",
+SECTION_NAMES = {"sowings": "Sowing", "cultivations": "Cultivation", "plannings": "Planning",
                  "cultivation_clusters": "Cultivation cluster", "clusters": "Planning cluster"}
 
 
@@ -211,6 +211,20 @@ async def recorded_land_total(record: dict, spec: tuple, session) -> tuple[float
     land_id = str(record.get(land_key) or "").strip()
     if not land_id:
         return None
+    found, told = await _find_land_total(record, session, tables, total_column, land_id)
+    if not told:
+        return None
+    if not found:
+        validation_error(
+            f"No {what} found for {land_label} '{land_id}' for this farmer in this crop year and season. "
+            "Check the Land ID, or choose No for \"Is planning record created?\" and enter the land details."
+        )
+    return found
+
+
+async def _find_land_total(record: dict, session, tables, total_column, land_id: str) -> tuple[tuple | None, bool]:
+    """(the land's earlier row as _earlier_land gives it, False when neither the intake nor a
+    crop record can be told): this intake's rows, else the farmer's registered ones."""
     submission_id = record.get("submission_id")
     record_ids: list[str] = []
     found = None  # (total area or None, the section it came from)
@@ -222,7 +236,7 @@ async def recorded_land_total(record: dict, spec: tuple, session) -> tuple[float
     if record.get("link_internal_record_id"):
         record_ids = [*record_ids, str(record["link_internal_record_id"])]
     if not found and not submission_id and not record_ids:
-        return None
+        return None, False
     if (not found or found[0] is None) and record_ids:
         # Not in this intake, or there without a total area: the farmer's crop records.
         registered = await _earlier_land(session, tables, total_column, "g2p_register_",
@@ -230,12 +244,28 @@ async def recorded_land_total(record: dict, spec: tuple, session) -> tuple[float
                                          {"ids": record_ids, "land": land_id}, newest_first=True)
         if registered and (not found or registered[0] is not None):
             found = registered
-    if not found:
+    return found, True
+
+
+async def validate_land_total_unchanged(record: dict, session, earlier: tuple[str, ...]) -> None:
+    """A row's Total land area is that of the same Land ID in an earlier stage (`earlier`, nearest
+    first) of this farmer, crop year and season: a plot keeps its size whatever is grown on it.
+    A land no earlier stage holds with a total area takes the row's own. The Clustered side of a
+    row is not compared."""
+    from .domain_validation_utils import as_float
+    from .plain_text import area_text
+
+    _, land_id = row_lands(record)
+    area = as_float(record.get("land_area"))
+    if session is None or not land_id or area is None or area <= 0:
+        return
+    found, _ = await _find_land_total(record, session, earlier, "land_area", land_id)
+    if found and found[0] is not None and abs(area - found[0]) > 1e-6:
         validation_error(
-            f"No {what} found for {land_label} '{land_id}' for this farmer in this crop year and season. "
-            "Check the Land ID, or choose No for \"Is planning record created?\" and enter the land details."
+            f"Total land area ({area_text(area)} hectares) for Land ID '{land_id}' is not the Total land area "
+            f"({area_text(found[0])} hectares) in {SECTION_NAMES[found[1]]}. A plot's Total land area stays the "
+            "same from stage to stage: correct it or the Land ID."
         )
-    return found
 
 
 async def validate_land_recorded(record: dict, session) -> None:

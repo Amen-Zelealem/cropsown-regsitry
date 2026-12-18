@@ -12,6 +12,8 @@ the git log and the pull requests.
 
 ### Fixed
 
+- Cultivation, Sowing and Harvest rows (web, ODK, file import, change requests) are refused when their Total land
+  area differs from the one an earlier stage holds for the same Land ID, farmer, crop year and season.
 - Portal language: the Form Submissions and Tasks pages, the Farmer and cultivation cluster section headers, field
   labels and master data options follow Amharic, Afaan Oromoo and Tigrinya. Pesticide and variety names stay in
   Latin script. Wording that was not already used in the registry needs a native speaker's confirmation.

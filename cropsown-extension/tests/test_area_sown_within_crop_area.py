@@ -116,9 +116,9 @@ def test_with_no_cultivation_row_the_planning_land_area_of_the_land_bounds_area_
 
 
 def test_the_cultivation_row_wins_over_the_planning_land_area():
-    sowing(Session(TEFF_10, plannings=[(25,)]), area_sown=10)
+    sowing(Session(TEFF_10, plannings=[(25,)]), area_sown=10, land_area=25.0)
     assert "Actual crop area (10 hectares) in Cultivation" in refused(
-        session=Session(TEFF_10, plannings=[(25,)]), area_sown=20)
+        session=Session(TEFF_10, plannings=[(25,)]), area_sown=20, land_area=25.0)
 
 
 def test_with_no_planning_row_either_the_rows_own_total_land_area_still_limits_it():
