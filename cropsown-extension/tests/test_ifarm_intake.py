@@ -1,6 +1,7 @@
 """iFarm activities through the Partner API: the seeded data model, its patterns and its template."""
 import json
 import re
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -76,3 +77,16 @@ def test_signature_is_checked_over_the_payload_and_the_template_exists():
     (template,) = seeded("incoming_templates")
     (document,) = [r for r in rows("g2p_registry_documents") if r["document_id"] == template["template_document_id"]]
     assert (ROOT / "templates" / document["document_store_id"]).is_file()
+
+
+def test_the_partner_api_can_write_its_reply():
+    # Without a reply template the platform stores the message, then answers HTTP 500, so it is sent for ever.
+    (model,) = seeded("data_models")
+    documents = {row["document_id"]: row["source_filename"] for row in rows("g2p_registry_documents")}
+    source = (ROOT / "templates" / documents[model["response_template_document_id"]]).read_text(encoding="utf-8")
+    reply = json.loads(Environment().from_string(source).render(expanded={
+        "response_header": {"request_id": "", "response_status": "SUCCESS", "response_error_code": "",
+                            "response_error_message": "", "response_timestamp": datetime(2026, 1, 1)},
+        "response_body": {"response_payload": {"correlation_id": "abc"}}}))
+    assert reply["response_header"]["response_status"] == "SUCCESS"
+    assert reply["response_body"]["response_payload"]["correlation_id"] == "abc"
