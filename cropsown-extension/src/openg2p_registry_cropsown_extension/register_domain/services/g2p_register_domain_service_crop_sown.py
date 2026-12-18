@@ -65,8 +65,8 @@ def _same_value(proposed, current) -> bool:
 
 
 def validate_production_season_fields(record):
-    """The same required values on section save and completed intake submit."""
-    G2PRegisterDomainServiceCropSown._validate_crop_year(record)
+    """The same season check on section save and completed intake submit. The crop year is not
+    checked here: it is the Master Data list CROP_YEAR on a required widget."""
     G2PRegisterDomainServiceCropSown._validate_production_season(record)
 
 
@@ -433,21 +433,6 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
     #         rows = res.fetchall()
 
 
-
-    @staticmethod
-    def _validate_crop_year(record: dict) -> None:
-        crop_year = get_row_field(record, "crop_year")
-        if crop_year is None or str(crop_year).strip() in ("", "None", "null", "Select"):
-            validation_error("Crop year: enter the year in the Production season section.")
-        val_str = str(crop_year).strip()
-        if not val_str.isdigit():
-            validation_error("Crop year must contain digits only, with no letters, spaces or symbols")
-        year = as_int(crop_year)
-        current_year = date.today().year
-        if year is not None and year < current_year:
-            validation_error("Crop year must not be in the past")
-        if year is not None and year > current_year:
-            validation_error("Crop year must not be in the future")
 
     @staticmethod
     def _validate_production_season(record: dict) -> None:

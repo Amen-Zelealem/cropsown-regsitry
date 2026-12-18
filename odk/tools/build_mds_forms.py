@@ -21,6 +21,9 @@ builder rewrites them:
    the form carries each list at build time, exactly as Master Data serves it: the choice
    name is the value code (what the registry stores) and the label its display.
      - production season and season       -> CROP_SEASON          (inline choices)
+     - crop year                          -> CROP_YEAR            (inline choices: the years
+                                             the registry accepts, so a year Master Data
+                                             has not published is not offered)
      - agro ecological zone               -> AGRO_ECOLOGICAL_ZONE (inline choices)
      - the land, seed, fertilizer, water, machinery, land preparation, growth stage,
        severity, pest and weed questions  -> their Master Data lists (inline choices,
@@ -74,12 +77,13 @@ REPO = Path(__file__).resolve().parents[2]
 SOURCE = REPO / "odk/source"
 FORMS = REPO / "odk/forms"
 MEDIA = REPO / "odk/media/mds"
-VERSION = "2026.12.15"
+VERSION = "2026.12.18"
 FORM_IDS = ("crop_sown_registry_plan", "crop_sown_registry_prep", "crop_sown_registry_sown", "crop_sown_registry_harvest")
 LEVELS = ("region", "zone", "woreda", "kebele")
 
 # XLSForm choice list name -> Master Data attribute
 INLINE_LISTS = {
+    "crop_year": "CROP_YEAR",
     "crop_season": "CROP_SEASON",
     "agro_ecological_zone": "AGRO_ECOLOGICAL_ZONE",
     "plot_cat": "PLOT_CATEGORY",
@@ -124,9 +128,12 @@ LABELS = {"security_level": "Severity level", "cluster_status_ids": "Cluster / n
 # which the transform joined into one value the web form cannot show).
 QUESTION_TYPES = {"pest_pesticide_method": "select_one pest_control_action",
                   "infestation_type_ids": "select_one infestation_type",
-                  "disease_type": "select_multiple disease_type"}
+                  "disease_type": "select_multiple disease_type",
+                  # the open crop years, as the registry checks them (CROP_YEAR)
+                  "crop_year": "select_one crop_year"}
 # The web form does not check these Land IDs against planning / cultivation / sowing; neither does ODK.
-NO_RULE = {"cluster_land_info_id", "infestation_land_info_id"}
+# Crop year had a "current year only" rule; the list of open years replaces it.
+NO_RULE = {"cluster_land_info_id", "infestation_land_info_id", "crop_year"}
 
 
 # Row limits, as the server checks them on Next and submit: a field is compared with another

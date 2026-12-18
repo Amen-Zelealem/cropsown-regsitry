@@ -480,7 +480,6 @@ _FARMER_ID_PATTERN = re.compile(r"^FR-[0-9]{10}$")
 #     for row in active_rows:
 #         farmer_id = get_row_field(row, "farmer_id")
 #         fayda_fan_id = get_row_field(row, "fayda_fan_id") or get_row_field(row, "fayda_id")
-#         crop_year = get_row_field(row, "crop_year")
 #         prod_season = get_row_field(row, "production_season") or get_row_field(row, "season")
 #
 #         # 1. Farmer ID
@@ -498,19 +497,6 @@ _FARMER_ID_PATTERN = re.compile(r"^FR-[0-9]{10}$")
 #             validation_error(
 #                 "Fayda ID must be 16 digits formatted as 4 groups of 4 digits (e.g. 1234 5678 9000 3456) with no letters, special characters, or extra spaces within groups"
 #             )
-#
-#         # 3. Crop Year
-#         if not crop_year:
-#             validation_error("Crop Year is required in Farmer Identity.")
-#         val_str = str(crop_year).strip()
-#         if not val_str.isdigit():
-#             validation_error("Crop Year must contain only numeric digits (no letters, spaces, or special characters)")
-#         year = as_int(crop_year)
-#         current_year = date.today().year
-#         if year is not None and year < current_year:
-#             validation_error("Crop Year must not be in the past")
-#         if year is not None and year > current_year:
-#             validation_error("Crop Year must not be in the future")
 #
 #         # 4. Production Season
 #         if not prod_season:
