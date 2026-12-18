@@ -147,12 +147,13 @@ class CropIntakeService(FaydaIdMixin, RequiredFieldsMixin, DirectApprovalClosed,
             return None
         return await farmer_gate(session, row.farmer_id, row.fayda_fan_id, row.fayda_fin)
 
-    async def _fill_farmer_name(self, submission_id, session):
-        """A record entered without the Farmer's name takes it from the Farmer register, before it is ingested."""
+    @staticmethod
+    async def _fill_farmer_name(row, session):
+        """A record entered without the Farmer's name takes it from the Farmer register, so the intake list and
+        the approval task show the name (the record name is rebuilt from it when the row is saved)."""
         from ..models import G2PRegisterFarmer
 
-        row, _ = await self._crop_root(submission_id, session)
-        if row is None or row.farmer_name:
+        if row.farmer_name:
             return
         name = (await session.execute(select(G2PRegisterFarmer.farmer_name).where(
             G2PRegisterFarmer.functional_record_id == row.farmer_id,
@@ -165,7 +166,9 @@ class CropIntakeService(FaydaIdMixin, RequiredFieldsMixin, DirectApprovalClosed,
         held = await self.approval_hold(submission_id, session)
         if held:
             _refuse(held)
-        await self._fill_farmer_name(submission_id, session)
+        row, _ = await self._crop_root(submission_id, session)
+        if row is not None:
+            await self._fill_farmer_name(row, session)
         return await super().approve_submission_with_session(submission_id, session, approved_by)
 
     async def finalize_submission_with_session(self, submission_id, session, finalized_by=None,
@@ -185,6 +188,7 @@ class CropIntakeService(FaydaIdMixin, RequiredFieldsMixin, DirectApprovalClosed,
                 _refuse(messages.explain("FARMER_REFERENCE_FARMER_ID_REQUIRED"))
             for field, value in declared.items():
                 setattr(row, field, value)
+            await self._fill_farmer_name(row, session)
             problem = self._season_problem(row, sections)
             if problem:
                 _refuse(problem[1])
