@@ -14,3 +14,11 @@ def test_a_rejected_answer_names_the_check_that_failed():
     text = explain("FARMER_REFERENCE_RESPONSE_REJECTED", {"farmer_id": "FR-0000000001"}, "the answer's header")
     assert text.endswith("(reason: the answer's header)")
     assert "(reason: source contract incomplete)" in explain("FARMER_REFERENCE_SOURCE_CONTRACT_INCOMPLETE")
+
+
+def test_an_inactive_farmer_message_explains_inactive_status():
+    from openg2p_registry_cropsown_extension.farmer_reference.messages import explain
+
+    text = explain("FARMER_REFERENCE_SOURCE_INACTIVE", {"farmer_id": "FR-0000000001"})
+    assert "FR-0000000001" in text and "inactive in the Farmer Registry" in text
+    assert "not approved yet" not in text and "No farmer" not in text

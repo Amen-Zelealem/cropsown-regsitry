@@ -19,8 +19,8 @@ import httpx
 import jwt
 from jwt.utils import base64url_encode
 
-from .profile import (FarmerReferenceError, intake_identity, matches_declared_identity,
-                      normalize_farmer_id, normalize_fin, normalize_uid)
+from .profile import (ACTIVE_STATUS, FarmerReferenceError, INACTIVE_STATUS, KNOWN_STATUSES,
+                      intake_identity, matches_declared_identity, normalize_farmer_id, normalize_fin, normalize_uid)
 
 MAX_RESPONSE_BYTES = 1024 * 1024
 
@@ -124,26 +124,24 @@ class FarmerLookup:
         self.config, self.contract = config, contract or RecordContract()
 
     def build_request(self, farmer_id: str | None, uid: str | None = None, *, fin: str | None = None,
-                      now: datetime | None = None) -> dict:
+                      now: datetime | None = None, statuses: tuple[str, ...] = KNOWN_STATUSES) -> dict:
         declared = intake_identity({"farmer_id": farmer_id, "fayda_fan_id": uid, "fayda_fin": fin})
         cfg = self.config
         now = now or datetime.now(timezone.utc)
         timestamp = now.isoformat()
         if declared.get("farmer_id"):
-            subject_type, subject = "farmer_id", declared["farmer_id"]
             # The same expression search as for a Fayda ID, on the Farmer ID: the Farmer Registry answers it
             # with the whole record (the ID-type search returns another shape).
-            query_type = "expression"
-            query = {"type": "expression", "value": {"expression": {"query": {
-                self.contract.farmer_id_query_field: {"$eq": subject}, self.contract.status_query_field: {"$eq": "ACTIVE"}}}}}
+            subject_type, query_field = "farmer_id", self.contract.farmer_id_query_field
         else:
             # Fayda ID alone (resolving a Farmer ID): an expression on the Fayda ID.
-            field_name = "fayda_fan_id" if declared.get("fayda_fan_id") else "fayda_fin"
-            subject_type, subject = field_name, declared[field_name]
-            query_field = self.contract.uid_query_field if field_name == "fayda_fan_id" else self.contract.fin_query_field
-            query_type = "expression"
-            query = {"type": "expression", "value": {"expression": {"query": {
-                query_field: {"$eq": subject}, self.contract.status_query_field: {"$eq": "ACTIVE"}}}}}
+            subject_type = "fayda_fan_id" if declared.get("fayda_fan_id") else "fayda_fin"
+            query_field = self.contract.uid_query_field if subject_type == "fayda_fan_id" else self.contract.fin_query_field
+        subject = declared[subject_type]
+        status_filter = {"$eq": statuses[0]} if len(statuses) == 1 else {"$in": list(statuses)}
+        query_type = "expression"
+        query = {"type": "expression", "value": {"expression": {"query": {
+            query_field: {"$eq": subject}, self.contract.status_query_field: status_filter}}}}
         consent = {
             "@context": "https://openg2p.org/contexts/consent_object.jsonld",
             "@type": "ConsentObject", "jti": uuid4().hex, "aud": cfg.consent_audience,
@@ -261,19 +259,25 @@ class FarmerLookup:
             raise FarmerReferenceError("FARMER_REFERENCE_RESPONSE_REJECTED", check + missing) from None
         declared = intake_identity({"farmer_id": farmer_id, "fayda_fan_id": uid, "fayda_fin": fin})
         actual = {"farmer_id": normalize_farmer_id(_at(record, contract.farmer_id))}
-        # Both Fayda IDs are collected when the record has them; a declared one must be there.
-        for local_field, path, normalizer in (("fayda_fan_id", contract.uid, normalize_uid),
-                                               ("fayda_fin", contract.fin, normalize_fin)):
-            try:
-                actual[local_field] = normalizer(_at(record, path))
-            except FarmerReferenceError:
-                if declared.get(local_field):
-                    raise
-        if not matches_declared_identity(declared, actual):
+        if declared.get("farmer_id") and actual["farmer_id"] != declared["farmer_id"]:
             raise FarmerReferenceError("FARMER_REFERENCE_IDENTITY_MISMATCH")
+        status = _at(record, contract.status)
+        if status != INACTIVE_STATUS or not declared.get("farmer_id"):
+            # Both Fayda IDs are collected when the record has them; a declared one must be there.
+            for local_field, path, normalizer in (("fayda_fan_id", contract.uid, normalize_uid),
+                                                   ("fayda_fin", contract.fin, normalize_fin)):
+                try:
+                    actual[local_field] = normalizer(_at(record, path))
+                except FarmerReferenceError:
+                    if declared.get(local_field):
+                        raise
+            if not matches_declared_identity(declared, actual):
+                raise FarmerReferenceError("FARMER_REFERENCE_IDENTITY_MISMATCH")
+        if status == INACTIVE_STATUS:
+            raise FarmerReferenceError("FARMER_REFERENCE_SOURCE_INACTIVE")
         source_id = _at(record, contract.source_id)
         approved_at = _timestamp(_at(record, contract.approved_at))
         if (not isinstance(source_id, str) or not source_id.strip() or len(source_id) > 200 or
-                _at(record, contract.status) != "ACTIVE" or approved_at > now + timedelta(seconds=cfg.clock_skew_seconds)):
+                status != ACTIVE_STATUS or approved_at > now + timedelta(seconds=cfg.clock_skew_seconds)):
             raise FarmerReferenceError("FARMER_REFERENCE_SOURCE_NOT_APPROVED")
         return VerifiedFarmer(cfg.source_id, source_id, actual, now)

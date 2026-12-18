@@ -208,3 +208,120 @@ def test_submit_fills_a_blank_farmer_name_so_the_cards_show_it(entered, kept):
     with patch.object(intake, "farmer_gate", AsyncMock(return_value=None)):
         submit(svc, session)
     assert crop.farmer_name == kept
+
+
+def test_local_farmer_distinguishes_active_inactive_and_missing():
+    from sqlalchemy import String
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+    request = importlib.import_module(PACKAGE + ".farmer_reference.request")
+    models = importlib.import_module(PACKAGE + ".register_domain.models")
+
+    class Base(DeclarativeBase):
+        pass
+
+    class Farmer(Base):
+        __tablename__ = "farmers"
+        internal_record_id: Mapped[str] = mapped_column(String, primary_key=True)
+        functional_record_id: Mapped[str] = mapped_column(String, nullable=True)
+        fayda_fan_id: Mapped[str] = mapped_column(String, nullable=True)
+        fayda_fin: Mapped[str] = mapped_column(String, nullable=True)
+        record_status: Mapped[str] = mapped_column(String)
+
+    async def exercise():
+        engine = create_async_engine("sqlite+aiosqlite://")
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+        sessions = async_sessionmaker(engine, expire_on_commit=False)
+        async with sessions.begin() as db:
+            db.add_all([
+                Farmer(internal_record_id="1", functional_record_id="FR-0000000001", fayda_fan_id="fan1", fayda_fin=None, record_status="ACTIVE"),
+                Farmer(internal_record_id="2", functional_record_id="FR-0000000002", fayda_fan_id=None, fayda_fin="fin2", record_status="INACTIVE"),
+                Farmer(internal_record_id="3", functional_record_id="FR-0000000003", fayda_fan_id=None, fayda_fin=None, record_status="ARCHIVED"),
+            ])
+        with patch.object(models, "G2PRegisterFarmer", Farmer):
+            async with sessions() as db:
+                active = await request.local_farmer(db, "FR-0000000001")
+                inactive = await request.local_farmer(db, "FR-0000000002")
+                archived = await request.local_farmer(db, "FR-0000000003")
+                missing = await request.local_farmer(db, "FR-0000000099")
+        await engine.dispose()
+        return tuple(active), tuple(inactive), archived, missing
+
+    active, inactive, archived, missing = run(exercise())
+    assert active == ("fan1", None, "ACTIVE")
+    assert inactive == (None, "fin2", "INACTIVE")
+    assert archived is None and missing is None
+
+
+def test_submit_refuses_an_inactive_local_farmer_without_sending_async_search():
+    request = importlib.import_module(PACKAGE + ".farmer_reference.request")
+    svc, session = service([row(fayda_fin="123456789012")])
+    local = AsyncMock(return_value=(None, "123456789012", "INACTIVE"))
+    ask = AsyncMock()
+    registry = AsyncMock()
+    with patch.object(request, "local_farmer", local), \
+            patch.object(intake, "local_farmer", local), \
+            patch.object(request, "request_farmer", ask), \
+            patch.object(intake, "request_farmer", ask), \
+            patch.object(intake, "registry_identity_problem", registry), \
+            patch.object(request, "enabled", return_value=True), \
+            pytest.raises(G2PRegistryException) as caught:
+        submit(svc, session)
+    assert GOOD in caught.value.message and "inactive in the Farmer Registry" in caught.value.message
+    ask.assert_not_awaited()
+    registry.assert_not_awaited()
+
+
+def test_submit_refuses_a_missing_farmer_who_is_inactive_in_farmer_registry_without_sending_async_search():
+    request = importlib.import_module(PACKAGE + ".farmer_reference.request")
+    FarmerReferenceError = importlib.import_module(PACKAGE + ".farmer_reference.profile").FarmerReferenceError
+    svc, session = service([row(fayda_fin="123456789012")])
+    local = AsyncMock(return_value=None)
+    ask = AsyncMock()
+    lookup_client = SimpleNamespace(lookup=AsyncMock(side_effect=FarmerReferenceError("FARMER_REFERENCE_SOURCE_INACTIVE")))
+    with patch.object(request, "local_farmer", local), \
+            patch.object(intake, "local_farmer", local), \
+            patch.object(request, "request_farmer", ask), \
+            patch.object(intake, "request_farmer", ask), \
+            patch.object(request, "configured_lookup", return_value=lookup_client), \
+            patch.object(request, "enabled", return_value=True), \
+            pytest.raises(G2PRegistryException) as caught:
+        submit(svc, session)
+    assert GOOD in caught.value.message and "inactive in the Farmer Registry" in caught.value.message
+    ask.assert_not_awaited()
+
+
+def test_approval_refuses_an_inactive_local_farmer_with_clear_message_and_no_async_search():
+    request = importlib.import_module(PACKAGE + ".farmer_reference.request")
+    svc, session = service([row(fayda_fin="123456789012")])
+    local = AsyncMock(return_value=(None, "123456789012", "INACTIVE"))
+    ask = AsyncMock()
+    with patch.object(request, "local_farmer", local), \
+            patch.object(request, "request_farmer", ask), \
+            patch.object(request, "enabled", return_value=True):
+        held = run(svc.approval_hold("s", session))
+        with pytest.raises(G2PRegistryException) as caught:
+            approve(svc, session)
+    assert held == caught.value.message
+    assert GOOD in held and "inactive in the Farmer Registry" in held
+    assert "being added" not in held
+    ask.assert_not_awaited()
+
+
+def test_submit_asks_for_a_missing_farmer_when_registry_lookup_has_no_complaint():
+    request = importlib.import_module(PACKAGE + ".farmer_reference.request")
+    svc, session = service([row(fayda_fin="123456789012")])
+    local = AsyncMock(return_value=None)
+    ask = AsyncMock(return_value=True)
+    lookup_client = SimpleNamespace(lookup=AsyncMock(return_value=object()))
+    with patch.object(request, "local_farmer", local), \
+            patch.object(intake, "local_farmer", local), \
+            patch.object(request, "request_farmer", ask), \
+            patch.object(intake, "request_farmer", ask), \
+            patch.object(request, "configured_lookup", return_value=lookup_client), \
+            patch.object(request, "enabled", return_value=True):
+        result, _ = submit(svc, session)
+    assert result == "finalised"
+    ask.assert_awaited_once_with(GOOD, None, "123456789012")

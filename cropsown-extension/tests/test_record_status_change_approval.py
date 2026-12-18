@@ -52,17 +52,17 @@ ECHO = {"internal_record_id": "record-1", "edit_action": "UPDATE", "record_name"
         "last_approved_by": "Nina Patel"}
 
 
-def run_pre_approve(section_id, payload_row=None, farmer_status="ACTIVE", unique=None):
+def run_pre_approve(section_id, payload_row=None, farmer_status="ACTIVE", unique=None, lookup_error=None):
     """pre_approve with the data checks replaced by mocks that fail if they run
     (except the farmer-per-year check, which a reopening runs)."""
     from openg2p_registry_core.services import g2p_register_change_request_service as cr_module
-    from openg2p_registry_cropsown_extension.register_domain import models
 
     service = G2PRegisterDomainServiceCropSown()
     mocks = {name: AsyncMock(side_effect=AssertionError(name + " ran")) for name in CHECKS}
     mocks["_check_unique_farmer_per_year"] = unique or AsyncMock()
     from openg2p_registry_cropsown_extension.farmer_reference.profile import FarmerReferenceError
-    lookup = AsyncMock(side_effect=None if farmer_status == "ACTIVE" else FarmerReferenceError("FARMER_REFERENCE_NOT_FOUND"))
+    error = lookup_error or (None if farmer_status == "ACTIVE" else FarmerReferenceError("FARMER_REFERENCE_SOURCE_INACTIVE"))
+    lookup = AsyncMock(side_effect=error)
     configured = lambda: SimpleNamespace(lookup=lookup)
 
     async def get(model, key):
@@ -99,8 +99,27 @@ def test_reopening_with_another_active_record_that_year_is_refused():
 
 
 def test_reopening_for_an_inactive_farmer_is_refused():
-    with pytest.raises(G2PRegistryException, match="not active in the Farmer Registry"):
+    with pytest.raises(G2PRegistryException, match="inactive in the Farmer Registry") as caught:
         run_pre_approve("cropsown_record_header", {**ECHO, "record_status": "ACTIVE"}, farmer_status="INACTIVE")
+    assert "not active in the Farmer Registry" in caught.value.message
+
+
+def test_reopening_for_an_unknown_farmer_distinguishes_not_found():
+    from openg2p_registry_cropsown_extension.farmer_reference.profile import FarmerReferenceError
+
+    with pytest.raises(G2PRegistryException, match="No farmer with Farmer ID") as caught:
+        run_pre_approve("cropsown_record_header", {**ECHO, "record_status": "ACTIVE"},
+                        lookup_error=FarmerReferenceError("FARMER_REFERENCE_NOT_FOUND"))
+    assert "not active in the Farmer Registry" in caught.value.message
+
+
+def test_reopening_when_lookup_is_unavailable_reports_unavailable():
+    from openg2p_registry_cropsown_extension.farmer_reference.profile import FarmerReferenceError
+
+    with pytest.raises(G2PRegistryException, match="could not be reached") as caught:
+        run_pre_approve("cropsown_record_header", {**ECHO, "record_status": "ACTIVE"},
+                        lookup_error=FarmerReferenceError("FARMER_REFERENCE_LOOKUP_UNAVAILABLE", "ConnectError"))
+    assert "not active in the Farmer Registry" not in caught.value.message
 
 
 def test_closing_for_an_inactive_farmer_is_allowed():

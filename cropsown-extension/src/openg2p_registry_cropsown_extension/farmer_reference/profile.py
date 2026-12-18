@@ -8,6 +8,10 @@ from __future__ import annotations
 from collections.abc import Mapping
 import re
 
+ACTIVE_STATUS = "ACTIVE"
+INACTIVE_STATUS = "INACTIVE"
+KNOWN_STATUSES = (ACTIVE_STATUS, INACTIVE_STATUS)
+
 
 class FarmerReferenceError(ValueError):
     """Stable diagnostic code (or a sentence) without personal values.

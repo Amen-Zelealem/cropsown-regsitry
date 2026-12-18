@@ -103,8 +103,10 @@ class FakeClient:
 def sender(monkeypatch):
     from openg2p_registry_cropsown_extension.farmer_reference import request
     monkeypatch.setenv("REGISTRY_FARMER_REFERENCE_ASYNC_SEARCH_URL", "http://farmer/dci/async/search")
-    lookup = SimpleNamespace(config=SimpleNamespace(timeout_seconds=1),
-                             build_request=lambda farmer_id, uid, fin=None: {"farmer": farmer_id})
+    lookup = SimpleNamespace(
+        config=SimpleNamespace(timeout_seconds=1),
+        build_request=lambda farmer_id, uid, fin=None, statuses=None: {"farmer": farmer_id, "statuses": statuses},
+    )
     monkeypatch.setattr(request, "configured_lookup", lambda: lookup)
     monkeypatch.setattr(request.httpx, "AsyncClient", FakeClient)
     return request
@@ -113,7 +115,7 @@ def sender(monkeypatch):
 def test_the_request_is_sent_to_the_async_search_and_acknowledged(sender):
     assert sender.enabled()
     assert asyncio.run(sender.request_farmer("FR-0123456789")) is True
-    assert FakeClient.sent == ("http://farmer/dci/async/search", {"farmer": "FR-0123456789"})
+    assert FakeClient.sent == ("http://farmer/dci/async/search", {"farmer": "FR-0123456789", "statuses": ("ACTIVE",)})
 
 
 def test_a_refused_request_is_reported_not_raised(sender):
@@ -166,9 +168,18 @@ def test_the_gate_refuses_a_farmer_that_is_not_here_when_switched_off(sender, mo
 
 
 def test_the_gate_lets_a_farmer_through_whose_ids_agree_and_refuses_one_whose_ids_differ(sender, monkeypatch):
-    gate = _Gate(sender, monkeypatch, ("0012345678901234", None), True)
+    gate = _Gate(sender, monkeypatch, ("0012345678901234", None, "ACTIVE"), True)
     assert gate.run("0012 3456 7890 1234", None) is None and gate.run(None, None) is None
     assert "does not belong to farmer FR-0123456789" in gate.run("9999999999999999", None)
+    assert gate.asked == []
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_the_gate_refuses_an_inactive_local_farmer_without_asking_the_farmer_registry(sender, monkeypatch, enabled):
+    gate = _Gate(sender, monkeypatch, ("0012345678901234", None, "INACTIVE"), enabled)
+    message = gate.run("0012 3456 7890 1234", None)
+    assert "FR-0123456789" in message and "inactive in the Farmer Registry" in message
+    assert "being added" not in message and "not switched on" not in message
     assert gate.asked == []
 
 
@@ -197,7 +208,14 @@ def test_a_fayda_id_the_farmer_registry_says_is_not_the_farmers_is_a_sentence_at
     assert "belong to different farmers" in text and "FR-0123456789" in text
 
 
-@pytest.mark.parametrize("code", ["FARMER_REFERENCE_NOT_FOUND", "FARMER_REFERENCE_LOOKUP_UNAVAILABLE",
+def test_an_inactive_farmer_in_the_farmer_registry_stops_submit(monkeypatch):
+    inactive = FarmerReferenceError("FARMER_REFERENCE_SOURCE_INACTIVE")
+    text = _identity_problem(monkeypatch, inactive, None, "123456789012")
+    assert "FR-0123456789" in text and "inactive in the Farmer Registry" in text
+
+
+@pytest.mark.parametrize("code", ["FARMER_REFERENCE_NOT_FOUND", "FARMER_REFERENCE_SOURCE_NOT_APPROVED",
+                                  "FARMER_REFERENCE_LOOKUP_UNAVAILABLE",
                                   "FARMER_REFERENCE_LOOKUP_CONFIGURATION_REQUIRED"])
 def test_a_farmer_the_registry_has_not_got_or_cannot_answer_for_is_left_to_the_approval_check(monkeypatch, code):
     assert _identity_problem(monkeypatch, FarmerReferenceError(code), None, "123456789012") is None
