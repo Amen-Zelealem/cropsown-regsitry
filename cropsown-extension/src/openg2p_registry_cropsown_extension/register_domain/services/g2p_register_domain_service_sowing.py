@@ -83,7 +83,9 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
                 if isinstance(record.get(key), (int, float)) and not isinstance(record.get(key), bool):
                     record[key] = str(record[key])
         self._validate_no_duplicate_commodity_season(active_records)
-        # The crops sown on one Land ID together: not more than its Total land area.
+        # The crops sown on one Land ID together: not more than its Total land area,
+        # and clustered rows on one Land ID (cluster) and season together: not more
+        # than its Total cultivated area (or Cultivation crop area when a crop is given).
         from .domain_validation_utils import run_rows_cross_validation
         from .cropsown_intake_validation_service import validate_area_sown_per_land
         await run_rows_cross_validation(validate_area_sown_per_land, active_records, session)
@@ -99,14 +101,13 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
         await run_previous_section_validation(validate_sowing_against_cultivation, active_records, session)
 
     def _validate_no_duplicate_commodity_season(self, records: list[dict]) -> None:
-        seen: set[tuple[str, str, str, str]] = set()
+        from .cropsown_intake_validation_service import row_lands
+
+        seen: set[tuple] = set()
         for record in records:
-            commodity = str(
-                record.get("commodity")
-                or record.get("cluster_name")
-                or record.get("cluster_id")
-                or ""
-            ).strip()
+            cluster_land, ind_land = row_lands(record)
+            raw_commodity = str(record.get("commodity") or "").strip()
+            cluster_ident = str(record.get("cluster_name") or record.get("cluster_id") or "").strip()
             season = str(
                 record.get("season")
                 or record.get("cluster_season")
@@ -115,11 +116,17 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
             ).strip()
             land_id = str(record.get("land_id") or "").strip()
             cluster_land_id = str(record.get("cluster_land_id") or "").strip()
-            if not commodity and not land_id and not cluster_land_id:
-                continue
-            key = (commodity, season, land_id, cluster_land_id)
+            if cluster_land and not ind_land:
+                if not cluster_ident and not raw_commodity and not land_id and not cluster_land_id:
+                    continue
+                key = ("CLUSTERED", cluster_ident, raw_commodity, season, land_id, cluster_land_id)
+            else:
+                commodity = raw_commodity or cluster_ident
+                if not commodity and not land_id and not cluster_land_id:
+                    continue
+                key = ("INDEPENDENT", commodity, season, land_id, cluster_land_id)
             if key in seen:
-                if record.get("commodity"):
+                if raw_commodity:
                     validation_error(
                         "Duplicate commodity entries for the same season and land are not allowed"
                     )
