@@ -247,11 +247,11 @@ async def _find_land_total(record: dict, session, tables, total_column, land_id:
     return found, True
 
 
-async def validate_land_total_unchanged(record: dict, session, earlier: tuple[str, ...]) -> None:
+async def validate_land_total_unchanged(record: dict, session, own: str, earlier: tuple[str, ...]) -> None:
     """A row's Total land area is that of the same Land ID in an earlier stage (`earlier`, nearest
     first) of this farmer, crop year and season: a plot keeps its size whatever is grown on it.
     A land no earlier stage holds with a total area takes the row's own. The Clustered side of a
-    row is not compared."""
+    row is not compared. A change request may name only the row it edits, in the `own` section."""
     from .domain_validation_utils import as_float
     from .plain_text import area_text
 
@@ -259,6 +259,11 @@ async def validate_land_total_unchanged(record: dict, session, earlier: tuple[st
     area = as_float(record.get("land_area"))
     if session is None or not land_id or area is None or area <= 0:
         return
+    if not record.get("submission_id") and not record.get("link_internal_record_id") and record.get("internal_record_id"):
+        parent = (await session.execute(
+            text(f"SELECT link_internal_record_id FROM g2p_register_{own} WHERE internal_record_id = :id"),
+            {"id": str(record["internal_record_id"])})).first()
+        record = {**record, "link_internal_record_id": parent[0] if parent else None}
     found, _ = await _find_land_total(record, session, earlier, "land_area", land_id)
     if found and found[0] is not None and abs(area - found[0]) > 1e-6:
         validation_error(
@@ -541,8 +546,11 @@ async def validate_clustered_area_sown_per_land(records: list[dict], session) ->
 async def _earlier_land(session, tables, total_column, prefix, where, params, newest_first=False):
     """The land's earlier rows, `tables` in order (Cultivation first): (total area, table) of the
     first one with a total area; when none has one, (None, the first table that has the land).
-    Registered rows newest first. None when no table has the land."""
-    order = f"{total_column} IS NULL" + (", created_at DESC" if newest_first else "")
+    Among a table's rows with an area, registered ones (`newest_first`) give the most recently
+    approved; rows approved together, and this intake's rows, give the largest area. None when no
+    table has the land."""
+    order = (f"COALESCE({total_column}, 0) > 0 DESC" + (", last_approved_at DESC" if newest_first else "")
+             + f", {total_column} DESC")
     first_with_land = None
     for table in tables:
         row = (await session.execute(

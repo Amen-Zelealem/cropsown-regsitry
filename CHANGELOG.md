@@ -12,6 +12,8 @@ the git log and the pull requests.
 
 ### Fixed
 
+- When an earlier stage holds a Land ID more than once, the Total land area compared is that of the most
+  recently approved record. A change request that names only the row it edits is now compared too.
 - Cultivation, Sowing and Harvest rows (web, ODK, file import, change requests) are refused when their Total land
   area differs from the one an earlier stage holds for the same Land ID, farmer, crop year and season.
 - Portal language: the Form Submissions and Tasks pages, the Farmer and cultivation cluster section headers, field

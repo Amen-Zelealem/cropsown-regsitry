@@ -92,7 +92,7 @@ class G2PRegisterDomainServiceHarvest(G2PRegisterDomainService):
             # A Total land area given on the row is the one the earlier stage holds for this Land ID.
             from .cropsown_intake_validation_service import validate_land_total_unchanged
             await run_record_cross_validation(
-                partial(validate_land_total_unchanged, earlier=("sowings", "cultivations", "plannings")), record, session)
+                partial(validate_land_total_unchanged, own="harvests", earlier=("sowings", "cultivations", "plannings")), record, session)
             # The map can hand back numbers; the columns hold text.
             for key in ("latitude", "longitude", "cluster_latitude", "cluster_longitude"):
                 if isinstance(record.get(key), (int, float)) and not isinstance(record.get(key), bool):

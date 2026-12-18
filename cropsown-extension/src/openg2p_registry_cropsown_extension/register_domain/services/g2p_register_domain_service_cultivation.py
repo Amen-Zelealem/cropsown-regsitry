@@ -58,7 +58,7 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
             # The Total land area is the one Planning holds for this Land ID.
             from .cropsown_intake_validation_service import validate_land_total_unchanged
             await run_record_cross_validation(
-                partial(validate_land_total_unchanged, earlier=("plannings",)), record, session)
+                partial(validate_land_total_unchanged, own="cultivations", earlier=("plannings",)), record, session)
 
             from .domain_validation_utils import resolve_production_season
             prod_season = await resolve_production_season(record, session)
