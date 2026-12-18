@@ -27,7 +27,7 @@ Import configuration: `file_import_to_crop_planning_intake`.
 |---|---|---|---|
 | `farmer_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | FR- followed by 10 digits, for example FR-0000000001 |
 | `fayda_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | A 12-digit FIN or a 16-digit FAN, digits only (spaces are dropped) |
-| `crop_year` | Production Season (`cs_intake_season`) | Yes | Four-digit year, for example 2026 |
+| `crop_year` | Production Season (`cs_intake_season`) | Yes | A year on the Master Data list CROP_YEAR (see Operating notes), for example 2026 |
 | `production_season` | Production Season (`cs_intake_season`) | Yes | Code from the CROP_SEASON list below. |
 | `region` | Location (`cs_cropsown_location`) and the plot row | No | Master Data geo unit id (Gen1 code), for example ET04 |
 | `zone` | Location (`cs_cropsown_location`) and the plot row | No | Master Data geo unit id (Gen1 code), for example ET0404 |
@@ -120,7 +120,7 @@ Import configuration: `file_import_to_crop_cultivation_intake`.
 |---|---|---|---|
 | `farmer_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | FR- followed by 10 digits, for example FR-0000000001 |
 | `fayda_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | A 12-digit FIN or a 16-digit FAN, digits only (spaces are dropped) |
-| `crop_year` | Production Season (`cs_common_intake_season`) | Yes | Four-digit year, for example 2026 |
+| `crop_year` | Production Season (`cs_common_intake_season`) | Yes | A year on the Master Data list CROP_YEAR (see Operating notes), for example 2026 |
 | `production_season` | Production Season (`cs_common_intake_season`) | Yes | Code from the CROP_SEASON list below. |
 | `land_id` | `cs_cultivation_details` | Yes | Plain text, as on the land certificate; only spaces is refused. |
 | `season` | `cs_cultivation_details` | No | Code from the CROP_SEASON list below. Blank means the production season. |
@@ -138,7 +138,7 @@ Import configuration: `file_import_to_crop_cultivation_intake`.
 | `da_mobile_number` | `cs_cultivation_details` | No | Text |
 | `supervisor_name` | `cs_cultivation_details` | No | Text |
 | `supervisor_mobile_number` | `cs_cultivation_details` | No | Text |
-| `land_area` | `cs_cultivation_details` | No | Number, digits and an optional decimal point. Required when `actual_crop_area` is given. |
+| `land_area` | `cs_cultivation_details` | No | Number, digits and an optional decimal point. Required when `actual_crop_area` is given. Must equal the Total land area an earlier stage holds for the same Land ID. |
 | `actual_crop_area` | `cs_cultivation_details` | No | Number, digits and an optional decimal point |
 | `actual_yield` | `cs_cultivation_details` | No | Number, digits and an optional decimal point |
 | `actual_seed_qty` | `cs_cultivation_details` | No | Number, digits and an optional decimal point |
@@ -214,7 +214,7 @@ Import configuration: `file_import_to_crop_sowing_intake`.
 |---|---|---|---|
 | `farmer_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | FR- followed by 10 digits, for example FR-0000000001 |
 | `fayda_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | A 12-digit FIN or a 16-digit FAN, digits only (spaces are dropped) |
-| `crop_year` | Production Season (`cs_common_intake_season`) | Yes | Four-digit year, for example 2026 |
+| `crop_year` | Production Season (`cs_common_intake_season`) | Yes | A year on the Master Data list CROP_YEAR (see Operating notes), for example 2026 |
 | `production_season` | Production Season (`cs_common_intake_season`) | Yes | Code from the CROP_SEASON list below. |
 | `land_id` | `cs_sowing_details` | Yes | Plain text, as on the land certificate; only spaces is refused. |
 | `season` | `cs_sowing_details` | No | Code from the CROP_SEASON list below. Blank means the production season. |
@@ -240,7 +240,7 @@ Import configuration: `file_import_to_crop_sowing_intake`.
 | `is_plot_not_registered` | `cs_sowing_details` | No | yes or no (also true/false, 1/0). Read when `is_land_recorded` is not yes. |
 | `plot_category` | `cs_sowing_details` | No | Code from the PLOT_CATEGORY list. Read when `is_land_recorded` is not yes. |
 | `ownership_type` | `cs_sowing_details` | No | Code from the LAND_OWNERSHIP_TYPE list. Read when `is_land_recorded` is not yes. |
-| `land_area` | `cs_sowing_details` | No | Number, digits and an optional decimal point. Read when `is_land_recorded` is not yes. |
+| `land_area` | `cs_sowing_details` | No | Number, digits and an optional decimal point. Read when `is_land_recorded` is not yes. Must equal the Total land area an earlier stage holds for the same Land ID. |
 | `soil_fertility_type` | `cs_sowing_details` | No | Code from the SOIL_FERTILITY list. Read when `is_land_recorded` is not yes. |
 | `region` | `cs_sowing_details` | No | The land's Region: Master Data geo unit id (Gen1 code), for example ET04. Read when `is_land_recorded` is not yes. |
 | `zone` | `cs_sowing_details` | No | The land's Zone: Gen1 code, for example ET0404. Read when `is_land_recorded` is not yes. |
@@ -294,7 +294,7 @@ Import configuration: `file_import_to_crop_harvesting_intake`.
 |---|---|---|---|
 | `farmer_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | FR- followed by 10 digits, for example FR-0000000001 |
 | `fayda_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | A 12-digit FIN or a 16-digit FAN, digits only (spaces are dropped) |
-| `crop_year` | Production Season (`cs_common_intake_season`) | Yes | Four-digit year, for example 2026 |
+| `crop_year` | Production Season (`cs_common_intake_season`) | Yes | A year on the Master Data list CROP_YEAR (see Operating notes), for example 2026 |
 | `production_season` | Production Season (`cs_common_intake_season`) | Yes | Code from the CROP_SEASON list below. |
 | `land_id` | `cs_harvest_details` | Yes | Plain text, as on the land certificate; only spaces is refused. |
 | `commodity` | `cs_harvest_details` | Yes | Code from the CROP_COMMODITY list below. When the farmer's Sowing (else Cultivation, else Planning) of the same crop year and season already holds the `land_id`, one of the crops recorded for that land there. |
@@ -323,7 +323,7 @@ Import configuration: `file_import_to_crop_harvesting_intake`.
 | `is_plot_not_registered` | `cs_harvest_details` | No | yes or no (also true/false, 1/0). Read when `is_land_recorded` is not yes. |
 | `plot_category` | `cs_harvest_details` | No | Code from the PLOT_CATEGORY list. Read when `is_land_recorded` is not yes. |
 | `ownership_type` | `cs_harvest_details` | No | Code from the LAND_OWNERSHIP_TYPE list. Read when `is_land_recorded` is not yes. |
-| `land_area` | `cs_harvest_details` | No | Number, digits and an optional decimal point. Read when `is_land_recorded` is not yes. |
+| `land_area` | `cs_harvest_details` | No | Number, digits and an optional decimal point. Read when `is_land_recorded` is not yes. Must equal the Total land area an earlier stage holds for the same Land ID. |
 | `soil_fertility_type` | `cs_harvest_details` | No | Code from the SOIL_FERTILITY list. Read when `is_land_recorded` is not yes. |
 | `region` | `cs_harvest_details` | No | The land's Region: Master Data geo unit id (Gen1 code), for example ET04. Read when `is_land_recorded` is not yes. |
 | `zone` | `cs_harvest_details` | No | The land's Zone: Gen1 code, for example ET0404. Read when `is_land_recorded` is not yes. |
@@ -512,4 +512,5 @@ The ODK connector keeps its own data model `odk_to_crop_intake`; file import doe
 
 - The import worker sends rows as the sender `Staff Portal`. That sender must exist as an active partner in Partner Management, or the first row aborts the whole file.
 - The worker supplies the service token for the approval workflow itself (the Crop Sown extension requests one from the approval engine when a worker has no user token), so the worker needs the `REGISTRY_FARMER_REFERENCE_AWE_*` settings.
+- Crop year: the years the registry accepts are the values of the Master Data list `CROP_YEAR` (2025, 2026 and 2027 in the ETH-OAN pack), checked like the production season, on every channel. A season outlives its calendar year, so a 2026 file still imports in January 2027. **Each new year's value must be added and published in Master Data before 1 January, or records for that year are refused.** The ODK forms offer the same years, copied in when they are built (`odk/tools/build_mds_forms.py`), so rebuild and upload them after the list changes.
 - Sample rows are not kept here. Sample import files belong in the openg2p-data repository.

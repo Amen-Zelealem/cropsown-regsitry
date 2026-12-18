@@ -65,8 +65,8 @@ def _same_value(proposed, current) -> bool:
 
 
 def validate_production_season_fields(record):
-    """The same required values on section save and completed intake submit."""
-    G2PRegisterDomainServiceCropSown._validate_crop_year(record)
+    """The same season check on section save and completed intake submit. The crop year is not
+    checked here: it is the Master Data list CROP_YEAR on a required widget."""
     G2PRegisterDomainServiceCropSown._validate_production_season(record)
 
 
@@ -435,21 +435,6 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
 
 
     @staticmethod
-    def _validate_crop_year(record: dict) -> None:
-        crop_year = get_row_field(record, "crop_year")
-        if crop_year is None or str(crop_year).strip() in ("", "None", "null", "Select"):
-            validation_error("Crop year: enter the year in the Production season section.")
-        val_str = str(crop_year).strip()
-        if not val_str.isdigit():
-            validation_error("Crop year must contain digits only, with no letters, spaces or symbols")
-        year = as_int(crop_year)
-        current_year = date.today().year
-        if year is not None and year < current_year:
-            validation_error("Crop year must not be in the past")
-        if year is not None and year > current_year:
-            validation_error("Crop year must not be in the future")
-
-    @staticmethod
     def _validate_production_season(record: dict) -> None:
         season = get_row_field(record, "production_season") or get_row_field(record, "season")
         if season is None or str(season).strip() in ("", "None", "null", "Select"):
@@ -608,9 +593,9 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
             await asyncio.wait_for(configured_lookup().lookup(record.farmer_id), 8.0)
         except FarmerReferenceError as error:
             reason = messages.explain(str(error), {"farmer_id": record.farmer_id}, getattr(error, "detail", None))
-            validation_error(
-                "This crop sown record cannot be reactivated: its farmer is not active in the Farmer Registry. " + reason
-            )
+            prefix = ("This crop sown record cannot be reactivated: " if str(error) in messages.UNAVAILABLE else
+                      "This crop sown record cannot be reactivated: its farmer is not active in the Farmer Registry. ")
+            validation_error(prefix + reason)
         except Exception:  # noqa: BLE001 - signing, transport or timeout: refuse rather than reopen unchecked
             validation_error(
                 "This crop sown record cannot be reactivated: the Farmer Registry could not be reached to "

@@ -116,8 +116,8 @@ def test_a_cross_check_whose_read_fails_is_skipped_but_its_refusals_stand():
             run(utils.run_record_cross_validation(refuses, {"land_id": "L1"}, None))
 
 
-@pytest.mark.parametrize("year, season", [(None, "SEASON_MEHER"), ("2026", None), ("2026", "SEASON_UNKNOWN")])
-def test_submit_refuses_a_blank_or_invalid_year_or_season_whatever_the_read_does(year, season):
+@pytest.mark.parametrize("year, season", [("2026", None), ("2026", "SEASON_UNKNOWN")])
+def test_submit_refuses_a_blank_or_invalid_season_whatever_the_read_does(year, season):
     row = SimpleNamespace(crop_year=year, production_season=season)
     sections = [SimpleNamespace(section_mnemonic="cs_intake_season")]
     code, message = CropIntakeService._season_problem(row, sections)

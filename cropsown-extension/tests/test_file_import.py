@@ -197,7 +197,7 @@ def test_template_row_document_and_file_are_registry_prefixed_and_exist(form):
 
 def test_odk_connector_model_and_every_template_name_are_untouched_and_unique():
     keys = inbound('incoming_model_key_paths', 'odk_to_crop_intake')
-    assert keys['key_path_id'] == 'odk_to_crop_intake_key_path' and '$.body.message' in keys.values()
+    assert keys['key_path_id'] == 'odk_to_crop_intake_key_path' and '$.body.message.payload' in keys.values()
     assert 'G2PPassThroughEnricherService' in str(rows('incoming_model_semantic_patterns'))
     assert (ROOT / 'templates' / 'odk_to_crop_intake.j2').is_file()
     stores = [v for r in rows('g2p_registry_documents') for v in r.values()
@@ -425,9 +425,11 @@ def test_a_file_with_no_column_of_the_form_says_it_is_not_a_csv_or_excel_file_of
 
 def test_the_upload_message_says_the_file_was_uploaded_not_imported():
     # The platform shows import_successful when the file is queued; rows are checked afterwards.
-    seeded = str([r['core_translation'] for r in rows('registry_languages')]
-                 + [r['domain_translation'] for r in rows('registry_languages')])
-    assert seeded.count('"File uploaded. Check Incoming Messages for the result of each row."') >= 4
+    messages = {r['language_code']: json.loads(r['core_translation'])['import_successful']
+                for r in rows('registry_languages')}
+    english = messages.pop('en')
+    assert english == 'File uploaded. Check Incoming Messages for the result of each row.'
+    assert len(messages) == 3 and all(re.search('[a-z]|[\u1200-\u139f]', m) and m != english for m in messages.values())
 
 
 def test_the_import_menu_shows_a_label_for_each_crop_import():

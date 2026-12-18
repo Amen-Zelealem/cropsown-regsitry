@@ -10,6 +10,17 @@ the git log and the pull requests.
 
 - Staff-role approver rules: approvals name `alex.carter` then `nina.patel`, plus `admin`, as OpenG2P's reference setup names users.
 
+### Fixed
+
+- When an earlier stage holds a Land ID more than once, the Total land area compared is that of the most
+  recently approved record. A change request that names only the row it edits is now compared too.
+- Cultivation, Sowing and Harvest rows (web, ODK, file import, change requests) are refused when their Total land
+  area differs from the one an earlier stage holds for the same Land ID, farmer, crop year and season.
+- Portal language: the Form Submissions and Tasks pages, the Farmer and cultivation cluster section headers, field
+  labels and master data options follow Amharic, Afaan Oromoo and Tigrinya. Pesticide and variety names stay in
+  Latin script. Wording that was not already used in the registry needs a native speaker's confirmation.
+- A Farmer deactivated (or reactivated) in the Farmer Registry now changes the Farmer's status here: the Farmer profile notice asks for a change on the Farmer record status section, which follows the same approval policy as the identity update from the notice.
+
 ### Added
 
 - A production release from `main`: `ci/deploy/oan-chart-prod.json` pins the staging rc UAT ran with ATI's values from

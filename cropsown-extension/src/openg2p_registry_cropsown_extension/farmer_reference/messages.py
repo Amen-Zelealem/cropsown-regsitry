@@ -26,6 +26,8 @@ MESSAGES = {
     "FARMER_REFERENCE_SOURCE_NOT_APPROVED":
         "The farmer with {ids} is in the Farmer Registry but not approved yet. "
         "Submit this intake after the farmer's registration is approved",
+    "FARMER_REFERENCE_SOURCE_INACTIVE":
+        "The farmer with {ids} is inactive in the Farmer Registry and cannot have an active crop record",
     "FARMER_REFERENCE_IDENTITY_MISMATCH": _DIFFERENT_FARMERS,
     "FARMER_REFERENCE_LOOKUP_UNAVAILABLE":
         "The Farmer Registry could not be reached to check the farmer. " + _TRY_AGAIN,

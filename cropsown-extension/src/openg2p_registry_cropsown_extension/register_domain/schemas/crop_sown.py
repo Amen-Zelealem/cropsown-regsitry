@@ -55,22 +55,6 @@ class G2PSchemaCropSown:
     production_season: Optional[str] = None
     lifecycle_stage: Optional[str] = None
 
-    @field_validator("crop_year")
-    @classmethod
-    def validate_crop_year(cls, v: Optional[str]) -> Optional[str]:
-        if v is not None and str(v).strip() != "":
-            val_str = str(v)
-            if not val_str.isdigit():
-                raise ValueError("Crop year must contain digits only, with no letters, spaces or symbols")
-            year = int(val_str)
-            from datetime import date
-            current_year = date.today().year
-            if year < current_year:
-                raise ValueError("Crop year must not be in the past")
-            if year > current_year:
-                raise ValueError("Crop year must not be in the future")
-        return v
-
     @field_validator("fayda_fan_id")
     @classmethod
     def validate_fayda_fan_id(cls, v: Optional[str]) -> Optional[str]:

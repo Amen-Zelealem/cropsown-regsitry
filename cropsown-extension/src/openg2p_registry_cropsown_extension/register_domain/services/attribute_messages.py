@@ -22,6 +22,7 @@ FIELDS = {
     "primary_commodity": ("Primary commodity", "a crop"),
     "secondary_commodity": ("Secondary commodity", "a crop"),
     "season": ("Season", "a season"),
+    "crop_year": ("Crop year", "a year"),
     "production_season": ("Production season", "a season"),
     "cluster_season": ("Season (cluster)", "a season"),
     "crop_category": ("Crop category", "a category"),

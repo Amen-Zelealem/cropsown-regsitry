@@ -51,7 +51,6 @@ def test_production_season_next_does_not_require_identity_in_same_payload():
 @pytest.mark.parametrize(
     "values,field",
     [
-        ({"crop_year": "", "production_season": "SEASON_MEHER"}, "Crop year"),
         ({"crop_year": YEAR, "production_season": None}, "Production season"),
     ],
 )
@@ -75,7 +74,13 @@ def test_submit_validation_keeps_season_required_even_when_not_visited():
         validate_production_season_fields(
             {"crop_year": None, "production_season": None}
         )
-    assert "Crop year" in error.value.message
+    assert "Production season" in error.value.message
+
+
+def test_the_crop_year_is_left_to_its_list_and_required_widget():
+    # Not a year rule of this service: CROP_YEAR (Master Data) and the required widget own it.
+    validate({"crop_year": "2024", "production_season": "SEASON_MEHER"})
+    validate_production_season_fields({"crop_year": "", "production_season": "SEASON_MEHER"})
 
 
 @pytest.mark.parametrize("season", ["SEASON_MEHER", "SEASON_BELG", "SEASON_IRRIGATION", "MEHER", "CROP_SEASON_BELG"])

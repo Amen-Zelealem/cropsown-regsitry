@@ -11,6 +11,7 @@ from typing import Any
 
 from .audit import Auditor, FormCatalog
 from .config import AppConfig
+from .locking import exclusive
 from .models import DatashareEvent
 from .populate import EventPopulator
 from .registry_intake import (
@@ -34,16 +35,17 @@ def process_payload(
 ) -> bool:
     """Parse one message, store if new."""
     event = DatashareEvent.from_dict(payload)
-    result = store.save(event)
-    if populator is not None:
-        pop_result = populator.populate(event, require_approval=require_approval)
-        if pop_result.created:
-            logger.info(
-                "populated mode=%s event_id=%s path=%s",
-                pop_result.mode,
-                pop_result.event_id,
-                pop_result.path,
-            )
+    with exclusive(store.directory / ".lock"):
+        result = store.save(event)
+        if populator is not None:
+            pop_result = populator.populate(event, require_approval=require_approval)
+            if pop_result.created:
+                logger.info(
+                    "populated mode=%s event_id=%s path=%s",
+                    pop_result.mode,
+                    pop_result.event_id,
+                    pop_result.path,
+                )
     return result.created
 
 
@@ -122,6 +124,8 @@ def build_pipeline(config: AppConfig) -> Pipeline:
         direct_retry_attempts=config.direct_retry_attempts,
         registry_submitter=registry_submitter,
         drafts_directory=config.drafts_directory,
+        records_directory=config.records_directory,
+        review_directory=config.review_directory,
         auditor=Auditor(
             config.audit_directory,
             FormCatalog(registry_submitter) if registry_submitter else None,
@@ -135,6 +139,11 @@ def build_pipeline(config: AppConfig) -> Pipeline:
         require_approval=config.require_approval,
         registry_enabled=registry_config.enabled,
     )
+
+
+def adopt_earlier_intakes(pipeline: Pipeline) -> int:
+    with exclusive(pipeline.store.directory / ".lock"):
+        return pipeline.populator.adopt_earlier_intakes(pipeline.store.load)
 
 
 def handle_message(pipeline: Pipeline, raw: bytes, *, partition: int, offset: int) -> bool:
@@ -191,6 +200,7 @@ def build_kafka_consumer(config: AppConfig):
 
 def run_forever(config: AppConfig) -> None:
     pipeline = build_pipeline(config)
+    adopt_earlier_intakes(pipeline)
     consumer = build_kafka_consumer(config)
     topic = config.kafka.topic
     consumer.subscribe([topic])

@@ -1,5 +1,6 @@
 import logging
 from datetime import date
+from functools import partial
 
 from openg2p_registry_core.services import G2PRegisterDomainService
 from .calendar_utils import ethiopian_date_text
@@ -54,6 +55,10 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
             # and season) must have the Land ID. No: the land details are entered here.
             from .domain_validation_utils import run_record_cross_validation
             await run_record_cross_validation(self._validate_planning_record_exists, record, session)
+            # The Total land area is the one Planning holds for this Land ID.
+            from .cropsown_intake_validation_service import validate_land_total_unchanged
+            await run_record_cross_validation(
+                partial(validate_land_total_unchanged, own="cultivations", earlier=("plannings",)), record, session)
 
             from .domain_validation_utils import resolve_production_season
             prod_season = await resolve_production_season(record, session)
@@ -136,15 +141,15 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
 
 
     async def _validate_planning_record_exists(self, record: dict, session) -> None:
-        """Yes to "Is planning record created?": a Planning row with this Land ID exists
-        for the same farmer, crop year and season (this intake's own Planning rows, the
-        farmer's matching crop records, or the crop record being edited). When neither
-        the intake nor the record can be told, nothing is refused. The land and crop
-        details the row leaves empty are filled from that Planning row (the one of the
-        same crop when there are several), so they are not entered twice."""
+        """Finds the Planning row with this Land ID for the same farmer, crop year and season
+        (this intake's own Planning rows, the farmer's matching crop records, or the crop
+        record being edited) and fills the land and crop details the row leaves empty from
+        it (the one of the same crop when there are several), whatever the answer to "Is
+        planning record created?", so they are not entered twice. Yes to that question
+        refuses a row with no such Planning row; when neither the intake nor the record
+        can be told, nothing is refused."""
         answer = record.get("is_planning_record_created")
-        if not (answer is True or str(answer).strip().lower() in ("true", "yes")):
-            return
+        planning_required = answer is True or str(answer).strip().lower() in ("true", "yes")
         land_id = str(record.get("land_id") or "").strip()
         if not land_id or session is None:
             return
@@ -178,10 +183,11 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
             if found:
                 fill_from_planning(record, found)
                 return
-        validation_error(
-            f"No planning record found for Land ID '{land_id}' for this farmer in this crop year and season. "
-            "Check the Land ID, or choose No for \"Is planning record created?\" and enter the land details."
-        )
+        if planning_required:
+            validation_error(
+                f"No planning record found for Land ID '{land_id}' for this farmer in this crop year and season. "
+                "Check the Land ID, or choose No for \"Is planning record created?\" and enter the land details."
+            )
 
     def _validate_no_duplicate_commodity_season(self, records: list[dict]) -> None:
         seen: set[tuple[str, str, str]] = set()

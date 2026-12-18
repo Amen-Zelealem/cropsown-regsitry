@@ -146,6 +146,121 @@ class ChartContracts(unittest.TestCase):
         rejected = render(templates, data, "--set", "dashboardApi.auth.issuer=,dashboardApi.auth.iamUrl=")
         self.assertIn("issuer or dashboardApi.auth.iamUrl is required", rejected.stderr)
 
+    def test_keycloak_defaults_inherit_subchart_and_follow_global_overrides(self):
+        raw_values = (CHART / "values.yaml").read_text(encoding="utf-8")
+        self.assertNotIn("keycloak.development.oanstaging.com", raw_values)
+        data = values()
+        for key in (
+            "keycloakBaseUrl",
+            "keycloakIssuerUrl",
+            "keycloakExternalIssuerUrl",
+            "masterDataTokenUrl",
+        ):
+            self.assertNotIn(key, data["global"])
+
+        def container_env(docs, suffix, container_name):
+            deployment = next(
+                d for d in docs
+                if d["kind"] == "Deployment" and d["metadata"]["name"].endswith(suffix)
+            )
+            container = next(
+                c for c in deployment["spec"]["template"]["spec"]["containers"]
+                if c["name"] == container_name
+            )
+            return {item["name"]: item.get("value") for item in container.get("env", [])}
+
+        def render_full(*extra_args):
+            return self.documents(subprocess.run(
+                [
+                    HELM, "template", "oan-check", str(CHART),
+                    "--namespace", "oan-check", *extra_args,
+                ],
+                capture_output=True, text=True, encoding="utf-8",
+            ))
+
+        def assert_keycloak_env(docs, base_url, issuer_url):
+            token_url = f"{issuer_url}/protocol/openid-connect/token"
+            expected = (
+                ("-staff-portal-api", "staff-portal-api", "KEYCLOAK_BASE_URL", base_url),
+                ("-staff-portal-api", "staff-portal-api",
+                 "REGISTRY_STAFF_PORTAL_API_MASTER_DATA_TOKEN_URL", token_url),
+                ("-partner-api", "partner-api", "KEYCLOAK_BASE_URL", base_url),
+                ("-partner-api", "partner-api",
+                 "REGISTRY_PARTNER_API_MASTER_DATA_TOKEN_URL", token_url),
+                ("-celery-worker", "celery-worker", "KEYCLOAK_BASE_URL", base_url),
+                ("-celery-worker", "celery-worker",
+                 "REGISTRY_CELERY_WORKERS_AWE_TOKEN_ISSUER_BASE_URL", base_url),
+                ("-celery-worker", "celery-worker",
+                 "REGISTRY_CELERY_WORKERS_AWE_TOKEN_URL", token_url),
+                ("-staff-portal-ui", "staff-portal-ui",
+                 "KEYCLOAK_LOGOUT_URL", f"{issuer_url}/protocol/openid-connect/logout"),
+            )
+            for suffix, container, env_name, wanted in expected:
+                with self.subTest(container=container, env=env_name, base=base_url):
+                    self.assertEqual(container_env(docs, suffix, container)[env_name], wanted)
+
+        default_base = "https://keycloak.oan-check.openg2p.org"
+        default_issuer = f"{default_base}/realms/staff"
+        default_render = subprocess.run(
+            [HELM, "template", "oan-check", str(CHART), "--namespace", "oan-check"],
+            capture_output=True, text=True, encoding="utf-8",
+        )
+        self.assertNotIn("keycloak.development.oanstaging.com", default_render.stdout)
+        assert_keycloak_env(self.documents(default_render), default_base, default_issuer)
+
+        override_base = "https://keycloak.example.invalid"
+        override_issuer = f"{override_base}/realms/custom"
+        assert_keycloak_env(
+            render_full(
+                "--set-string", f"global.keycloakBaseUrl={override_base}",
+                "--set-string", f"global.keycloakIssuerUrl={override_issuer}",
+            ),
+            override_base,
+            override_issuer,
+        )
+
+        dash_data = values()
+        dash_data["dashboardApi"].update(
+            enabled=True,
+            image={"repository": "example.invalid/api", "digest": "sha256:" + "a" * 64},
+        )
+        dash_docs = self.documents(render(
+            ("_oan.tpl", "_reporting.tpl", "dashboard-api.yaml"),
+            dash_data, "--namespace", "oan-check",
+        ))
+        self.assertEqual(
+            container_env(dash_docs, "-dashboard-api", "dashboard-api")["AUTH_ISSUER"],
+            default_issuer,
+        )
+
+        sync_data = values()
+        sync_data["odkGeoSync"].update(
+            enabled=True,
+            image={"repository": "example.invalid/sync", "digest": "sha256:" + "a" * 64},
+            masterData={
+                **sync_data["odkGeoSync"]["masterData"],
+                "clientId": "test-client",
+                "clientSecret": {"name": "test-secret", "key": "client_secret"},
+            },
+            odk={
+                **sync_data["odkGeoSync"]["odk"],
+                "url": "https://odk.example.invalid",
+                "projectId": 1,
+                "credentialsSecret": {
+                    "name": "odk-secret", "emailKey": "email", "passwordKey": "password",
+                },
+            },
+        )
+        sync_docs = self.documents(render(
+            ("_oan.tpl", "odk-geo-sync.yaml"), sync_data, "--namespace", "oan-check",
+        ))
+        sync_job = next(d for d in sync_docs if d["kind"] == "CronJob")
+        sync_pod = sync_job["spec"]["jobTemplate"]["spec"]["template"]["spec"]
+        sync_env = {item["name"]: item.get("value") for item in sync_pod["containers"][0]["env"]}
+        self.assertEqual(
+            sync_env["MDS_TOKEN_URL"], f"{default_issuer}/protocol/openid-connect/token"
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

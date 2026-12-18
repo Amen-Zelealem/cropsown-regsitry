@@ -172,3 +172,17 @@ class DeclaredDataModelTests(unittest.TestCase):
             odk = [d for d in definitions if d["platform"] == "odk_central"]
             self.assertEqual(len(odk), 4, env)
             self.assertEqual({d["data_model_mnemonic"] for d in odk}, {"ODK_TO_CROP_INTAKE"}, env)
+
+    def test_odk_deliveries_are_signed_as_the_crop_partner(self):
+        import yaml
+        for env in ("newdev", "staging"):
+            values = yaml.safe_load((ROOT / f"definitions.{env}.yaml").read_text(encoding="utf-8"))
+            definitions = values["connectorDefinitions"]["definitions"]
+            for d in [d for d in definitions if d["platform"] == "odk_central"]:
+                with self.subTest(env=env, definition=d["name"]):
+                    self.assertEqual(d["g2p_sender_id"], "Crop_sown_partner_internal")
+                    self.assertIs(d["source_config"]["sign_registry_payload"], True)
+        # The connector signs message.payload, so that is what the Partner API has to verify.
+        paths = (self.META / "registry-inbound-message-rules/incoming_model_key_paths.sql").read_text(encoding="utf-8")
+        row = next(line for line in paths.splitlines() if "'odk_to_crop_intake_key_path'" in line)
+        self.assertIn("'$.body.header.signature','$.body.message.payload'", row)

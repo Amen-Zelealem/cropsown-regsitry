@@ -48,3 +48,13 @@ def test_an_intake_whose_farmer_is_here_is_approved():
 
 def test_rejecting_never_waits_for_the_farmer():
     assert decide("reject", "registry.intake_form", "The farmer is not here yet")[0] == "decided"
+
+
+def test_inactive_farmer_refuses_approval_so_the_approver_can_reject():
+    from openg2p_registry_cropsown_extension.farmer_reference.messages import explain
+
+    reason = explain("FARMER_REFERENCE_SOURCE_INACTIVE", {"farmer_id": "FR-0123456789"})
+    outcome, platform = decide("approve", "registry.intake_form", reason)
+    assert outcome == reason and "inactive in the Farmer Registry" in outcome
+    platform.assert_not_awaited()
+    assert decide("reject", "registry.intake_form", reason)[0] == "decided"

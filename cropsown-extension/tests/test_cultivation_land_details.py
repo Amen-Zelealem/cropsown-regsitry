@@ -81,17 +81,24 @@ def test_what_the_user_entered_is_kept_and_actuals_are_never_filled():
     assert "planned_area" not in record and "actual_crop_area" not in record
 
 
-def test_no_leaves_the_row_as_entered():
-    record = {"is_planning_record_created": False, "land_id": "121", "submission_id": "sub-1"}
-    check(record, Session(intake=True, planning=PLANNING))
-    assert "land_area" not in record
-
-
-def test_no_or_no_answer_is_never_checked():
+def test_a_matching_planning_row_fills_the_empty_details_whatever_the_answer():
     for answer in (False, None):
-        session = Session()
-        check({"is_planning_record_created": answer, "land_id": "12", "submission_id": "sub-1"}, session)
-        assert session.calls == []
+        record = {"is_planning_record_created": answer, "land_id": "121", "submission_id": "sub-1"}
+        check(record, Session(intake=True, planning=PLANNING))
+        assert record["land_area"] == 2.25 and record["region"] == "ET04"
+
+
+def test_what_the_user_entered_is_kept_when_the_answer_is_no():
+    record = {"is_planning_record_created": False, "land_id": "121", "submission_id": "sub-1", "land_area": 3}
+    check(record, Session(intake=True, planning=PLANNING))
+    assert record["land_area"] == 3 and record["region"] == "ET04"
+
+
+def test_no_matching_planning_row_leaves_the_row_as_entered_and_is_not_refused_for_no():
+    for answer in (False, None):
+        record = {"is_planning_record_created": answer, "land_id": "12", "submission_id": "sub-1"}
+        check(record, Session())
+        assert record == {"is_planning_record_created": answer, "land_id": "12", "submission_id": "sub-1"}
 
 
 def test_an_edited_record_is_checked_against_its_own_planning():

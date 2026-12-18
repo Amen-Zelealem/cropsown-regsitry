@@ -25,8 +25,8 @@ way every register change is approved:
 - the registry's workers ingest the approved intake into the register.
 
 Every value comes from the pack; the loader only moves the pack's dates
-(reference year PACK_YEAR) to the current crop year, as the registry accepts
-only the current year.
+(reference year PACK_YEAR) to the current crop year, which the Master Data list
+CROP_YEAR must hold.
 
 Staff accounts sign in as in the staff portal (staff IAM, then the Keycloak
 login form, then IAM's callback), with the sample users' password the chart

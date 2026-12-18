@@ -1,6 +1,7 @@
 import logging
 import re
 from datetime import date, datetime
+from decimal import Decimal
 from sqlalchemy import text, select
 from openg2p_registry_core.errors import G2PRegistryErrorCodes, G2PRegistryException
 from openg2p_registry_core.models import RegisterPurposeEnum
@@ -194,7 +195,7 @@ LAND_RECORDED = (
      (("cluster_area_sown", "Area sown, cluster"), ("cluster_area_harvested", "Area harvested, cluster")),
      "Total cultivated area"),
 )
-SECTION_NAMES = {"cultivations": "Cultivation", "plannings": "Planning",
+SECTION_NAMES = {"sowings": "Sowing", "cultivations": "Cultivation", "plannings": "Planning",
                  "cultivation_clusters": "Cultivation cluster", "clusters": "Planning cluster"}
 
 
@@ -210,6 +211,20 @@ async def recorded_land_total(record: dict, spec: tuple, session) -> tuple[float
     land_id = str(record.get(land_key) or "").strip()
     if not land_id:
         return None
+    found, told = await _find_land_total(record, session, tables, total_column, land_id)
+    if not told:
+        return None
+    if not found:
+        validation_error(
+            f"No {what} found for {land_label} '{land_id}' for this farmer in this crop year and season. "
+            "Check the Land ID, or choose No for \"Is planning record created?\" and enter the land details."
+        )
+    return found
+
+
+async def _find_land_total(record: dict, session, tables, total_column, land_id: str) -> tuple[tuple | None, bool]:
+    """(the land's earlier row as _earlier_land gives it, False when neither the intake nor a
+    crop record can be told): this intake's rows, else the farmer's registered ones."""
     submission_id = record.get("submission_id")
     record_ids: list[str] = []
     found = None  # (total area or None, the section it came from)
@@ -221,7 +236,7 @@ async def recorded_land_total(record: dict, spec: tuple, session) -> tuple[float
     if record.get("link_internal_record_id"):
         record_ids = [*record_ids, str(record["link_internal_record_id"])]
     if not found and not submission_id and not record_ids:
-        return None
+        return None, False
     if (not found or found[0] is None) and record_ids:
         # Not in this intake, or there without a total area: the farmer's crop records.
         registered = await _earlier_land(session, tables, total_column, "g2p_register_",
@@ -229,12 +244,39 @@ async def recorded_land_total(record: dict, spec: tuple, session) -> tuple[float
                                          {"ids": record_ids, "land": land_id}, newest_first=True)
         if registered and (not found or registered[0] is not None):
             found = registered
-    if not found:
+    return found, True
+
+
+async def _with_crop_record(record: dict, session, own: str) -> dict:
+    """A change request may name only the row it edits, in the `own` section: that row's crop record."""
+    if record.get("submission_id") or record.get("link_internal_record_id") or not record.get("internal_record_id"):
+        return record
+    parent = (await session.execute(
+        text(f"SELECT link_internal_record_id FROM g2p_register_{own} WHERE internal_record_id = :id"),
+        {"id": str(record["internal_record_id"])})).first()
+    return {**record, "link_internal_record_id": parent[0] if parent else None}
+
+
+async def validate_land_total_unchanged(record: dict, session, own: str, earlier: tuple[str, ...]) -> None:
+    """A row's Total land area is that of the same Land ID in an earlier stage (`earlier`, nearest
+    first) of this farmer, crop year and season: a plot keeps its size whatever is grown on it.
+    A land no earlier stage holds with a total area takes the row's own. The Clustered side of a
+    row is not compared. A change request may name only the row it edits, in the `own` section."""
+    from .domain_validation_utils import as_float
+    from .plain_text import area_text
+
+    _, land_id = row_lands(record)
+    area = as_float(record.get("land_area"))
+    if session is None or not land_id or area is None or area <= 0:
+        return
+    record = await _with_crop_record(record, session, own)
+    found, _ = await _find_land_total(record, session, earlier, "land_area", land_id)
+    if found and found[0] is not None and abs(area - found[0]) > 1e-6:
         validation_error(
-            f"No {what} found for {land_label} '{land_id}' for this farmer in this crop year and season. "
-            "Check the Land ID, or choose No for \"Is planning record created?\" and enter the land details."
+            f"Total land area ({area_text(area)} hectares) for Land ID '{land_id}' is not the Total land area "
+            f"({area_text(found[0])} hectares) in {SECTION_NAMES[found[1]]}. A plot's Total land area stays the "
+            "same from stage to stage: correct it or the Land ID."
         )
-    return found
 
 
 async def validate_land_recorded(record: dict, session) -> None:
@@ -277,10 +319,12 @@ async def validate_land_recorded(record: dict, session) -> None:
                 )
 
 
-async def _land_rows(record: dict, session, section: str, columns: str) -> list:
+async def _land_rows(record: dict, session, section: str, columns: str, land_id: str | None = None,
+                     every_source: bool = False) -> list:
     """`columns` of the rows of an earlier section (`cultivations`, `plannings`) with this record's
-    Land ID: this intake's rows, else the farmer's registered ones. Empty when there are none."""
-    land_id = str(record.get("land_id") or "").strip()
+    Land ID (or the given `land_id`): this intake's rows, else the farmer's registered ones.
+    Empty when there are none. `every_source` gives both together."""
+    land_id = str(record.get("land_id") or "" if land_id is None else land_id).strip()
     if not land_id:
         return []
     submission_id = record.get("submission_id")
@@ -292,13 +336,51 @@ async def _land_rows(record: dict, session, section: str, columns: str) -> list:
     if record_ids:
         sources.append(("g2p_register_", "link_internal_record_id = ANY(:key) AND record_status = 'ACTIVE'",
                         {"key": record_ids}))
+    found = []
     for prefix, where, params in sources:
         rows = (await session.execute(
             text(f"SELECT {columns} FROM {prefix}{section} WHERE {where} AND TRIM(land_id) = :land"),
             {**params, "land": land_id})).fetchall()
-        if rows:
+        if rows and not every_source:
             return rows
-    return []
+        found.extend(rows)
+    return found
+
+
+async def validate_sown_crop_cultivated(record: dict, session) -> None:
+    """The crop sown on a land is one Cultivation recorded for it in this season (this intake's rows
+    and the farmer's registered ones). A land with no Cultivation row is not compared. A Clustered
+    side is also read from the Cultivation cluster's primary and secondary crops."""
+    if session is None:
+        return
+    from .plain_text import commodity_label
+
+    def name(code):
+        # web and ODK codes are lower case ("faba_bean"), which commodity_label leaves alone.
+        words = commodity_label(code).replace("_", " ")
+        return words[:1].upper() + words[1:]
+
+    crop = str(record.get("commodity") or "").strip()
+    if not crop:
+        return
+    record = await _with_crop_record(record, session, "sowings")
+    season = record.get("season") or record.get("cluster_season") or record.get("production_season")
+    cluster_land, land = row_lands(record)
+    cultivation = (("cultivations", "commodity, season"),)
+    clustered = (*cultivation, ("cultivation_clusters", "primary_commodity, secondary_commodity, season"))
+    for land_id, land_label, sections in ((land, "Land ID", cultivation),
+                                          (cluster_land, "Land ID (cluster)", clustered)):
+        crops = []
+        for section, columns in sections:
+            for *row_crops, row_season in await _land_rows(record, session, section, columns, land_id, True):
+                if season_matches(season, row_season):
+                    crops.extend(str(c).strip() for c in row_crops if c and str(c).strip())
+        if crops and not any(commodity_matches(crop, c) for c in crops):
+            recorded = ", ".join(sorted({name(c) for c in crops}))
+            validation_error(
+                f"Crop '{name(crop)}' in Sowing is not recorded for {land_label} '{land_id}' in "
+                f"Cultivation. Sow a crop Cultivation recorded for this land ({recorded}), or check the Land ID."
+            )
 
 
 def _largest(areas) -> float | None:
@@ -345,15 +427,20 @@ async def validate_area_sown_within_crop_area(record: dict, session) -> None:
 
 
 async def validate_area_sown_per_land(records: list[dict], session) -> None:
-    """Independent Sowing rows of one Land ID together: their Area sown may not add up to more
-    than the land's Total land area, as Planning and Cultivation add up their crop areas. The
-    total is a row's own Total land area ("Is planning record created?" No) or, with a Yes,
-    the earlier land's (Cultivation first, else Planning). Rows are grouped by Land ID and
-    season; a land without a known total is not added up."""
+    """Independent and Clustered Sowing rows of one land together:
+    - Independent: Area sown across rows of one Land ID and season may not exceed its Total land
+      area ("Is planning record created?" No -> row's own Total land area; Yes -> Cultivation,
+      else Planning).
+    - Clustered: Area sown, cluster across rows of one Land ID (cluster) and season may not exceed
+      Cultivation's Actual crop area (when rows carry a crop and Cultivation records one for that
+      land and crop) or Total cultivated area (largest typed on the rows, else the earlier
+      cluster's when "Is planning record created?" is Yes)."""
     from .domain_validation_utils import as_bool, as_float
 
     by_land: dict[tuple[str, str], list[dict]] = {}
     for record in records:
+        if is_record_deleted(record):
+            continue
         _, land_id = row_lands(record)
         if land_id and as_float(record.get("area_sown")) is not None:
             season = clean_season(record.get("season") or record.get("production_season"))
@@ -377,13 +464,138 @@ async def validate_area_sown_per_land(records: list[dict], session) -> None:
                 f"Total area sown ({sown:g} hectares) across all crops for Land ID '{land_id}' "
                 f"cannot be more than Total land area ({total:g} hectares){where}."
             )
+    await validate_clustered_area_sown_per_land(records, session)
+
+
+def _sum_areas(rows: list[dict], field: str) -> Decimal:
+    from .domain_validation_utils import as_float
+
+    total = Decimal("0")
+    for row in rows:
+        value = as_float(row.get(field))
+        if value is not None:
+            total += Decimal(str(value))
+    return total
+
+
+def _season_text(season: str | None) -> str:
+    from .plain_text import season_label
+
+    raw = str(season or "").strip()
+    if not raw:
+        return ""
+    label = season_label(raw)
+    if label == raw and raw.isupper() and raw.isalpha():
+        return raw.capitalize()
+    return label
+
+
+async def _cultivated_crop_area_for(rows: list[dict], land_id: str, commodity: str, session) -> float | None:
+    if session is None or not land_id or not commodity:
+        return None
+    seen_contexts: set[tuple[str | None, str | None]] = set()
+    for row in rows:
+        context = (
+            str(row["submission_id"]) if row.get("submission_id") else None,
+            str(row["link_internal_record_id"]) if row.get("link_internal_record_id") else None,
+        )
+        if context in seen_contexts:
+            continue
+        seen_contexts.add(context)
+        cult_rows = await _land_rows(row, session, "cultivations", "commodity, actual_crop_area", land_id=land_id)
+        cultivated = _largest(area for crop, area in cult_rows if commodity_matches(crop, commodity))
+        if cultivated is not None:
+            return cultivated
+    return None
+
+
+async def validate_clustered_area_sown_per_land(records: list[dict], session) -> None:
+    """Clustered Sowing rows of one Land ID (cluster) and season together: their Area sown,
+    cluster may not exceed Cultivation's Actual crop area (when rows carry a crop and Cultivation
+    records one for that land and crop) or Total cultivated area (largest typed on the rows, else
+    the earlier cluster's when "Is planning record created?" is Yes)."""
+    from .domain_validation_utils import as_bool, as_float, is_blank
+    from .plain_text import area_text, commodity_label
+
+    by_land_season: dict[tuple[str, str], list[tuple[dict, str]]] = {}
+    for record in records:
+        if is_record_deleted(record):
+            continue
+        cluster_land_id, _ = row_lands(record)
+        if cluster_land_id and as_float(record.get("cluster_area_sown")) is not None:
+            raw_season = record.get("cluster_season") or record.get("season") or record.get("production_season")
+            season_key = clean_season(raw_season).removeprefix("SEASON_")
+            by_land_season.setdefault((cluster_land_id, season_key), []).append(
+                (record, str(raw_season or "").strip())
+            )
+
+    for (land_id, _), entries in by_land_season.items():
+        rows = [entry[0] for entry in entries]
+        season_text = _season_text(next((s for _, s in entries if s), ""))
+
+        by_crop: dict[str, list[dict]] = {}
+        for row in rows:
+            crop = clean_commodity(row.get("commodity"))
+            if crop:
+                by_crop.setdefault(crop, []).append(row)
+        for crop_rows in by_crop.values():
+            raw_crop = crop_rows[0].get("commodity")
+            cultivated = await _cultivated_crop_area_for(crop_rows, land_id, str(raw_crop), session)
+            if cultivated is None:
+                continue
+            crop_sown = _sum_areas(crop_rows, "cluster_area_sown")
+            if crop_sown > Decimal(str(cultivated)) + Decimal("1e-6"):
+                lead = "Total area sown, cluster" if len(crop_rows) > 1 else "Area sown, cluster"
+                season_part = f" ({season_text})" if season_text else ""
+                validation_error(
+                    f"{lead} ({area_text(crop_sown)} hectares) for {commodity_label(raw_crop)}{season_part} "
+                    f"on Land ID (cluster) '{land_id}' cannot be more than the Actual crop area "
+                    f"({area_text(cultivated)} hectares) in Cultivation."
+                )
+
+        if len(rows) < 2:
+            continue  # one row's Total cultivated area is checked on its own (same row, or validate_land_recorded)
+
+        sown = _sum_areas(rows, "cluster_area_sown")
+        total = _largest(row.get("cluster_area_hectare") for row in rows)
+        where = ""
+        needs_recorded = total is None or any(
+            as_bool(r.get("is_cluster_land_recorded")) is True and is_blank(r.get("cluster_area_hectare"))
+            for r in rows
+        )
+        if needs_recorded and session is not None:
+            for row in rows:
+                found = await recorded_land_total(row, LAND_RECORDED[1], session)
+                if found and found[0] is not None and found[0] > 0:
+                    if total is None or found[0] < total:
+                        total, where = found[0], f" in {SECTION_NAMES[found[1]]}"
+                    break
+        if total is not None and sown > Decimal(str(total)) + Decimal("1e-6"):
+            crops = sorted({commodity_label(r.get("commodity")) for r in rows
+                            if r.get("commodity") and str(r.get("commodity")).strip()})
+            if len(crops) == 1 and season_text:
+                scope = f" for {crops[0]} ({season_text})"
+            elif len(crops) == 1:
+                scope = f" for {crops[0]}"
+            elif season_text:
+                scope = f" for {season_text}"
+            else:
+                scope = ""
+            validation_error(
+                f"Total area sown, cluster ({area_text(sown)} hectares){scope} "
+                f"on Land ID (cluster) '{land_id}' cannot be more than "
+                f"Total cultivated area ({area_text(total)} hectares){where}."
+            )
 
 
 async def _earlier_land(session, tables, total_column, prefix, where, params, newest_first=False):
     """The land's earlier rows, `tables` in order (Cultivation first): (total area, table) of the
     first one with a total area; when none has one, (None, the first table that has the land).
-    Registered rows newest first. None when no table has the land."""
-    order = f"{total_column} IS NULL" + (", created_at DESC" if newest_first else "")
+    Among a table's rows with an area, registered ones (`newest_first`) give the most recently
+    approved; rows approved together, and this intake's rows, give the largest area. None when no
+    table has the land."""
+    order = (f"COALESCE({total_column}, 0) > 0 DESC" + (", last_approved_at DESC" if newest_first else "")
+             + f", {total_column} DESC")
     first_with_land = None
     for table in tables:
         row = (await session.execute(
@@ -480,7 +692,6 @@ _FARMER_ID_PATTERN = re.compile(r"^FR-[0-9]{10}$")
 #     for row in active_rows:
 #         farmer_id = get_row_field(row, "farmer_id")
 #         fayda_fan_id = get_row_field(row, "fayda_fan_id") or get_row_field(row, "fayda_id")
-#         crop_year = get_row_field(row, "crop_year")
 #         prod_season = get_row_field(row, "production_season") or get_row_field(row, "season")
 #
 #         # 1. Farmer ID
@@ -498,19 +709,6 @@ _FARMER_ID_PATTERN = re.compile(r"^FR-[0-9]{10}$")
 #             validation_error(
 #                 "Fayda ID must be 16 digits formatted as 4 groups of 4 digits (e.g. 1234 5678 9000 3456) with no letters, special characters, or extra spaces within groups"
 #             )
-#
-#         # 3. Crop Year
-#         if not crop_year:
-#             validation_error("Crop Year is required in Farmer Identity.")
-#         val_str = str(crop_year).strip()
-#         if not val_str.isdigit():
-#             validation_error("Crop Year must contain only numeric digits (no letters, spaces, or special characters)")
-#         year = as_int(crop_year)
-#         current_year = date.today().year
-#         if year is not None and year < current_year:
-#             validation_error("Crop Year must not be in the past")
-#         if year is not None and year > current_year:
-#             validation_error("Crop Year must not be in the future")
 #
 #         # 4. Production Season
 #         if not prod_season:

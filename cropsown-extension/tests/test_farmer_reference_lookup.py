@@ -79,8 +79,14 @@ def test_a_farmer_id_is_searched_as_an_expression_on_the_farmer_id():
     request = lookup().build_request(FARMER)
     assert criteria(request)["query_type"] == "expression"
     assert criteria(request)["query"] == {"type": "expression", "value": {"expression": {"query": {
-        "functional_record_id": {"$eq": FARMER}, "record_status": {"$eq": "ACTIVE"}}}}}
+        "functional_record_id": {"$eq": FARMER}, "record_status": {"$in": ["ACTIVE", "INACTIVE"]}}}}}
     assert consent(request)["subject_id"] == {"type": "farmer_id", "value": FARMER}
+
+
+def test_an_active_only_request_filters_for_active_status():
+    request = lookup().build_request(FARMER, statuses=("ACTIVE",))
+    assert criteria(request)["query"] == {"type": "expression", "value": {"expression": {"query": {
+        "functional_record_id": {"$eq": FARMER}, "record_status": {"$eq": "ACTIVE"}}}}}
 
 
 def test_a_fayda_id_entered_with_the_farmer_id_does_not_change_the_query():
@@ -102,7 +108,7 @@ def test_a_fayda_id_alone_is_an_expression_query_on_that_id():
     request = lookup().build_request(None, FAN)
     assert criteria(request)["query_type"] == "expression"
     query = criteria(request)["query"]["value"]["expression"]["query"]
-    assert query == {"foundational_id": {"$eq": FAN}, "record_status": {"$eq": "ACTIVE"}}
+    assert query == {"foundational_id": {"$eq": FAN}, "record_status": {"$in": ["ACTIVE", "INACTIVE"]}}
     assert consent(request)["subject_id"] == {"type": "fayda_fan_id", "value": FAN}
 
 
@@ -146,9 +152,16 @@ def test_two_records_are_refused():
         verify(records=[record(), record()])
 
 
-def test_an_inactive_farmer_is_not_approved():
-    with pytest.raises(FarmerReferenceError, match="SOURCE_NOT_APPROVED"):
+def test_an_inactive_farmer_is_reported_inactive():
+    with pytest.raises(FarmerReferenceError, match="SOURCE_INACTIVE"):
         verify(records=[record(record_status="INACTIVE")])
+    with pytest.raises(FarmerReferenceError, match="SOURCE_INACTIVE"):
+        verify(fin=FIN, records=[record(record_status="INACTIVE", fin=None, fan=None)])
+
+
+def test_an_unapproved_farmer_is_not_approved():
+    with pytest.raises(FarmerReferenceError, match="SOURCE_NOT_APPROVED"):
+        verify(records=[record(record_status="DRAFT")])
 
 
 def test_an_answer_signed_by_another_key_is_refused():

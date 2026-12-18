@@ -64,11 +64,13 @@ connectorDefinitions:
         websub_content_envelope: true
         sign_registry_payload: true
       validation_schema: {"type": "object", "required": ["event_id", "event_type", "farmer_id", "farmer_reference"]}
+    # The ODK forms are unsigned at the source, so the connector signs each delivery (sign_registry_payload
+    # true) as the Crop partner, with the key it already holds for the Farmer notices.
     - name: Crop Sown 1 - Planning
       platform: odk_central
       transport_type: odk_central
       data_model_mnemonic: ODK_TO_CROP_INTAKE
-      g2p_sender_id: CropSown
+      g2p_sender_id: Crop_sown_partner_internal
       g2p_register_mnemonic: CropSown
       auth_type: odk_session
       # Existing credentials stay in place until this Secret exists (email, password).
@@ -81,13 +83,14 @@ connectorDefinitions:
         form_id: crop_sown_registry_plan
         resolve_nav_links: true
         strict_incremental: false
+        sign_registry_payload: true
         target_url: http://cropsown-registry-partner-api.crop.svc.cluster.local/partner/ingest_data
         target_headers: {partner-id: crop-partner, Content-Type: application/json}
     - name: Crop Sown 2 - Cultivation & Land Prep
       platform: odk_central
       transport_type: odk_central
       data_model_mnemonic: ODK_TO_CROP_INTAKE
-      g2p_sender_id: CropSown
+      g2p_sender_id: Crop_sown_partner_internal
       g2p_register_mnemonic: CropSown
       auth_type: odk_session
       # Existing credentials stay in place until this Secret exists (email, password).
@@ -100,13 +103,14 @@ connectorDefinitions:
         form_id: crop_sown_registry_prep
         resolve_nav_links: true
         strict_incremental: false
+        sign_registry_payload: true
         target_url: http://cropsown-registry-partner-api.crop.svc.cluster.local/partner/ingest_data
         target_headers: {partner-id: crop-partner, Content-Type: application/json}
     - name: Crop Sown 3 - Sowing
       platform: odk_central
       transport_type: odk_central
       data_model_mnemonic: ODK_TO_CROP_INTAKE
-      g2p_sender_id: CropSown
+      g2p_sender_id: Crop_sown_partner_internal
       g2p_register_mnemonic: CropSown
       auth_type: odk_session
       # Existing credentials stay in place until this Secret exists (email, password).
@@ -119,13 +123,14 @@ connectorDefinitions:
         form_id: crop_sown_registry_sown
         resolve_nav_links: true
         strict_incremental: false
+        sign_registry_payload: true
         target_url: http://cropsown-registry-partner-api.crop.svc.cluster.local/partner/ingest_data
         target_headers: {partner-id: crop-partner, Content-Type: application/json}
     - name: Crop Sown 4 - Harvesting
       platform: odk_central
       transport_type: odk_central
       data_model_mnemonic: ODK_TO_CROP_INTAKE
-      g2p_sender_id: CropSown
+      g2p_sender_id: Crop_sown_partner_internal
       g2p_register_mnemonic: CropSown
       auth_type: odk_session
       # Existing credentials stay in place until this Secret exists (email, password).
@@ -138,5 +143,6 @@ connectorDefinitions:
         form_id: crop_sown_registry_harvest
         resolve_nav_links: true
         strict_incremental: false
+        sign_registry_payload: true
         target_url: http://cropsown-registry-partner-api.crop.svc.cluster.local/partner/ingest_data
         target_headers: {partner-id: crop-partner, Content-Type: application/json}

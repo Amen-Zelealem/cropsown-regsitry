@@ -92,10 +92,9 @@ def test_a_registered_cultivation_record_is_used_when_the_intake_has_none():
     assert "Actual crop area (10 hectares)" in refused(session=Session(registered=TEFF_10), area_sown=11)
 
 
-def test_no_cultivation_row_for_the_land_and_crop_refuses_nothing():
-    # The farmer may sow a crop Cultivation did not record: only Total land area limits it.
+def test_no_cultivated_area_for_the_land_and_crop_limits_nothing():
+    # With no Actual crop area to compare, only Total land area limits it.
     sowing(Session(), area_sown=15)
-    sowing(Session([("CROP_QUINOA", 5)]), area_sown=15)
     sowing(Session([("CROP_TEFF", None)]), area_sown=15)
 
 
@@ -116,9 +115,9 @@ def test_with_no_cultivation_row_the_planning_land_area_of_the_land_bounds_area_
 
 
 def test_the_cultivation_row_wins_over_the_planning_land_area():
-    sowing(Session(TEFF_10, plannings=[(25,)]), area_sown=10)
+    sowing(Session(TEFF_10, plannings=[(25,)]), area_sown=10, land_area=25.0)
     assert "Actual crop area (10 hectares) in Cultivation" in refused(
-        session=Session(TEFF_10, plannings=[(25,)]), area_sown=20)
+        session=Session(TEFF_10, plannings=[(25,)]), area_sown=20, land_area=25.0)
 
 
 def test_with_no_planning_row_either_the_rows_own_total_land_area_still_limits_it():
