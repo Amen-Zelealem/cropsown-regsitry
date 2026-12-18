@@ -21,16 +21,29 @@
 --
 -- Ownership
 -- ---------
--- The plot's ownership type is captured on the cultivation stage
--- (g2p_register_cultivations), not on the sowing line. Each sowing line takes
--- the ownership of its registration's cultivation, preferring one for the same
--- crop; a registration without a cultivation yet has NULL ownership.
+-- The plot's ownership type is held on several stages, and which one is filled
+-- depends on how the record was entered. Each sowing line takes the first
+-- non-empty value from its registration's ACTIVE rows, in this order:
+--   1. planning (same Land ID preferred), where staff capture the land first
+--   2. cultivation
+--   3. the sowing line itself
+--   4. harvest
+-- Within a stage a row for the same Land ID, then the same crop, then the
+-- newest wins. Empty strings count as missing. A line with none has NULL
+-- ownership and the dashboard reports it as Unknown.
 --
 -- Area
 -- ----
--- area_sown is captured in hectares (the sowing form has no unit field);
--- area_sown_ha is the column to aggregate, so a unit can be introduced here
--- later without touching the dashboards.
+-- area_sown is captured in hectares (the sowing form has no unit field); a
+-- clustered line holds its area in cluster_area_sown instead, used when
+-- area_sown is empty. area_sown_ha is the column to aggregate, so a unit can be
+-- introduced here later without touching the dashboards.
+--
+-- Lands not sown yet
+-- ------------------
+-- A planning row whose Land ID has no sowing line in the same registration adds
+-- one row of its own, with its ownership but no crop and no area, so the land
+-- owned and tenure charts count the land before anything is sown.
 --
 -- Personal data
 -- -------------
@@ -127,30 +140,84 @@ SELECT
     COALESCE(NULLIF(TRIM(cm.value_display), ''), NULLIF(TRIM(sw.commodity), '')) AS commodity_name,
     NULLIF(TRIM(sw.season), '')                             AS season,
     COALESCE(NULLIF(TRIM(se.value_display), ''), NULLIF(TRIM(sw.season), ''))    AS season_name,
-    sw.area_sown::numeric(18, 6)                            AS area_sown_ha,
+    COALESCE(sw.area_sown, sw.cluster_area_sown)::numeric(18, 6) AS area_sown_ha,
     sw.sowing_date,
     COALESCE(sw.sowing_date, c.registration_date)           AS recorded_on,
     sw.has_pest_disease,
     o.ownership_type,
     COALESCE(NULLIF(TRIM(ow.value_display), ''), o.ownership_type) AS ownership_type_name,
-    (o.ownership_type IN ('OWNERSHIP_TYPE_OWNER', 'OWNER', 'owner'))  AS is_owned,
+    (LOWER(o.ownership_type) IN ('owner', 'owned', 'ownership_type_owner')) AS is_owned,
 
     c.region_name, c.zone_name, c.woreda_name, c.kebele_name,
     c.region_code, c.zone_code, c.woreda_code, c.kebele_code
 FROM g2p_register_sowings sw
 JOIN cs_rpt_crop_sown c ON c.crop_sown_id = sw.link_internal_record_id
 LEFT JOIN LATERAL (
-    SELECT NULLIF(TRIM(cu.ownership_type), '') AS ownership_type
-    FROM g2p_register_cultivations cu
-    WHERE cu.link_internal_record_id = sw.link_internal_record_id
-      AND cu.record_status = 'ACTIVE'
-      AND NULLIF(TRIM(cu.ownership_type), '') IS NOT NULL
-    ORDER BY (cu.commodity IS NOT DISTINCT FROM sw.commodity) DESC, cu.created_at DESC
+    SELECT src.ownership_type
+    FROM (
+        SELECT NULLIF(TRIM(pl.ownership_type), '') AS ownership_type, 1 AS stage,
+               (pl.land_id IS NOT DISTINCT FROM sw.land_id) AS same_land,
+               (pl.commodity IS NOT DISTINCT FROM sw.commodity) AS same_crop, pl.created_at
+        FROM g2p_register_plannings pl
+        WHERE pl.link_internal_record_id = sw.link_internal_record_id AND pl.record_status = 'ACTIVE'
+        UNION ALL
+        SELECT NULLIF(TRIM(cu.ownership_type), ''), 2,
+               (cu.land_id IS NOT DISTINCT FROM sw.land_id),
+               (cu.commodity IS NOT DISTINCT FROM sw.commodity), cu.created_at
+        FROM g2p_register_cultivations cu
+        WHERE cu.link_internal_record_id = sw.link_internal_record_id AND cu.record_status = 'ACTIVE'
+        UNION ALL
+        SELECT NULLIF(TRIM(sw.ownership_type), ''), 3, true, true, sw.created_at
+        UNION ALL
+        SELECT NULLIF(TRIM(hv.ownership_type), ''), 4,
+               (hv.land_id IS NOT DISTINCT FROM sw.land_id),
+               (hv.commodity IS NOT DISTINCT FROM sw.commodity), hv.created_at
+        FROM g2p_register_harvests hv
+        WHERE hv.link_internal_record_id = sw.link_internal_record_id AND hv.record_status = 'ACTIVE'
+    ) src
+    WHERE src.ownership_type IS NOT NULL
+    ORDER BY src.stage, src.same_land DESC, src.same_crop DESC, src.created_at DESC
     LIMIT 1
 ) o ON true
 LEFT JOIN cs_rpt_attribute_labels cm ON cm.value_id = sw.commodity
 LEFT JOIN cs_rpt_attribute_labels se ON se.value_id = sw.season
-LEFT JOIN cs_rpt_attribute_labels ow ON ow.value_id = o.ownership_type;
+LEFT JOIN cs_rpt_attribute_labels ow ON ow.value_id = o.ownership_type
+UNION ALL
+-- Lands with a planning row but no sowing line yet: one row each, so the land
+-- owned and tenure charts count them. Nothing is sown, so no crop and no area.
+SELECT
+    'planning:' || pl.internal_record_id,
+    c.crop_sown_id,
+    pl.record_status,
+    c.record_status,
+    c.status,
+    c.lifecycle_stage,
+    c.crop_year,
+    c.production_season,
+    c.farmer_key,
+
+    NULL, NULL,
+    NULLIF(TRIM(pl.season), ''),
+    COALESCE(NULLIF(TRIM(se.value_display), ''), NULLIF(TRIM(pl.season), '')),
+    NULL::numeric(18, 6),
+    NULL::date,
+    c.registration_date,
+    NULL::boolean,
+    NULLIF(TRIM(pl.ownership_type), ''),
+    COALESCE(NULLIF(TRIM(ow.value_display), ''), NULLIF(TRIM(pl.ownership_type), '')),
+    (LOWER(NULLIF(TRIM(pl.ownership_type), '')) IN ('owner', 'owned', 'ownership_type_owner')),
+
+    c.region_name, c.zone_name, c.woreda_name, c.kebele_name,
+    c.region_code, c.zone_code, c.woreda_code, c.kebele_code
+FROM g2p_register_plannings pl
+JOIN cs_rpt_crop_sown c ON c.crop_sown_id = pl.link_internal_record_id
+LEFT JOIN cs_rpt_attribute_labels se ON se.value_id = pl.season
+LEFT JOIN cs_rpt_attribute_labels ow ON ow.value_id = NULLIF(TRIM(pl.ownership_type), '')
+WHERE NOT EXISTS (
+    SELECT 1 FROM g2p_register_sowings sw
+    WHERE sw.link_internal_record_id = pl.link_internal_record_id
+      AND sw.land_id IS NOT DISTINCT FROM pl.land_id
+);
 
 CREATE UNIQUE INDEX IF NOT EXISTS cs_rpt_sowing_pk ON cs_rpt_sowing (sowing_id);
 CREATE INDEX IF NOT EXISTS cs_rpt_sowing_crop_sown_idx ON cs_rpt_sowing (crop_sown_id);
