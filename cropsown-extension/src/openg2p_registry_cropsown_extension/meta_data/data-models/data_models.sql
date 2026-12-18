@@ -9,5 +9,5 @@ INSERT INTO "public"."data_models" ("data_model_id","data_model_mnemonic","patte
 ('file_import_to_crop_harvesting_intake','FILE_IMPORT_TO_CROP_HARVESTING_INTAKE','$.headers.sender_id=>^Staff Portal$',NULL,TRUE),
 ('file_import_to_crop_planning_intake','FILE_IMPORT_TO_CROP_PLANNING_INTAKE','$.headers.sender_id=>^Staff Portal$',NULL,TRUE),
 ('file_import_to_crop_sowing_intake','FILE_IMPORT_TO_CROP_SOWING_INTAKE','$.headers.sender_id=>^Staff Portal$',NULL,TRUE),
-('odk_to_crop_intake','ODK_TO_CROP_INTAKE','$.body.header.sender_id=>^CropSown$','1f0953d4-f0fb-4336-a126-4d0519a74ffc',TRUE)
+('odk_to_crop_intake','ODK_TO_CROP_INTAKE','$.body.header.sender_id=>^Crop_sown_partner_internal$','1f0953d4-f0fb-4336-a126-4d0519a74ffc',TRUE)
 ON CONFLICT ("data_model_id") DO UPDATE SET "data_model_mnemonic" = EXCLUDED."data_model_mnemonic", "pattern_for_data_model" = EXCLUDED."pattern_for_data_model", "response_template_document_id" = EXCLUDED."response_template_document_id", "is_active" = EXCLUDED."is_active";
