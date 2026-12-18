@@ -18,7 +18,7 @@ spec:
         app.kubernetes.io/name: ifarm-datashare
       annotations:
         # Bump when config.yaml changes so the pod restarts with the new config.
-        ifarm-datashare/config-revision: "2"
+        ifarm-datashare/config-revision: "3"
     spec:
       securityContext:
         runAsNonRoot: true
@@ -70,6 +70,7 @@ spec:
         - name: kafka-ca
           secret:
             secretName: ifarm-datashare-kafka-ca
+            optional: true   # only needed for a private CA
         - name: data
           persistentVolumeClaim:
             claimName: ifarm-datashare-data

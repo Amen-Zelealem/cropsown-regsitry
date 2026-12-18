@@ -6,8 +6,8 @@ import time
 import uuid
 import logging
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timezone
-from typing import Any
+from datetime import date, datetime, timezone
+from typing import Any, Callable
 from urllib import error, request
 
 from .auth import TokenError, TokenProvider
@@ -29,11 +29,19 @@ SEASON_BY_SHARE_ID = {
     "harvesting": "cs_common_intake_season",
 }
 
+OPTIONAL_SECTIONS_BY_SHARE_ID = {
+    "planning": ("cs_cluster_details",),
+    "cultivation": ("cs_cultivation_cluster_details",),
+    "sowing": ("cs_infestation_details",),
+}
+
+INFESTATION_CONTEXT_FIELDS = frozenset({"land_id", "cluster_name", "cluster_status", "commodity"})
+
+NOT_FOUND_SUBMISSION_CODE = "REG-ERR-008"
+
 ROOT_SECTION_KEYS = frozenset(
     {"crop_farmer_lookup", "cs_intake_season", "cs_common_intake_season"}
 )
-
-FAYDA_KEYS = ("fayda_id", "fayda_fan_id", "fayda_fin")
 
 logger = logging.getLogger(__name__)
 
@@ -47,8 +55,6 @@ def farmer_identity_issue(event: DatashareEvent) -> str | None:
     for row in rows:
         if not _filled(row.get("farmer_id")):
             return "farmer_id_missing"
-        if not any(_filled(row.get(key)) for key in FAYDA_KEYS):
-            return "fayda_id_missing"
     return None
 
 
@@ -161,7 +167,52 @@ def build_section_payloads(event: DatashareEvent) -> list[tuple[str, list[dict[s
         (season_key, _as_rows(record.get(season_key))),
         (details_key, _as_rows(record.get(details_key))),
     ]
+    ordered += [
+        (key, [_fit_season(event, row) for row in _as_rows(record.get(key)) if _says_something(key, row)])
+        for key in OPTIONAL_SECTIONS_BY_SHARE_ID.get(event.share_id, ())
+    ]
     return [(name, rows) for name, rows in ordered if rows]
+
+
+def _says_something(section_name: str, row: dict[str, Any]) -> bool:
+    """False for a cluster row without a cluster, or an infestation row without an infestation."""
+    if section_name == "cs_infestation_details":
+        return any(
+            _filled(value) and value != [] for name, value in row.items()
+            if name not in INFESTATION_CONTEXT_FIELDS
+        )
+    return _filled(row.get("cluster_name"))
+
+
+def _fit_season(event: DatashareEvent, row: dict[str, Any]) -> dict[str, Any]:
+    """Drop a formation date outside the season: the registry refuses the intake."""
+    formed, start, end = (_as_date(row.get(k)) for k in ("establishing_date", "start_gc", "end_gc"))
+    if formed is None or (start is None or formed >= start) and (end is None or formed <= end):
+        # Unreadable dates are sent as received: the registry says what is wrong with them.
+        return row
+    logger.warning("establishing_date outside the season, not sent event_id=%s", event.event_id)
+    return {name: value for name, value in row.items() if name != "establishing_date"}
+
+
+def _as_date(value: Any) -> date | None:
+    """An ISO date or date-time as a date; None when empty or not ISO."""
+    text = str(value or "").strip()
+    try:
+        return datetime.fromisoformat(text.replace("Z", "+00:00")).date() if text else None
+    except ValueError:
+        return None
+
+
+def emptied_sections(
+    event: DatashareEvent, filled_before: frozenset[str]
+) -> list[tuple[str, list[dict[str, Any]]]]:
+    """Sections we filled earlier that now say nothing; never ones only staff filled."""
+    sent = {name for name, _ in build_section_payloads(event)}
+    return [
+        (key, [])
+        for key in OPTIONAL_SECTIONS_BY_SHARE_ID.get(event.share_id, ())
+        if key in filled_before and key in event.record and key not in sent
+    ]
 
 
 def prepare_section_rows(
@@ -172,12 +223,19 @@ def prepare_section_rows(
 ) -> list[dict[str, Any]]:
     """Attach internal_record_id / link_internal_record_id the way Crop Sown seed does."""
     prepared: list[dict[str, Any]] = []
-    for row in rows:
+    seen: dict[str, int] = {}
+    for index, row in enumerate(rows):
         out = {name: _exact_number(value) for name, value in row.items()}
         if section_name in ROOT_SECTION_KEYS:
             out["internal_record_id"] = out.get("internal_record_id") or root_id
         else:
-            out["internal_record_id"] = out.get("internal_record_id") or str(uuid.uuid4())
+            # Keyed on the plot, so a later version updates the same row even if rows move.
+            land = str(row.get("land_id") or "").strip()
+            key = f"land:{land}#{seen.get(land, 0)}" if land else str(index)
+            seen[land] = seen.get(land, 0) + 1
+            out["internal_record_id"] = out.get("internal_record_id") or str(
+                uuid.uuid5(uuid.NAMESPACE_URL, f"{root_id}/{section_name}/{key}")
+            )
             out["link_internal_record_id"] = out.get("link_internal_record_id") or root_id
         prepared.append(out)
     return prepared
@@ -227,6 +285,8 @@ class RegistryIntakeSubmitter:
         submission_id: str | None = None,
         root_id: str | None = None,
         only_sections: frozenset[str] | None = None,
+        on_created: Callable[[str, str], None] | None = None,
+        filled_before: frozenset[str] = frozenset(),
     ) -> SubmitResult:
         """Save the event's sections as one intake submission, then finalize it."""
         if not self.config.enabled:
@@ -247,12 +307,21 @@ class RegistryIntakeSubmitter:
 
         root_id = root_id or str(uuid.uuid4())
         sent: dict[str, list[dict[str, Any]]] = {}
-        for section_name, rows in build_section_payloads(event):
+        sections = build_section_payloads(event)
+        if submission_id and only_sections is None:
+            sections += emptied_sections(event, filled_before)
+        for section_name, rows in sections:
             if section_name == "crop_farmer_lookup" and not include_farmer:
                 continue
             if only_sections is not None and section_name not in only_sections:
                 continue
             section_cfg = sections_map.get(section_name) or {}
+            if not section_cfg and section_name in OPTIONAL_SECTIONS_BY_SHARE_ID.get(event.share_id, ()):
+                logger.warning(
+                    "section not in form_mapping, not sent event_id=%s section=%s",
+                    event.event_id, section_name,
+                )
+                continue
             section_id = str(section_cfg.get("section_id") or "")
             section_register_id = str(section_cfg.get("section_register_id") or "")
             if not section_id or not section_register_id:
@@ -282,6 +351,8 @@ class RegistryIntakeSubmitter:
                     raise RuntimeError(
                         f"save_intake_form_submission returned no submission_id for share_id={event.share_id}"
                     )
+                if on_created:
+                    on_created(submission_id, root_id)
 
         if not submission_id:
             raise RuntimeError(f"no mappable rows to submit for share_id={event.share_id}")
@@ -304,6 +375,24 @@ class RegistryIntakeSubmitter:
             "/intake-form-data/get_intake_form_submission",
             {"submission_id": submission_id},
             once=False,
+        )
+
+    def draft_status(self, submission_id: str) -> str | None:
+        """"DRAFT", "FINAL", ... or None when the registry no longer has the submission."""
+        try:
+            status = self.read_submission(submission_id).get("draft_status")
+        except RegistryApiError as exc:
+            if exc.code == NOT_FOUND_SUBMISSION_CODE:
+                return None
+            raise
+        return str(status or "").upper()
+
+    def delete_submission(self, submission_id: str) -> None:
+        """Remove an intake. The registry does not check its state, so the caller must."""
+        self._post(
+            "/intake-form-data/delete_intake_form_submission",
+            {"submission_id": submission_id},
+            once=True,
         )
 
     def _post(self, path: str, payload: dict[str, Any], *, once: bool) -> dict[str, Any]:

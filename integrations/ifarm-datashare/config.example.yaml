@@ -3,7 +3,6 @@
   security_protocol: "SASL_SSL"
   sasl_mechanism: "SCRAM-SHA-512"
   username: "partner-crpswnreg"
-  ssl_ca_location: "./cert/ifarm-staging-datashare-ca.pem"
   topic: "datashare.crpswnreg.farm-management.v1"
   group_id: "datashare.crpswnreg.intakes"
   auto_offset_reset: "earliest"
@@ -17,6 +16,8 @@ processing:
   failed_directory: "./data/failed"
   drafts_directory: "./data/drafts"
   audit_directory: "./data/audit"
+  records_directory: "./data/records"
+  review_directory: "./data/review"
 
 registry_api:
   enabled: false
@@ -29,8 +30,56 @@ registry_api:
   finalize: true
   # kebele_codes: ./data/kebele_codes.csv
   value_maps:
-    fertilizer_type: {Urea: UREA}
-    commodity: {Tef: "6"}
+    commodity: &crops {Adzuki bean: CROP_ADZUKI_BEAN, African marigold: CROP_AFRICAN_MARIGOLD, Alfalfa: CROP_ALFALFA, Amaranth: CROP_AMARANTH,
+        Anchote: CROP_ANCHOTE, Andropogon: CROP_ANDROPOGON, Avocado: avocado, Banana: banana, Basil: CROP_BASIL,
+        Black Pepper: black_pepper, Black cumin: CROP_BLACK_CUMIN, Brachiaria: CROP_BRACHIARIA, Bread wheat: CROP_BREAD_WHEAT,
+        Broccoli: CROP_BROCCOLI, Buckwheat: CROP_BUCKWHEAT, Cabbage: cabbage, Cacao: CROP_CACAO, Camelina: CROP_CAMELINA,
+        Cardamom: cardamom, Carrot: carrot, Cassava: cassava, Castor: CROP_CASTOR, Cauliflower: CROP_CAULIFLOWER,
+        Chamomile: CROP_CHAMOMILE, Chickpea: chickpea, Citronella grass: CROP_CITRONELLA_GRASS, Coffee: coffee,
+        Common bean: CROP_COMMON_BEAN, Coriander: CROP_CORIANDER, Cotton: CROP_COTTON, Cow pea: CROP_COW_PEA_FORAGE,
+        Cowpea: CROP_COWPEA, Cucumber: CROP_CUCUMBER, Cumin: cumin, Date palm: CROP_DATE_PALM, Dekoko: CROP_DEKOKO,
+        Desho grass: CROP_DESHO_GRASS, Dolicos lablab: CROP_DOLICOS_LABLAB, Durum wheat: CROP_DURUM_WHEAT,
+        Eggplant: CROP_EGGPLANT, Elephant grass: CROP_ELEPHANT_GRASS, Emmer wheat: CROP_EMMER_WHEAT, Enset: enset,
+        Ethiopian mustard: CROP_ETHIOPIAN_MUSTARD, Faba Bean: faba_bean, Fenugreek: fenugreek, Field Pea: field_pea,
+        Fig: CROP_FIG, Fine bush bean: CROP_FINE_BUSH_BEAN, Finger Millet: finger_millet, Food Barley: food_barley,
+        Food oat: CROP_FOOD_OAT, Forage Soyabean: CROP_FORAGE_SOYABEAN, Foxtail millet: CROP_FOXTAIL_MILLET,
+        Garlic: garlic, Geranium: CROP_GERANIUM, Ginger: ginger, Grass pea: CROP_GRASS_PEA, Green courgette: CROP_GREEN_COURGETTE,
+        Groundnut: CROP_GROUNDNUT, Haricot Bean: haricot_bean, Hibiscus: CROP_HIBISCUS, Japanese mint: CROP_JAPANESE_MINT,
+        Kenaf: CROP_KENAF, Korerima: korerima, Lavender: CROP_LAVENDER, Lemon verbena: CROP_LEMON_VERBENA,
+        Lemon-scented eucalyptus: CROP_LEMON_SCENTED_EUCALYPTUS, Lemongrass: CROP_LEMONGRASS, Lentil: lentil,
+        Lettuce: CROP_LETTUCE, Lima bean: CROP_LIMA_BEAN, Linseed: CROP_LINSEED, Local forage legume: CROP_LOCAL_FORAGE_LEGUME,
+        Lupin: CROP_LUPIN, Maize: maize, Maize (Corn): maize, Malt Barley: malt_barley, Mango: mango, Marjoram / oregano: CROP_MARJORAM_OREGANO,
+        Millet: CROP_MILLET, Mulberry: CROP_MULBERRY, Mung bean: CROP_MUNG_BEAN, Muskmelon: CROP_MUSKMELON,
+        Napier grass: CROP_NAPIER_GRASS, Nug: nug, Oat: CROP_OAT, Okra: CROP_OKRA, Onion: onion, Other: CROP_OTHER,
+        Pak choi: CROP_PAK_CHOI, Palmarosa: CROP_PALMAROSA, Panicum: CROP_PANICUM, Panicum maximum: CROP_PANICUM_MAXIMUM,
+        Papaya: papaya, Peach: CROP_PEACH, Pearl millet: CROP_PEARL_MILLET, Pennisetum polystachion: CROP_PENNISETUM_POLYSTACHION,
+        Pennisetum sphacelatum: CROP_PENNISETUM_SPHACELATUM, Pepper: pepper, Peppermint: CROP_PEPPERMINT,
+        Perennial grass: CROP_PERENNIAL_GRASS, Phalaries: CROP_PHALARIES, Pigeon pea: CROP_PIGEON_PEA, Pineapple: pineapple,
+        Potato: potato, Pyrethrum: CROP_PYRETHRUM, Quinoa: CROP_QUINOA, Rapeseed: CROP_RAPESEED, Red beet: CROP_RED_BEET,
+        Rhode: CROP_RHODE, Rice: rice, Rose: CROP_ROSE, Rosemary: CROP_ROSEMARY, Safflower: CROP_SAFFLOWER,
+        Sage: CROP_SAGE, Sesame: sesame, Sesbania: CROP_SESBANIA, Shallot: shallot, Snap bean: CROP_SNAP_BEAN,
+        Snap pea: CROP_SNAP_PEA, Snow pea: CROP_SNOW_PEA, Sorghum: sorghum, Sorghum forage: CROP_SORGHUM_FORAGE,
+        Soybean: soybean, Spanish mint: CROP_SPANISH_MINT, Spearmint: CROP_SPEARMINT, Stevia: CROP_STEVIA,
+        Sugarcane: CROP_SUGARCANE, Summarsquash: CROP_SUMMARSQUASH, Summer squash: CROP_SUMMER_SQUASH, Sunflower: sunflower,
+        Sweet Potato: sweet_potato, Sweet annie: CROP_SWEET_ANNIE, Sweet corn: CROP_SWEET_CORN, Taro: taro,
+        Tea: tea, Tef: teff, Teff: teff, Tobacco: CROP_TOBACCO, Tomato: tomato, Tree lucerne: CROP_TREE_LUCERNE,
+        Trifolium: CROP_TRIFOLIUM, Triticale: CROP_TRITICALE, Turmeric: turmeric, Vanilla: CROP_VANILLA,
+        Vernonia: CROP_VERNONIA, Vetch: CROP_VETCH, Watermelon: CROP_WATERMELON, Wheat: wheat, White cumin: CROP_WHITE_CUMIN,
+        Wine grape: CROP_WINE_GRAPE, Yam: yam, Yellow courgette: CROP_YELLOW_COURGETTE, Ziziphus: CROP_ZIZIPHUS}
+    primary_commodity: *crops
+    secondary_commodity: *crops
+    season: &seasons {Belg: SEASON_BELG, Belg (short rains): SEASON_BELG, Irrigation: SEASON_IRRIGATION, Irrigation (dry season): SEASON_IRRIGATION,
+        Meher: SEASON_MEHER, Meher (main rains): SEASON_MEHER}
+    cluster_season: *seasons
+    production_season: *seasons
+    fertilizer_type: &fertilizers {Agricultural lime: FERT_LIME, Bio-rhizobium: FERT_BIO_RHIZO, Compost: FERT_COMPOST, DAP: FERT_DAP,
+        DAP (diammonium phosphate): FERT_DAP, Manure: FERT_MANURE, NPS: FERT_NPS, 'NPS (nitrogen, phosphorus and sulphur)': FERT_NPS,
+        NPSB: FERT_NPSB, 'NPSB (nitrogen, phosphorus, sulphur and boron)': FERT_NPSB, NPSZnB: FERT_NPSZNB,
+        'NPSZnB (nitrogen, phosphorus, sulphur, zinc and boron)': FERT_NPSZNB, Urea: FERT_UREA, Zinc and boron micronutrients: FERT_ZINC_BORON}
+    actual_fertilizer_type: *fertilizers
+    water_source: {rainfed: rainfall}
+    ownership_type: {crop_sharing: crop_share, rented: tenant}
+    cluster_status: {approved: CLUSTERED}
   auth:
     token_url: ""
     client_id: ""
@@ -49,6 +98,9 @@ registry_api:
         cs_planning_details:
           section_id: "cropsown_planning_details_section_01"
           section_register_id: "0c0343ca-bac1-5c41-ae5d-72476fa21033"
+        cs_cluster_details:
+          section_id: "cropsown_cluster_details_section_01"
+          section_register_id: "62098187-a3f7-517a-be6d-b25da981153e"
     cultivation:
       form_id: "6be15ab9-0f1b-4c38-995f-395d52a1b17a"
       register_id: "6b06a95a-9a6c-5a33-a33d-c1625716c59c"
@@ -62,6 +114,9 @@ registry_api:
         cs_cultivation_details:
           section_id: "cropsown_cultivation_details_section_01"
           section_register_id: "c9ee1d48-93b5-52d5-a8fc-280266a39c10"
+        cs_cultivation_cluster_details:
+          section_id: "cropsown_cultivation_cluster_details_section_01"
+          section_register_id: "3392fa94-39fa-5eb7-891d-e593ab973e21"
     sowing:
       form_id: "4a7c2c98-0ffb-41d8-8fea-f22349823675"
       register_id: "6b06a95a-9a6c-5a33-a33d-c1625716c59c"
@@ -75,6 +130,9 @@ registry_api:
         cs_sowing_details:
           section_id: "cropsown_sowing_details_section_01"
           section_register_id: "ee41a5f0-a5b6-5a9c-a853-f5c728e4d4b2"
+        cs_infestation_details:
+          section_id: "cropsown_infestation_details_section_01"
+          section_register_id: "17cab427-590c-5db2-b6dc-5e224de97f65"
     harvesting:
       form_id: "52150a37-153d-496d-9cd9-2a3815d6e13b"
       register_id: "6b06a95a-9a6c-5a33-a33d-c1625716c59c"
