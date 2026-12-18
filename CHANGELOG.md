@@ -12,6 +12,9 @@ the git log and the pull requests.
 
 ### Fixed
 
+- Portal language: the Form Submissions and Tasks pages, the Farmer and cultivation cluster section headers, field
+  labels and master data options follow Amharic, Afaan Oromoo and Tigrinya. Pesticide and variety names stay in
+  Latin script. Wording that was not already used in the registry needs a native speaker's confirmation.
 - A Farmer deactivated (or reactivated) in the Farmer Registry now changes the Farmer's status here: the Farmer profile notice asks for a change on the Farmer record status section, which follows the same approval policy as the identity update from the notice.
 
 ### Added

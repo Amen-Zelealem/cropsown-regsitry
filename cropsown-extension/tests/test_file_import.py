@@ -425,9 +425,11 @@ def test_a_file_with_no_column_of_the_form_says_it_is_not_a_csv_or_excel_file_of
 
 def test_the_upload_message_says_the_file_was_uploaded_not_imported():
     # The platform shows import_successful when the file is queued; rows are checked afterwards.
-    seeded = str([r['core_translation'] for r in rows('registry_languages')]
-                 + [r['domain_translation'] for r in rows('registry_languages')])
-    assert seeded.count('"File uploaded. Check Incoming Messages for the result of each row."') >= 4
+    messages = {r['language_code']: json.loads(r['core_translation'])['import_successful']
+                for r in rows('registry_languages')}
+    english = messages.pop('en')
+    assert english == 'File uploaded. Check Incoming Messages for the result of each row.'
+    assert len(messages) == 3 and all(re.search('[a-z]|[\u1200-\u139f]', m) and m != english for m in messages.values())
 
 
 def test_the_import_menu_shows_a_label_for_each_crop_import():
