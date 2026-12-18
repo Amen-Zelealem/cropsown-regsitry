@@ -11,5 +11,6 @@ INSERT INTO "public"."g2p_registry_documents" ("document_id","document_store_id"
 ('file_import_to_crop_harvesting_intake_document','crop_file_import_harvesting_intake.j2','templates','crop_file_import_harvesting_intake.j2','seeder',now()),
 ('file_import_to_crop_planning_intake_document','crop_file_import_planning_intake.j2','templates','crop_file_import_planning_intake.j2','seeder',now()),
 ('file_import_to_crop_sowing_intake_document','crop_file_import_sowing_intake.j2','templates','crop_file_import_sowing_intake.j2','seeder',now()),
+('ifarm_to_crop_intake_document','ifarm_to_crop_intake.j2','templates','ifarm_to_crop_intake.j2','seeder',now()),
 ('odk_to_crop_intake_document','odk_to_crop_intake.j2','templates','odk_to_crop_intake.j2','seeder',now())
 ON CONFLICT ("document_id") DO UPDATE SET "document_store_id" = EXCLUDED."document_store_id", "bucket" = EXCLUDED."bucket", "source_filename" = EXCLUDED."source_filename", "created_by" = EXCLUDED."created_by";

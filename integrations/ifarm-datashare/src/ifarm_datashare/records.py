@@ -12,11 +12,13 @@ from .models import DatashareEvent
 class RecordState:
     record_version: int | None
     event_id: str
-    state: str  # "draft", "final" or "deleted"
+    state: str  # "draft", "final", "deleted"; Partner API: "held", "sending" or "sent"
     submission_id: str | None = None
     root_id: str | None = None
     farmer_included: bool = False
     optional_sections: list[str] = field(default_factory=list)  # the ones we filled
+    completed: bool = False  # iFarm has reported the activity complete
+    tracking_id: str | None = None  # the Partner API's receipt
 
     def supersedes(self, event: DatashareEvent) -> bool:
         """True when the event is older than what was already applied."""

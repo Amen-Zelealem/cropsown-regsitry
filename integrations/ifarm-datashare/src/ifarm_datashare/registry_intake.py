@@ -120,6 +120,7 @@ class RegistryIntakeConfig:
     client_id: str | None = None
     client_secret: str | None = None
     kebele_codes: str | None = None
+    route: str = "staff"
 
 
 def parse_registry_intake_config(
@@ -152,6 +153,7 @@ def parse_registry_intake_config(
         client_id=str(auth.get("client_id") or "").strip() or None,
         client_secret=os.environ.get(CLIENT_SECRET_ENV, "").strip() or None,
         kebele_codes=str(raw.get("kebele_codes") or "").strip() or None,
+        route=_choice(raw.get("route"), ("staff", "partner"), "route"),
     )
 
 

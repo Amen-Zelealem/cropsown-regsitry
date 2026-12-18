@@ -9,6 +9,7 @@ import pytest
 from sqlalchemy.dialects import postgresql
 
 from openg2p_registry_cropsown_extension.farmer_reference.ingest import (
+    IFARM,
     PROFILE,
     SEARCH,
     FarmerIngestService,
@@ -112,3 +113,11 @@ def test_profile_seed_extracts_the_published_event_id():
     rows = keypaths.read_text(encoding="utf-8").splitlines()
     profile, = [row for row in rows if "'$.body.message.payload',FALSE" in row and "ff2f9803-" in row]
     assert "'$.body.message.payload.event_id'" in profile
+
+
+def test_repeated_ifarm_message_returns_the_original_receipt(monkeypatch):
+    service, session, _ = service_and_session(monkeypatch, model=IFARM, previous="original-correlation")
+    raw = {"body": {"header": {"message_id": "ifarm-event-1"}, "message": {"payload": {"share_id": "sowing"}}}}
+    with pytest.raises(RepeatedDelivery) as repeated:
+        asyncio.run(service._match_model_signature_pattern("ifarm-model", raw, session))
+    assert repeated.value.result == ("original-correlation", None)

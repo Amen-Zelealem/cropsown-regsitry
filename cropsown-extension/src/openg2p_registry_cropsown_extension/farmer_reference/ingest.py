@@ -1,4 +1,4 @@
-"""Accept retried Farmer Registry deliveries once through the normal intake pipeline."""
+"""Accept retried Farmer Registry and iFarm deliveries once through the normal intake pipeline."""
 
 import logging
 import re
@@ -21,7 +21,7 @@ _logger = logging.getLogger("cropsown-farmer-ingest")
 _sender = ContextVar("farmer_notice_sender", default=None)
 PROFILE = "FARMER_REGISTRY_FARMER_PROFILE_V1"
 PROFILE_EVENT = "farmer-registry.farmer-profile.v1"
-SEARCH = "FARMER_REGISTRY_SEARCH_RESPONSE_V1"
+SEARCH, IFARM = "FARMER_REGISTRY_SEARCH_RESPONSE_V1", "IFARM_TO_CROP_INTAKE"
 
 
 class RepeatedDelivery(Exception):
@@ -73,7 +73,7 @@ class FarmerIngestService(G2PIngestService):
         model = await session.get(DataModel, data_model_id)
         if model.data_model_mnemonic == PROFILE:
             _sender.set(match[0].partner_id)
-        if model.data_model_mnemonic not in (PROFILE, SEARCH):
+        if model.data_model_mnemonic not in (PROFILE, SEARCH, IFARM):
             return match
 
         partner, _, _, key_path = match

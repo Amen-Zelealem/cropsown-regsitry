@@ -13,6 +13,7 @@ from .audit import Auditor, FormCatalog
 from .config import AppConfig
 from .locking import exclusive
 from .models import DatashareEvent
+from .partner_api import PartnerApi, parse_partner_settings
 from .populate import EventPopulator
 from .registry_intake import (
     RegistryIntakeSubmitter,
@@ -112,9 +113,13 @@ def build_pipeline(config: AppConfig) -> Pipeline:
         fallback_retries=config.direct_retry_attempts,
         fallback_bearer_token=config.direct_bearer_token,
     )
-    registry_submitter = (
-        RegistryIntakeSubmitter(registry_config) if registry_config.enabled else None
-    )
+    registry_submitter = partner_api = None
+    if registry_config.enabled and registry_config.route == "partner":
+        partner_api = PartnerApi(
+            registry_config, parse_partner_settings(config.registry_api.get("partner") or {})
+        )
+    elif registry_config.enabled:
+        registry_submitter = RegistryIntakeSubmitter(registry_config)
     populator = EventPopulator(
         approval_directory=config.approval_directory,
         direct_directory=config.direct_directory,
@@ -123,6 +128,7 @@ def build_pipeline(config: AppConfig) -> Pipeline:
         direct_bearer_token=config.direct_bearer_token,
         direct_retry_attempts=config.direct_retry_attempts,
         registry_submitter=registry_submitter,
+        partner_api=partner_api,
         drafts_directory=config.drafts_directory,
         records_directory=config.records_directory,
         review_directory=config.review_directory,

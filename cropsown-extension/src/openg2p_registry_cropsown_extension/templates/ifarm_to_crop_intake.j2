@@ -1,0 +1,26 @@
+{#- An iFarm activity (data model IFARM_TO_CROP_INTAKE) as the sections of one intake. The consumer
+    (integrations/ifarm-datashare) sends the register's own section and field names, in registry codes. -#}
+{% macro refuse(message) %}{{ unset.__class__(message)() }}{% endmacro %}
+{% set forms = {
+  'planning': {'stage': 'PLANNING', 'sections': ['cs_intake_season', 'cs_planning_details', 'cs_cluster_details']},
+  'cultivation': {'stage': 'CULTIVATION', 'sections': ['cs_common_intake_season', 'cs_cultivation_details', 'cs_cultivation_cluster_details']},
+  'sowing': {'stage': 'SOWING', 'sections': ['cs_common_intake_season', 'cs_sowing_details', 'cs_infestation_details']},
+  'harvesting': {'stage': 'HARVESTING', 'sections': ['cs_common_intake_season', 'cs_harvest_details']},
+} %}
+{% set form = forms.get(expanded.share_id) %}
+{% if not form %}{{ refuse('Unknown iFarm share_id: ' ~ expanded.share_id) }}{% endif %}
+{% set record = expanded.record or {} %}
+{% set farmer = (record.crop_farmer_lookup or [{}])[0] %}
+{% set farmer_id = (farmer.farmer_id or '') | trim | upper %}
+{% if not farmer_id %}{{ refuse('The iFarm activity has no Farmer ID') }}{% endif %}
+{% set fayda_id = (farmer.fayda_id or farmer.fayda_fan_id or farmer.fayda_fin or '') | string | replace(' ', '') %}
+{% set lookup = {} %}
+{% for key, value in farmer.items() %}{% if key != 'fayda_id' %}{% set _ = lookup.update({key: value}) %}{% endif %}{% endfor %}
+{% set _ = lookup.update({
+  'farmer_id': farmer_id, 'record_name': farmer_id, 'status': 'DRAFT', 'lifecycle_stage': form.stage,
+  'fayda_fin': fayda_id if fayda_id | length == 12 else none,
+  'fayda_fan_id': fayda_id if fayda_id and fayda_id | length != 12 else none,
+}) %}
+{% set sections = {'crop_farmer_lookup': [lookup]} %}
+{% for name in form.sections %}{% if record.get(name) %}{% set _ = sections.update({name: record[name]}) %}{% endif %}{% endfor %}
+{{ sections | tojson }}

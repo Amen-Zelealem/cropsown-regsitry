@@ -21,6 +21,16 @@ processing:
 
 registry_api:
   enabled: false
+  # staff = save intakes through the staff API; partner = send each completed activity once to the Partner API.
+  route: staff
+  partner:
+    base_url: ""
+    # The partner in Partner Management (PARTNER_<SENDER_ID>) and the ID of its public key there.
+    # The private key is IFARM_PARTNER_SIGNING_KEY.
+    sender_id: "ifarm_datashare"
+    key_id: ""
+    # The moments at which an activity is complete enough to send.
+    send_when: {planning: [planned], cultivation: [completed], sowing: [completed], harvesting: [completed]}
   base_url: ""
   sender_app_mnemonic: "ifarm-datashare"
   timeout_seconds: 20

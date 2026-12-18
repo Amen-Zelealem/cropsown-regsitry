@@ -9,11 +9,13 @@ from urllib import error, request
 from .models import DatashareEvent
 from .audit import Auditor
 from .locations import KebeleCodes
+from .partner_api import PartnerApi
 from .records import RecordLedger, RecordState
 from .registry_intake import (
     OPTIONAL_SECTIONS_BY_SHARE_ID,
     RegistryApiError,
     RegistryIntakeSubmitter,
+    RegistryUnavailable,
     SubmitResult,
     build_section_payloads,
     farmer_identity_issue,
@@ -44,6 +46,7 @@ class EventPopulator:
         direct_bearer_token: str | None = None,
         direct_retry_attempts: int = 3,
         registry_submitter: RegistryIntakeSubmitter | None = None,
+        partner_api: PartnerApi | None = None,
         drafts_directory: Path | None = None,
         auditor: Auditor | None = None,
         records_directory: Path | None = None,
@@ -56,7 +59,9 @@ class EventPopulator:
         self.direct_bearer_token = direct_bearer_token
         self.direct_retry_attempts = direct_retry_attempts
         self.registry_submitter = registry_submitter
-        table = registry_submitter.config.kebele_codes if registry_submitter else None
+        self.partner_api = partner_api
+        sender = partner_api or registry_submitter
+        table = sender.config.kebele_codes if sender else None
         self.kebele_codes = KebeleCodes.load(table) if table else None
         self.drafts_directory = drafts_directory or direct_directory.parent / "drafts"
         self.auditor = auditor
@@ -80,6 +85,8 @@ class EventPopulator:
         received = event
         held = self._path_for(self.approval_directory, event)
         draft = self._path_for(self.drafts_directory, event)
+        if self.partner_api is not None:
+            return self._send_once(event, applied, held, draft)
         submitter = self.registry_submitter
         translations: list[Translation] = []
         known = self.ledger.load(event) if submitter is not None else None
@@ -88,16 +95,13 @@ class EventPopulator:
         review = self._path_for(self.review_directory, event)
         if review.is_file():
             return PopulateResult(event_id=event.event_id, mode="review", path=review, created=False)
+        if known is not None and known.state in ("sending", "sent"):
+            return self._set_for_review(event, event, known, "sent_through_partner_api", held, translations)
         if submitter is not None and event.moment == "deleted":
             return self._delete(event, known, applied, held, draft)
 
         if submitter is not None:
-            event, translations = apply_value_maps(
-                fill_production_season(event), submitter.config.value_maps
-            )
-            if self.kebele_codes is not None:
-                event, moved = self.kebele_codes.translate(event)
-                translations = translations + moved
+            event, translations = self._translate(event, submitter.config.value_maps)
 
         issue = farmer_identity_issue(event)
 
@@ -158,9 +162,79 @@ class EventPopulator:
             event_id=event.event_id, mode="direct", path=applied, created=True
         )
 
+    def _translate(self, event, value_maps) -> tuple[DatashareEvent, list[Translation]]:
+        event, translations = apply_value_maps(fill_production_season(event), value_maps)
+        if self.kebele_codes is not None:
+            event, moved = self.kebele_codes.translate(event)
+            translations = translations + moved
+        return event, translations
+
+    def _send_once(self, event, applied: Path, held: Path, draft: Path) -> PopulateResult:
+        """Partner API: keep the newest version until the activity is complete, then send it once.
+
+        The registry cannot update or delete what it received, so what follows goes to a person.
+        """
+        review = self._path_for(self.review_directory, event)
+        if review.is_file():
+            return PopulateResult(event_id=event.event_id, mode="review", path=review, created=False)
+        if not event.record_id:
+            return self._set_for_review(event, event, None, "no_record_id", held, [])
+        known = self.ledger.load(event)
+        if known is not None and known.supersedes(event):
+            return self._skip_superseded(event, known, held, draft)
+        if known is not None and (
+            known.state in ("sent", "draft", "final")
+            or known.state == "sending" and known.event_id != event.event_id
+        ):
+            change = "deleted" if event.moment == "deleted" else "changed"
+            return self._set_for_review(event, event, known, f"{change}_after_sending", held, [])
+        if event.moment == "deleted":
+            self._drop_older_held(event, known)
+            return self._delete(event, known, applied, held, draft)
+
+        completed = self.partner_api.is_complete(event) or bool(known and known.completed)
+        waiting = RecordState(event.record_version, event.event_id, "held", completed=completed)
+        reason = farmer_identity_issue(event) if completed else "not_complete"
+        if reason:
+            payload = self._payload_for(event, "held")
+            payload["hold_reason"] = reason
+            result = self._write_once(held, event, payload)
+            self.ledger.save(event, waiting)
+            self._drop_older_held(event, known)
+            if result.created:
+                logger.info("held share_id=%s event_id=%s reason=%s", event.share_id, event.event_id, reason)
+                self._audit(event, event, "held", reason, [])
+            return result
+
+        translated, translations = self._translate(event, self.partner_api.config.value_maps)
+        # Noted before sending: after a lost reply only this same event may be sent again.
+        self.ledger.save(event, replace(waiting, state="sending"))
+        try:
+            tracking_id = self.partner_api.send(translated)
+        except RegistryUnavailable:
+            raise
+        except Exception as exc:
+            self.ledger.save(event, waiting)
+            self._audit(event, translated, "refused", str(exc), translations)
+            raise
+        self.ledger.save(event, replace(waiting, state="sent", tracking_id=tracking_id))
+        payload = self._payload_for(translated, "direct")
+        payload["tracking_id"] = tracking_id
+        _write_json(applied, payload)
+        _remove_if_held(held)
+        self._drop_older_held(event, known)
+        logger.info("sent share_id=%s event_id=%s tracking_id=%s", event.share_id, event.event_id, tracking_id)
+        self._audit(event, translated, "sent", None, translations)
+        return PopulateResult(event_id=event.event_id, mode="direct", path=applied, created=True)
+
+    def _drop_older_held(self, event, known: RecordState | None) -> None:
+        if known is not None and known.event_id != event.event_id:
+            name = Path(_safe_name(event.share_id)) / f"{_safe_name(known.event_id)}.json"
+            _remove_if_held(self.approval_directory / name)
+
     def adopt_earlier_intakes(self, load_event) -> int:
         """Record intakes made before the ledger existed, so a later change updates them."""
-        if self.registry_submitter is None:
+        if self.registry_submitter is None and self.partner_api is None:
             return 0
         adopted = 0
         for directory, state in ((self.drafts_directory, "draft"), (self.direct_directory, "final")):
@@ -240,6 +314,8 @@ class EventPopulator:
         payload = self._payload_for(event, "review")
         payload["review_reason"] = reason
         payload["submission_id"] = known.submission_id if known else None
+        if known is not None and known.tracking_id:
+            payload["tracking_id"] = known.tracking_id
         _write_json(target, payload)
         _remove_if_held(held)
         if known is not None:

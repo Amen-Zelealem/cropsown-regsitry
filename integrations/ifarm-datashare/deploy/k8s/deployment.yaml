@@ -18,7 +18,7 @@ spec:
         app.kubernetes.io/name: ifarm-datashare
       annotations:
         # Bump when config.yaml changes so the pod restarts with the new config.
-        ifarm-datashare/config-revision: "3"
+        ifarm-datashare/config-revision: "4"
     spec:
       securityContext:
         runAsNonRoot: true
@@ -46,6 +46,10 @@ spec:
             - name: IFARM_REGISTRY_CLIENT_SECRET
               valueFrom:
                 secretKeyRef: {name: ifarm-datashare-secrets, key: IFARM_REGISTRY_CLIENT_SECRET}
+            # Only for route partner.
+            - name: IFARM_PARTNER_SIGNING_KEY
+              valueFrom:
+                secretKeyRef: {name: ifarm-datashare-secrets, key: IFARM_PARTNER_SIGNING_KEY, optional: true}
           volumeMounts:
             - name: config
               mountPath: /etc/ifarm-datashare/config.yaml

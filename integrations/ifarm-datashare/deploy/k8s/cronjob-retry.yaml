@@ -47,6 +47,10 @@ spec:
                 - name: IFARM_REGISTRY_CLIENT_SECRET
                   valueFrom:
                     secretKeyRef: {name: ifarm-datashare-secrets, key: IFARM_REGISTRY_CLIENT_SECRET}
+                # Only for route partner.
+                - name: IFARM_PARTNER_SIGNING_KEY
+                  valueFrom:
+                    secretKeyRef: {name: ifarm-datashare-secrets, key: IFARM_PARTNER_SIGNING_KEY, optional: true}
               volumeMounts:
                 - name: config
                   mountPath: /etc/ifarm-datashare/config.yaml

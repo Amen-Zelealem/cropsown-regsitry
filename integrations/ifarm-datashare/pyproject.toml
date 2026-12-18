@@ -9,6 +9,7 @@ description = "Receive, log, and store iFarm Crop Sown Registry datashare Kafka 
 requires-python = ">=3.11"
 dependencies = [
   "PyYAML>=6.0",
+  "PyJWT[crypto]>=2.8",
 ]
 
 [project.optional-dependencies]
