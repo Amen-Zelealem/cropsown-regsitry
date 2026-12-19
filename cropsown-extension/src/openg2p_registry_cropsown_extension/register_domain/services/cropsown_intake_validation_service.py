@@ -347,19 +347,19 @@ async def _land_rows(record: dict, session, section: str, columns: str, land_id:
     return found
 
 
+def _crop_name(code) -> str:
+    """The crop as a message names it, also for the lower-case web and ODK codes ("faba_bean")."""
+    from .plain_text import commodity_label
+    words = commodity_label(code).replace("_", " ")
+    return words[:1].upper() + words[1:]
+
+
 async def validate_sown_crop_cultivated(record: dict, session) -> None:
     """The crop sown on a land is one Cultivation recorded for it in this season (this intake's rows
     and the farmer's registered ones). A land with no Cultivation row is not compared. A Clustered
     side is also read from the Cultivation cluster's primary and secondary crops."""
     if session is None:
         return
-    from .plain_text import commodity_label
-
-    def name(code):
-        # web and ODK codes are lower case ("faba_bean"), which commodity_label leaves alone.
-        words = commodity_label(code).replace("_", " ")
-        return words[:1].upper() + words[1:]
-
     crop = str(record.get("commodity") or "").strip()
     if not crop:
         return
@@ -376,9 +376,9 @@ async def validate_sown_crop_cultivated(record: dict, session) -> None:
                 if season_matches(season, row_season):
                     crops.extend(str(c).strip() for c in row_crops if c and str(c).strip())
         if crops and not any(commodity_matches(crop, c) for c in crops):
-            recorded = ", ".join(sorted({name(c) for c in crops}))
+            recorded = ", ".join(sorted({_crop_name(c) for c in crops}))
             validation_error(
-                f"Crop '{name(crop)}' in Sowing is not recorded for {land_label} '{land_id}' in "
+                f"Crop '{_crop_name(crop)}' in Sowing is not recorded for {land_label} '{land_id}' in "
                 f"Cultivation. Sow a crop Cultivation recorded for this land ({recorded}), or check the Land ID."
             )
 
@@ -1445,8 +1445,8 @@ async def validate_harvest_against_sowing(session, section_payload: list[dict], 
                         continue
                     if not any(commodity_matches(commodity, c) for c in crops):
                         validation_error(
-                            f"Crop '{commodity}' is not recorded for Land ID '{land_id}' in {stage}. "
-                            f"Harvest a crop recorded for this land ({', '.join(crops)}), or check the Land ID."
+                            f"Crop '{_crop_name(commodity)}' is not recorded for Land ID '{land_id}' in {stage}. "
+                            f"Harvest a crop recorded for this land ({', '.join(sorted({_crop_name(c) for c in crops}))}), or check the Land ID."
                         )
                     break
 
@@ -1457,7 +1457,7 @@ async def validate_harvest_against_sowing(session, section_payload: list[dict], 
                 if harvest_date and sow_date and harvest_date <= sow_date:
                     validation_error(
                         f"Harvest Date ({ethiopian_date_text(harvest_date)}) must be after "
-                        f"Sowing Date ({ethiopian_date_text(sow_date)}) for Land ID '{land_id}' and Crop '{commodity}'."
+                        f"Sowing Date ({ethiopian_date_text(sow_date)}) for Land ID '{land_id}' and Crop '{_crop_name(commodity)}'."
                     )
             else:
                 # No matching Sowing: the first of Cultivation, then Planning, that matches.
@@ -1470,6 +1470,6 @@ async def validate_harvest_against_sowing(session, section_payload: list[dict], 
                     if harvest_date and earlier_date and harvest_date <= earlier_date:
                         validation_error(
                             f"Harvest Date ({ethiopian_date_text(harvest_date)}) must be after "
-                            f"{stage} ({ethiopian_date_text(earlier_date)}) for Land ID '{land_id}' and Crop '{commodity}'."
+                            f"{stage} ({ethiopian_date_text(earlier_date)}) for Land ID '{land_id}' and Crop '{_crop_name(commodity)}'."
                         )
                     break
