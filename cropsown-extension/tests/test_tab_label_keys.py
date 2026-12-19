@@ -30,3 +30,21 @@ def test_register_tab_labels_are_translated_keys():
 
 def test_farmer_tab_key_has_its_display_text():
     assert translations()["cropsown_farmer_tab"] == "Farmer"
+
+
+def test_estimated_damage_is_labelled_as_a_percentage():
+    [section] = [r for r in rows("g2p_register_sections") if '"estimated_damage_pct"' in r["section_ui_schema"]
+                 and r["section_id"] == "cropsown_infestation_details_section_01"]
+    widgets = []
+    def walk(node):
+        if isinstance(node, dict):
+            widgets.append(node)
+        for child in node.values() if isinstance(node, dict) else node if isinstance(node, list) else []:
+            walk(child)
+    walk(json.loads(section["section_ui_schema"]))
+    [damage] = [w for w in widgets if w.get("widget-data-path") == "estimated_damage_pct"]
+    domain = json.loads(DOMAIN.read_text(encoding="utf-8"))
+    shown = {key: translations()[damage[key]] for key in ("widget-label", "widget-data-placeholder")}
+    assert shown == {"widget-label": "Estimated crop damage (%)", "widget-data-placeholder": "A percentage from 0 to 100"}
+    assert all(damage[key] in domain for key in shown)
+    assert domain["estimated_damage_pct"] == "Estimated Crop Damage (%)"
