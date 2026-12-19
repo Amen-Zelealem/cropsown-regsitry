@@ -94,9 +94,9 @@ def test_independent_harvest():
 
 
 @pytest.mark.parametrize(('section_id', 'columns'), [
-    ('cropsown_sowing_details_section_01', ['cluster_land_id', 'cluster_area_sown']),
+    ('cropsown_sowing_details_section_01', ['cluster_land_id', 'cluster_name', 'cluster_area_sown']),
     ('cropsown_harvest_details_section_01',
-     ['cluster_land_id', 'cluster_harvest_date', 'cluster_area_harvested', 'cluster_qty_harvested']),
+     ['cluster_land_id', 'cluster_name', 'cluster_harvest_date', 'cluster_area_harvested', 'cluster_qty_harvested']),
 ])
 def test_the_table_shows_the_clustered_answers(section_id, columns):
     all_widgets = list(widgets(sections()[section_id]))

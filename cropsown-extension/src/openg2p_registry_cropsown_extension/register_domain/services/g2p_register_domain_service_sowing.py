@@ -175,8 +175,6 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
         from sqlalchemy import text
 
         commodity = record.get("commodity")
-        if not commodity or not str(commodity).strip():
-            return
 
         master_ids = set()
         if submission_id:
@@ -297,15 +295,6 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
                         prior_date = parse_date(row[0])
                         prior_stage = "Cultivation Cluster Date"
 
-            # Not used in the current workflow: an earlier record is not required.
-            # The date check below still runs when one is found.
-            # if not has_prior_record:
-            #     cluster_name = record.get("cluster_name") or ""
-            #     c_str = f" for Cluster '{cluster_name}'" if cluster_name else ""
-            #     validation_error(
-            #         f"No cultivation cluster record found{c_str} on Land ID '{land_id}'. "
-            #         f"You cannot create a sowing record for this cluster."
-            #     )
         else:
             if submission_id:
                 query = "SELECT actual_cultivation_date, commodity FROM g2p_intake_form_cultivations WHERE submission_id = :sub_id"
@@ -341,15 +330,17 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
                         prior_date = parse_date(row[0])
                         prior_stage = "Cultivation Date"
 
-            # Not used in the current workflow: an earlier record is not required.
-            # The date check below still runs when one is found.
-            # if not has_prior_record:
-            #     crop_name = record.get("commodity") or ""
-            #     crop_str = f" for Crop '{crop_name}'" if crop_name else ""
-            #     validation_error(
-            #         f"No cultivation record found{crop_str} on Land ID '{land_id}'. "
-            #         f"A cultivation record is required before a sowing record can be created."
-            #     )
+
+        if not has_prior_record and land_id and master_ids:  # else the other kind of Cultivation on the land
+            table, column = ("cultivations", "actual_cultivation_date") if is_clustered else ("cultivation_clusters", "start_gc")
+            res = await session.execute(text(
+                f"SELECT {column} FROM g2p_register_{table} WHERE link_internal_record_id = ANY(:m_ids) "
+                f"AND record_status = 'ACTIVE' AND land_id = :land_id ORDER BY {column}"),
+                {"m_ids": list(master_ids), "land_id": land_id})
+            row = res.fetchone()
+            if row and row[0]:
+                prior_date = parse_date(row[0])
+                prior_stage = "Cultivation Date" if is_clustered else "Cultivation Cluster Date"
 
         if sowing_date and prior_date and sowing_date < prior_date:
             validation_error(

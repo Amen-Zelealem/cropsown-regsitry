@@ -201,12 +201,12 @@ class G2PRegisterDomainServiceHarvest(G2PRegisterDomainService):
 
         if is_clustered:
             if submission_id:
-                query = "SELECT sowing_date FROM g2p_intake_form_sowings WHERE submission_id = :sub_id AND (UPPER(cluster_status::text) = 'CLUSTER' OR UPPER(cluster_status::text) LIKE '%CLUSTERED%' OR (UPPER(cluster_status::text) LIKE '%CLUSTER%' AND UPPER(cluster_status::text) NOT LIKE '%INDEPENDENT%') OR cluster_season IS NOT NULL)"
+                query = "SELECT sowing_date FROM g2p_intake_form_sowings WHERE submission_id = :sub_id"
                 params = {"sub_id": submission_id}
                 if land_id:
-                    query += " AND cluster_land_id = :land_id"
+                    query += " AND :land_id IN (cluster_land_id, land_id)"
                     params["land_id"] = land_id
-                res = await session.execute(text(query), params)
+                res = await session.execute(text(query + " ORDER BY sowing_date"), params)
                 row = res.fetchone()
                 if row:
                     prior_stage = "Cluster Sowing Date"
@@ -222,19 +222,16 @@ class G2PRegisterDomainServiceHarvest(G2PRegisterDomainService):
                         if row_cc[0]:
                             prior_date = parse_date(row_cc[0])
         else:
-            if not commodity or not str(commodity).strip():
-                return
-
             if submission_id:
                 query = "SELECT sowing_date, commodity FROM g2p_intake_form_sowings WHERE submission_id = :sub_id"
                 params = {"sub_id": submission_id}
                 if land_id:
-                    query += " AND land_id = :land_id"
+                    query += " AND :land_id IN (cluster_land_id, land_id)"
                     params["land_id"] = land_id
                 res = await session.execute(text(query), params)
                 for r in res.fetchall():
                     s_date, s_comm = r[0], r[1]
-                    if s_comm and commodity_matches(commodity, s_comm):
+                    if not commodity or not s_comm or commodity_matches(commodity, s_comm):
                         prior_stage = "Sowing Date"
                         if s_date:
                             prior_date = parse_date(s_date)
@@ -314,29 +311,20 @@ class G2PRegisterDomainServiceHarvest(G2PRegisterDomainService):
             query = "SELECT sowing_date, commodity FROM g2p_register_sowings WHERE link_internal_record_id = ANY(:m_ids) AND record_status = 'ACTIVE'"
             params = {"m_ids": list(master_ids)}
             if season_vars:
-                query += " AND season = ANY(:season_vars)"
+                query += " AND (season = ANY(:season_vars) OR season IS NULL)"
                 params["season_vars"] = season_vars
             if land_id:
-                query += f" AND {'cluster_land_id' if is_clustered else 'land_id'} = :land_id"
+                query += " AND :land_id IN (cluster_land_id, land_id)"
                 params["land_id"] = land_id
-            query += " ORDER BY sowing_date DESC"
-            res = await session.execute(text(query), params)
-            any_crop = not str(commodity or "").strip()
-            for r in (r for r in res.fetchall() if any_crop or commodity_matches(commodity, r[1])):
+            any_crop = is_clustered or not str(commodity or "").strip()  # then the earliest Sowing
+            res = await session.execute(text(query + " ORDER BY sowing_date" + ("" if any_crop else " DESC")), params)
+            rows = res.fetchall()
+            for r in rows if any_crop else sorted((r for r in rows if not r[1] or commodity_matches(commodity, r[1])), key=lambda r: not r[1]):
                 prior_stage = "Sowing Date"
                 if r[0]:
                     prior_date = parse_date(r[0])
                 break
 
-        # Not used in the current workflow: an earlier record is not required.
-        # The date check below still runs when one is found.
-        # if not prior_stage:
-        #     crop_name = record.get("commodity") or ""
-        #     crop_str = f" for Crop '{crop_name}'" if crop_name else ""
-        #     validation_error(
-        #         f"No sowing record found{crop_str} on Land ID '{land_id}'. "
-        #         f"A sowing record is required before a harvest can be recorded."
-        #     )
         if harvest_date and prior_date and harvest_date <= prior_date:
             validation_error(
                 f"Harvest date ({ethiopian_date_text(harvest_date)}) must be after the "
