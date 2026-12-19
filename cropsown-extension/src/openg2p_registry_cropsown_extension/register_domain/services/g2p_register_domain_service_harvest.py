@@ -8,7 +8,7 @@ from .calendar_utils import ethiopian_date_text
 from .domain_compute_utils import compute_harvest_yield, compute_ec_date
 
 from .domain_validation_utils import as_float, parse_date, validation_error, get_attribute_variants
-from .cropsown_intake_validation_service import commodity_matches
+from .cropsown_intake_validation_service import commodity_matches, row_lands
 
 _logger = logging.getLogger("g2p-register-domain-service")
 
@@ -173,7 +173,7 @@ class G2PRegisterDomainServiceHarvest(G2PRegisterDomainService):
     async def _validate_harvest_after_sowing(self, record: dict, session) -> None:
         harvest_date = parse_date(record.get("harvest_date") or record.get("cluster_harvest_date"))
 
-        land_id = str(record.get("land_id") or "").strip()
+        land_id = row_lands(record)[1] or row_lands(record)[0]  # a Clustered row: Land ID (cluster)
         submission_id = record.get("submission_id")
         link_internal_record_id = record.get("link_internal_record_id")
         fayda_fan_id = record.get("fayda_fan_id")
@@ -204,7 +204,7 @@ class G2PRegisterDomainServiceHarvest(G2PRegisterDomainService):
                 query = "SELECT sowing_date FROM g2p_intake_form_sowings WHERE submission_id = :sub_id AND (UPPER(cluster_status::text) = 'CLUSTER' OR UPPER(cluster_status::text) LIKE '%CLUSTERED%' OR (UPPER(cluster_status::text) LIKE '%CLUSTER%' AND UPPER(cluster_status::text) NOT LIKE '%INDEPENDENT%') OR cluster_season IS NOT NULL)"
                 params = {"sub_id": submission_id}
                 if land_id:
-                    query += " AND land_id = :land_id"
+                    query += " AND cluster_land_id = :land_id"
                     params["land_id"] = land_id
                 res = await session.execute(text(query), params)
                 row = res.fetchone()
@@ -317,7 +317,7 @@ class G2PRegisterDomainServiceHarvest(G2PRegisterDomainService):
                 query += " AND season = ANY(:season_vars)"
                 params["season_vars"] = season_vars
             if land_id:
-                query += " AND land_id = :land_id"
+                query += f" AND {'cluster_land_id' if is_clustered else 'land_id'} = :land_id"
                 params["land_id"] = land_id
             query += " ORDER BY sowing_date DESC"
             res = await session.execute(text(query), params)
@@ -372,7 +372,7 @@ class G2PRegisterDomainServiceHarvest(G2PRegisterDomainService):
         if not session:
             return start, end
 
-        land_id = str(record.get("land_id") or "").strip()
+        land_id = str(record.get("cluster_land_id") or record.get("land_id") or "").strip()
         submission_id = record.get("submission_id")
         link_internal_record_id = record.get("link_internal_record_id")
         fayda_fan_id = record.get("fayda_fan_id")
