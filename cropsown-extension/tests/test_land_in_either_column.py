@@ -90,3 +90,40 @@ def test_a_sowing_is_compared_with_the_other_kind_of_cultivation(table, cultivat
     message = refused(checks.validate_sowing_against_cultivation, rows, {**row, "sowing_date": "2026-05-01"})
     assert "cannot be earlier than Cultivation" in message
     run(checks.validate_sowing_against_cultivation, rows, {**row, "sowing_date": "2026-07-01"})
+
+
+SOWN_AS = {
+    "clustered": lambda date: sown(date, cluster_land_id="L1", name="FPC"),
+    "independent": lambda date: sown(date, land_id="L1", crop="CROP_TEFF"),
+}
+HARVESTED_AS = {"clustered": clustered_harvest, "independent": independent_harvest}
+
+
+@pytest.mark.parametrize("sowing_kind", SOWN_AS)
+@pytest.mark.parametrize("harvest_kind", HARVESTED_AS)
+def test_a_harvest_is_compared_with_the_sowing_whichever_kind_either_row_is(harvest_kind, sowing_kind):
+    rows = {"g2p_register_sowings": [SOWN_AS[sowing_kind]("2026-12-24")]}
+    message = refused(checks.validate_harvest_against_sowing, rows, HARVESTED_AS[harvest_kind]("2019-04-20"))
+    assert "must be after Sowing Date" in message
+    run(checks.validate_harvest_against_sowing, rows, HARVESTED_AS[harvest_kind]("2027-04-01"))
+
+
+CULTIVATED_AS = {
+    "clustered": ("g2p_register_cultivation_clusters", ("L1", "FPC", "2026-06-01", None)),
+    "independent": ("g2p_register_cultivations", ("L1", "CROP_TEFF", "SEASON_MEHER", "2026-06-01", None)),
+}
+SOWING_ROWS = {
+    "clustered": {"cluster_status": ["CLUSTERED"], "cluster_land_id": "L1", "cluster_name": "FPC"},
+    "independent": {"cluster_status": ["INDEPENDENT"], "land_id": "L1", "commodity": "CROP_TEFF"},
+}
+
+
+@pytest.mark.parametrize("cultivation_kind", CULTIVATED_AS)
+@pytest.mark.parametrize("sowing_kind", SOWING_ROWS)
+def test_a_sowing_is_compared_with_the_cultivation_whichever_kind_either_row_is(sowing_kind, cultivation_kind):
+    table, cultivated = CULTIVATED_AS[cultivation_kind]
+    rows = {table: [cultivated]}
+    row = SOWING_ROWS[sowing_kind]
+    message = refused(checks.validate_sowing_against_cultivation, rows, {**row, "sowing_date": "2026-05-01"})
+    assert "cannot be earlier than Cultivation" in message
+    run(checks.validate_sowing_against_cultivation, rows, {**row, "sowing_date": "2026-07-01"})

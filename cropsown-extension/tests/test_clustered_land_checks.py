@@ -103,3 +103,23 @@ def test_a_changed_sowing_is_compared_with_the_other_kind_of_cultivation(status,
               "link_internal_record_id": "crop-1"}
     session = Session(**{table: [{"land_id": "L1", "columns": ("2026-06-01", None)}]})
     assert "cannot be earlier than" in refused(sowing._validate_sowing_after_cultivation(record, session))
+
+
+@pytest.mark.parametrize("sown_as", ["land_id", "cluster_land_id"])
+@pytest.mark.parametrize(("status", "land"), [("CLUSTERED", "cluster_land_id"), ("INDEPENDENT", "land_id")])
+def test_a_changed_harvest_is_refused_before_and_accepted_after_the_sowing_of_its_land(status, land, sown_as):
+    session = Session(g2p_register_sowings=[{sown_as: "L1", "columns": ("2026-12-24", None)}])
+    record = {"cluster_status": [status], land: "L1", "link_internal_record_id": "crop-1"}  # no crop
+    assert "must be after" in refused(harvest._validate_harvest_after_sowing(
+        {**record, "harvest_date": "2019-04-20", "cluster_harvest_date": "2019-04-20"}, session))
+    asyncio.run(harvest._validate_harvest_after_sowing({**record, "harvest_date": "2027-04-01"}, session))
+
+
+@pytest.mark.parametrize("cultivated_as", ["g2p_register_cultivations", "g2p_register_cultivation_clusters"])
+@pytest.mark.parametrize(("status", "land"), [("CLUSTERED", "cluster_land_id"), ("INDEPENDENT", "land_id")])
+def test_a_changed_sowing_is_refused_before_and_accepted_after_the_cultivation_of_its_land(status, land, cultivated_as):
+    session = Session(**{cultivated_as: [{"land_id": "L1", "columns": ("2026-06-01", "teff")}]})
+    record = {"cluster_status": [status], land: "L1", "commodity": "teff", "link_internal_record_id": "crop-1"}
+    assert "cannot be earlier than" in refused(
+        sowing._validate_sowing_after_cultivation({**record, "sowing_date": "2026-05-01"}, session))
+    asyncio.run(sowing._validate_sowing_after_cultivation({**record, "sowing_date": "2026-07-01"}, session))
