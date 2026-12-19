@@ -97,3 +97,16 @@ def test_a_land_no_earlier_section_holds_is_not_refused():
 def test_another_seasons_crops_do_not_count():
     rows = {"g2p_register_sowings": [sowing("L1", "CROP_TEFF", "2026-02-01", season="SEASON_BELG")]}
     harvest(rows, "CROP_MAIZE")
+
+
+@pytest.mark.parametrize("code", ["PURSLANE", "CROP_PURSLANE", "purslane", "crop_purslane"])
+def test_every_form_of_the_entered_crop_code_is_named_by_its_label(code):
+    assert refused(SOWN, code).startswith("Crop 'Purslane' is not recorded for Land ID 'L1' in Sowing. ")
+
+
+@pytest.mark.parametrize("code, label", [
+    ("FABA_BEAN", "Faba bean"), ("faba_bean", "Faba bean"), ("MARJORAM_OREGANO", "Marjoram / oregano"),
+    ("Marjoram / oregano", "Marjoram / oregano"), ("", ""),
+])
+def test_codes_without_the_list_prefix_read_like_the_prefixed_ones(code, label):
+    assert checks._crop_name(code) == label

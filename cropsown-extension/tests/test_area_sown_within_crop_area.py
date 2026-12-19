@@ -143,3 +143,9 @@ def test_area_harvested_up_to_total_land_area_is_accepted_and_more_is_refused():
     with pytest.raises(G2PRegistryException) as error:
         harvest(area_harvested=2.5, land_area=2.0)
     assert "Area harvested (2.5 hectares) cannot be more than Total land area (2 hectares)." in error.value.message
+
+
+@pytest.mark.parametrize("code", ["PURSLANE", "CROP_PURSLANE", "purslane"])
+def test_the_sowing_area_message_names_the_crop_by_its_label(code):
+    message = refused(session=Session([(code, 5)]), commodity=code, area_sown=6)
+    assert "for Purslane on Land ID 'L1'" in message
