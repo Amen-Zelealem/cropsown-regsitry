@@ -20,6 +20,7 @@ later correction to Planning or Cultivation shows up on the harvest.
 
 import logging
 
+from .cropsown_intake_validation_service import commodity_matches
 from .domain_validation_utils import as_float
 
 _logger = logging.getLogger("g2p-register-domain-service")
@@ -83,10 +84,6 @@ def harvest_metrics(harvest, planning=None, cultivation=None) -> dict:
     }
 
 
-def _same(a, b) -> bool:
-    return str(a or "").strip().upper() == str(b or "").strip().upper()
-
-
 def matching_row(rows, harvest):
     """The row with the harvest's Land ID and crop; Land ID alone when the harvest
     names no crop (a cluster row). None when nothing matches."""
@@ -96,7 +93,7 @@ def matching_row(rows, harvest):
     same_land = [r for r in rows if str(_get(r, "land_id") or "").strip() == land_id]
     commodity = _get(harvest, "commodity")
     if commodity:
-        return next((r for r in same_land if _same(_get(r, "commodity"), commodity)), None)
+        return next((r for r in same_land if commodity_matches(_get(r, "commodity"), commodity)), None)
     return same_land[0] if same_land else None
 
 
