@@ -24,23 +24,19 @@ def clean_season(season_val: str | None) -> str:
     return str(season_val).replace("CROP_SEASON_", "").strip().upper()
 
 
+def _bare_crop(code) -> str:
+    """A crop code or name upper-cased, "_" for spaces, without the CROP_ prefix."""
+    return "_".join(str(code or "").upper().replace("_", " ").split()).removeprefix("CROP_")
+
+
 def clean_commodity(comm_val: str | None) -> str:
-    if not comm_val:
-        return ""
-    return str(comm_val).replace("CROP_COMMODITY_", "").strip().upper()
+    """One form per crop: CROP_COMMODITY_TEFF, CROP_TEFF and teff are all TEFF."""
+    return _bare_crop(comm_val).removeprefix("COMMODITY_")
 
 
 def commodity_matches(comm1: str | None, comm2: str | None) -> bool:
-    if not comm1 or not comm2:
-        return False
-    c1 = clean_commodity(comm1)
-    c2 = clean_commodity(comm2)
-    if c1 == c2:
-        return True
-    # In case one is a name and other is code, or prefix variants
-    c1_raw = str(comm1).strip().upper()
-    c2_raw = str(comm2).strip().upper()
-    return c1_raw == c2_raw
+    crop = clean_commodity(comm1)
+    return bool(crop) and crop == clean_commodity(comm2)
 
 
 def season_matches(season1: str | None, season2: str | None) -> bool:
@@ -350,7 +346,7 @@ async def _land_rows(record: dict, session, section: str, columns: str, land_id:
 def _crop_name(code) -> str:
     """The crop's label from any code form ("PURSLANE", "CROP_PURSLANE", "purslane", "faba_bean")."""
     from .plain_text import CODE, commodity_label
-    key = "CROP_" + str(code or "").strip().upper().removeprefix("CROP_")
+    key = "CROP_" + _bare_crop(code)
     return commodity_label(key) if CODE.match(key) else str(code or "").strip()
 
 
