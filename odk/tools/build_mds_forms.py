@@ -47,6 +47,8 @@ builder rewrites them:
    Ethiopian calendar (the stored value stays Gregorian); the cluster Land ID questions
    carry no rule tying them to the planning or cultivation Land ID, and the Infestation
    Land ID none tying it to the Sowing rows' Land IDs, as on the web form.
+   "Estimated Crop Damage" is a number from 0 to 100, the percentage the registry stores
+   (DAMAGE_QUESTION); the published question took text such as "20%" or "0.5 ha".
 4. Land and crop locations, as on the web form (match_web_form). Planning drops the
    Address group (the farmer's address comes from the Farmer Registry) and asks "Land
    location" after Kebele and "Crop location" after Expected Yield, as GPS points.
@@ -77,7 +79,7 @@ REPO = Path(__file__).resolve().parents[2]
 SOURCE = REPO / "odk/source"
 FORMS = REPO / "odk/forms"
 MEDIA = REPO / "odk/media/mds"
-VERSION = "2026.12.18"
+VERSION = "2026.12.20"
 FORM_IDS = ("crop_sown_registry_plan", "crop_sown_registry_prep", "crop_sown_registry_sown", "crop_sown_registry_harvest")
 LEVELS = ("region", "zone", "woreda", "kebele")
 
@@ -393,6 +395,17 @@ def with_columns(columns: list[str], *extra: str) -> list[str]:
     return columns + [e for e in extra if e not in columns]
 
 
+# The registry stores Estimated crop damage as a percentage (field_rules.PERCENTAGE_FIELDS):
+# the published free-text "percent or hectares" question becomes a number from 0 to 100.
+DAMAGE_QUESTION = {
+    "type": "decimal",
+    "label": "Estimated Crop Damage (%)",
+    "hint": "A number from 0 to 100, without the % sign, for example 20.",
+    "constraint": ". >= 0 and . <= 100",
+    "constraint_message": "Estimated crop damage is a percentage: enter a number from 0 to 100.",
+}
+
+
 def rebuild_identity(survey: list[dict], form_id: str) -> list[dict]:
     """Replace the first group with the two identity questions; keep crop year and season."""
     if survey[0].get("type") != "begin_group":
@@ -434,6 +447,8 @@ def use_master_data(survey: list[dict], form_id: str) -> set[str]:
             row["label"] = LABELS[row["name"]]
         if row.get("name") in PLOT_QUESTION:
             row.update(PLOT_QUESTION[row["name"]])
+        if row.get("name") == "estimated_damage":
+            row.update(DAMAGE_QUESTION)
         if row.get("name") in QUESTION_TYPES:
             row["type"] = QUESTION_TYPES[row["name"]]
         if row.get("name") in NO_RULE:

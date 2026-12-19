@@ -332,3 +332,21 @@ def test_cluster_status_reads_as_on_the_web_form(pack, tmp_path, form_id):
                  openpyxl.load_workbook(REPO / f"odk/forms/{form_id}.xlsx")):
         labels = [r["label"] for r in sheet(book, "survey") if (r["name"] or "").startswith("cluster_status")]
         assert labels and set(labels) == {"Cluster / non cluster status"}
+
+
+def check_damage_question(path):
+    [question] = [r for r in sheet(openpyxl.load_workbook(path), "survey") if r["name"] == "estimated_damage"]
+    # the registry stores a percentage: field_rules.PERCENTAGE_FIELDS
+    assert (question["type"], question["constraint"]) == ("decimal", ". >= 0 and . <= 100")
+    assert question["label"] == "Estimated Crop Damage (%)"
+    assert "0 to 100" in question["hint"] and " ha" not in question["hint"]
+    assert "0 to 100" in question["constraint_message"]
+
+
+def test_estimated_damage_accepts_only_a_percentage_number(pack, tmp_path):
+    builder.build(pack, None, "test-version", builder.SOURCE, tmp_path / "forms", tmp_path / "media")
+    check_damage_question(tmp_path / "forms/crop_sown_registry_sown.xlsx")
+
+
+def test_the_committed_sowing_form_accepts_only_a_percentage_number():
+    check_damage_question(builder.FORMS / "crop_sown_registry_sown.xlsx")
