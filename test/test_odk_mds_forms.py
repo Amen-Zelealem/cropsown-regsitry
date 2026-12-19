@@ -337,8 +337,14 @@ def test_cluster_status_reads_as_on_the_web_form(pack, tmp_path, form_id):
 
 def check_damage_question(path):
     [question] = [r for r in sheet(openpyxl.load_workbook(path), "survey") if r["name"] == "estimated_damage"]
+    # text, as first published: ODK Central refuses a version that changes the type of a field
+    assert (question["type"], question["appearance"]) == ("text", "numbers")
     # the registry stores a percentage: field_rules.PERCENTAGE_FIELDS
-    assert (question["type"], question["constraint"]) == ("decimal", ". >= 0 and . <= 100")
+    pattern = re.fullmatch(r"regex\(\., '(\^.*\$)'\)", question["constraint"]).group(1)
+    for typed in ("0", "7", "20", "99", "99.99", "12.5", "0.5", "100", "100.0"):
+        assert re.search(pattern, typed), typed
+    for typed in ("50%", "0.5 ha", "20 percent", "half", "%", "1,5", "100.5", "101", "-1", "1e2", ".", "5."):
+        assert not re.search(pattern, typed), typed
     assert question["label"] == "Estimated Crop Damage (%)"
     assert "0 to 100" in question["hint"] and " ha" not in question["hint"]
     assert "0 to 100" in question["constraint_message"]
