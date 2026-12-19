@@ -3459,7 +3459,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        ],
        "widget-data-add-label": "add_infestation_line",
        "widget-data-operations": {"add": true, "edit": true, "remove": true},
-       "widget-data-visible-columns": ["land_id", "commodity", "infestation_type", "severity_level"],
+       "widget-data-visible-columns": ["land_id", "commodity", "infestation_type", "severity_level", "estimated_damage_pct"],
        "widget-data-dialog-title-add": "Add Infestation Incident",
        "widget-data-dialog-title-edit": "Edit Infestation Incident"
       }
