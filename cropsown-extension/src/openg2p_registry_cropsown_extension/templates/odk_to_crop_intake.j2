@@ -668,8 +668,9 @@
     {% endif %}
     {% set raw_area = id_details.get('independent_area_sown') if id_details.get('independent_area_sown') is not none else (id_details.get('area_sown') if id_details.get('area_sown') is not none else (cl_details.get('cluster_area_sown') if cl_details.get('cluster_area_sown') is not none else cl_details.get('area_sown'))) %}
     {# A blank Area sown stays blank and 0 stays 0; a future Sowing date is kept as entered. #}
-    {% set s_area = (raw_area | float) if raw_area not in [none, ''] else 'null' %}
-    {% set sow_dt = id_details.get('sowing_date_gc') or sub_dt %}
+    {% set s_area = (raw_area | float) if (has_ind or not has_cl) and raw_area not in [none, ''] else 'null' %}
+    {#- A Clustered row is asked no sowing date. -#}
+    {% set sow_dt = id_details.get('sowing_date_gc') or (sub_dt if has_ind or not has_cl else '') %}
     {% set has_pest = 'true' if (id_details.get('independent_has_pest_disease') == 'yes' or id_details.get('has_pest_disease') == 'yes') else 'false' %}
     {% set cl_has_pest = 'true' if (cl_details.get('cluster_has_pest_disease') == 'yes' or cl_details.get('has_pest_disease') == 'yes' or cl_details.get('sowing_has_pest_disease') == 'yes') else 'false' %}
     {% set raw_crop = (id_details.get('crop_name_id') or s.get('commodity') or '') | lower %}
@@ -685,8 +686,9 @@
       "cluster_name": {{ (cl_details.get('cluster_name') or '') | trim | tojson }},
       "cluster_season": {{ (cl_season) | trim | tojson }},
       "agro_ecological_zone": {{ ((cl_details.get('cluster_agro_ecological_zone') or '') | upper) | trim | tojson }},
-      "cluster_area_hectare": {{ (cl_details.get('cluster_area_hectare') or 0) | float }},
-      "cluster_area_sown": {{ (cl_details.get('cluster_area_sown') or cl_details.get('area_sown') or 0) | float }},
+      "cluster_area_hectare": {{ (cl_details.get('cluster_area_hectare') | float) if has_cl and cl_details.get('cluster_area_hectare') not in [none, ''] else 'null' }},
+    {% set cl_sown = cl_details.get('cluster_area_sown') if cl_details.get('cluster_area_sown') is not none else cl_details.get('area_sown') %}
+      "cluster_area_sown": {{ (cl_sown | float) if has_cl and cl_sown not in [none, ''] else 'null' }},
       "cluster_has_pest_disease": {{ cl_has_pest }},
       "season": {{ (sow_season) | trim | tojson }},
       "commodity": {{ (crop_val) | trim | tojson }},
@@ -851,12 +853,12 @@
       {% set sold_qty = 0.0 %}
     {% endif %}
     {% set cl_maturity = ((cl_info.get('crop_maturity_status') or cl_info.get('cluster_crop_maturity_status') or 'READY_FOR_HARVEST') | upper) if has_cl else '' %}
-    {% set cl_date = (cl_info.get('harvest_date') or cl_info.get('cluster_harvest_date') or (sub_dt if has_cl else '')) if has_cl else '' %}
-    {% set cl_area = (((cl_info.get('area_harvested') if cl_info.get('area_harvested') is not none else cl_info.get('cluster_area_harvested')) or 0.0) | float) if has_cl else 0.0 %}
-    {% set cl_qty = (((cl_info.get('qty_harvested') if cl_info.get('qty_harvested') is not none else cl_info.get('cluster_qty_harvested')) or 0.0) | float) if has_cl else 0.0 %}
-    {% set cl_loss_pct = (((cl_info.get('post_harvest_loss_pct') if cl_info.get('post_harvest_loss_pct') is not none else cl_info.get('cluster_post_harvest_loss_pct')) or 0.0) | float) if has_cl else 0.0 %}
-    {% set cl_s_qty = (((cl_info.get('qty_stored') if cl_info.get('qty_stored') is not none else cl_info.get('cluster_qty_stored')) or 0.0) | float) if has_cl else 0.0 %}
-    {% set cl_sold_qty = (((cl_info.get('qty_sold') if cl_info.get('qty_sold') is not none else cl_info.get('cluster_qty_sold')) or 0.0) | float) if has_cl else 0.0 %}
+    {% set cl_date = (cl_info.get('harvest_date') or cl_info.get('cluster_harvest_date') or '') if has_cl else '' %}
+    {% set cl_area = cl_info.get('area_harvested') if cl_info.get('area_harvested') is not none else cl_info.get('cluster_area_harvested') %}
+    {% set cl_qty = cl_info.get('qty_harvested') if cl_info.get('qty_harvested') is not none else cl_info.get('cluster_qty_harvested') %}
+    {% set cl_loss_pct = cl_info.get('post_harvest_loss_pct') if cl_info.get('post_harvest_loss_pct') is not none else cl_info.get('cluster_post_harvest_loss_pct') %}
+    {% set cl_s_qty = cl_info.get('qty_stored') if cl_info.get('qty_stored') is not none else cl_info.get('cluster_qty_stored') %}
+    {% set cl_sold_qty = cl_info.get('qty_sold') if cl_info.get('qty_sold') is not none else cl_info.get('cluster_qty_sold') %}
     {% set raw_crop = (ih_info.get('actual_crop_name') or ih_info.get('crop_name_id') or h.get('commodity') or ih_info.get('commodity') or '') | lower %}
     {% set crop_val = crop_map.get(raw_crop, ih_info.get('actual_crop_name') or ih_info.get('crop_name_id') or h.get('commodity') or ih_info.get('commodity') or '') %}
     {% set cl_name = cl_info.get('cluster_fpc_name') or cl_info.get('cluster_name') or cl_info.get('harvest_fpc_name') or h.get('cluster_name') or '' %}
@@ -868,18 +870,18 @@
       "crop_maturity_status": {{ (h_maturity) | trim | tojson }},
       "harvest_date": {{ (h_date) | trim | tojson }},
       "harvest_date_ec": {{ (ih_info.get('harvest_date_ec') or '') | trim | tojson }},
-      "area_harvested": {{ h_area }},
-      "qty_harvested": {{ h_qty }},
-      "post_harvest_loss_pct": {{ loss_pct }},
-      "qty_stored": {{ s_qty }},
-      "qty_sold": {{ sold_qty }},
+      "area_harvested": {{ h_area if has_ind else 'null' }},
+      "qty_harvested": {{ h_qty if has_ind else 'null' }},
+      "post_harvest_loss_pct": {{ loss_pct if has_ind else 'null' }},
+      "qty_stored": {{ s_qty if has_ind else 'null' }},
+      "qty_sold": {{ sold_qty if has_ind else 'null' }},
       "cluster_crop_maturity_status": {{ (cl_maturity) | trim | tojson }},
       "cluster_harvest_date": {{ (cl_date) | trim | tojson }},
-      "cluster_area_harvested": {{ cl_area }},
-      "cluster_qty_harvested": {{ cl_qty }},
-      "cluster_post_harvest_loss_pct": {{ cl_loss_pct }},
-      "cluster_qty_stored": {{ cl_s_qty }},
-      "cluster_qty_sold": {{ cl_sold_qty }},
+      "cluster_area_harvested": {{ (cl_area | float) if has_cl and cl_area not in [none, ''] else 'null' }},
+      "cluster_qty_harvested": {{ (cl_qty | float) if has_cl and cl_qty not in [none, ''] else 'null' }},
+      "cluster_post_harvest_loss_pct": {{ (cl_loss_pct | float) if has_cl and cl_loss_pct not in [none, ''] else 'null' }},
+      "cluster_qty_stored": {{ (cl_s_qty | float) if has_cl and cl_s_qty not in [none, ''] else 'null' }},
+      "cluster_qty_sold": {{ (cl_sold_qty | float) if has_cl and cl_sold_qty not in [none, ''] else 'null' }},
       "da_name": {{ (sp.get('surveyor_name') or '') | trim | tojson }},
       "da_mobile_number": {{ (sp.get('surveyor_mobile_number') or '') | trim | tojson }},
       "supervisor_name": {{ (sp.get('supervisor_name') or '') | trim | tojson }},

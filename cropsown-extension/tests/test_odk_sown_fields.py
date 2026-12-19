@@ -117,3 +117,12 @@ def test_bad_estimated_damage_reaches_the_registry_which_refuses_it(typed):
     assert value not in (0, None, '')
     [message] = registry_refusals(value)
     assert message.startswith('Estimated damage pct: enter a number')
+
+
+def test_incident_crop_and_type_are_sent_under_the_register_fields():
+    # the question names and choices of the Sowing form
+    row = render([{'land_info_id': 'L1'}], [{
+        'infestation_land_info_id': 'L1', 'cluster_status_id': 'independent',
+        'crop_name_id': 'CROP_TEFF', 'infestation_type_ids': 'pest',
+    }])['cs_infestation_details'][0]
+    assert (row['commodity'], row['cluster_status'], row['infestation_type']) == ('teff', 'INDEPENDENT', 'INFT_PEST')

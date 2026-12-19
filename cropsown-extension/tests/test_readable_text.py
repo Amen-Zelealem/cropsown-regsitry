@@ -40,6 +40,8 @@ ABBREVIATION = re.compile(r"\b(GC|EC|DA|FPC|ha|Quintial|pct|qty)\b|\(ha\)")
 PROPER = {
     "Adi Daero", "Laelay Koraro", "North Western", "South Eastern", "Tahtay Koraro", "Seyemti Adyabo", "Tahtay Adiyabo",
     "Shire Endaslasie town", "South West Ethiopia", "Kuncho Teff", "Crop Sown Registry", "Crop Sown Registry intake form",
+    # the field reads as on the ODK Sowing form
+    "Estimated Crop Damage (%)",
     # regions, the Region filter options
     "Addis Ababa", "Central Ethiopia", "Dire Dawa", "South Ethiopia People", "South West Ethiopia People",
 }

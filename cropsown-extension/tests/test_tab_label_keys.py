@@ -45,6 +45,9 @@ def test_estimated_damage_is_labelled_as_a_percentage():
     [damage] = [w for w in widgets if w.get("widget-data-path") == "estimated_damage_pct"]
     domain = json.loads(DOMAIN.read_text(encoding="utf-8"))
     shown = {key: translations()[damage[key]] for key in ("widget-label", "widget-data-placeholder")}
-    assert shown == {"widget-label": "Estimated crop damage (%)", "widget-data-placeholder": "A percentage from 0 to 100"}
+    assert shown == {"widget-label": "Estimated Crop Damage (%)", "widget-data-placeholder": "A percentage from 0 to 100"}
     assert all(damage[key] in domain for key in shown)
     assert domain["estimated_damage_pct"] == "Estimated Crop Damage (%)"
+    # shown in the Infestation table itself, so a reviewer sees the value without opening the row
+    [table] = [w for w in widgets if w.get("widget-type") == "dialog-table"]
+    assert "estimated_damage_pct" in table["widget-data-visible-columns"]

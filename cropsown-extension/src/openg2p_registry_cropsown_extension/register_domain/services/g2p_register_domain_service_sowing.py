@@ -6,7 +6,7 @@ from openg2p_registry_core.services import G2PRegisterDomainService
 from .calendar_utils import ethiopian_date_text
 
 from .domain_validation_utils import as_float, parse_date, validation_error, get_attribute_variants
-from .cropsown_intake_validation_service import commodity_matches
+from .cropsown_intake_validation_service import commodity_matches, row_lands
 
 _logger = logging.getLogger("g2p-register-domain-service")
 
@@ -167,7 +167,7 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
     async def _validate_sowing_after_cultivation(self, record: dict, session) -> None:
         sowing_date = parse_date(record.get("sowing_date"))
 
-        land_id = str(record.get("land_id") or "").strip()
+        land_id = row_lands(record)[1] or row_lands(record)[0]  # a Clustered row: Land ID (cluster)
         submission_id = record.get("submission_id")
         link_internal_record_id = record.get("link_internal_record_id")
         fayda_fan_id = record.get("fayda_fan_id")
