@@ -30,8 +30,10 @@ class Session:
         land_column = re.search(r"AND (\w*land_id) = :land_id", sql)
         if land_column:
             rows = [r for r in rows if r.get(land_column.group(1)) == params["land_id"]]
+        if ":land_id IN (cluster_land_id, land_id)" in sql:
+            rows = [r for r in rows if params["land_id"] in (r.get("cluster_land_id"), r.get("land_id"))]
         if "ORDER BY" in sql:
-            rows = sorted(rows, key=lambda r: r["columns"][0], reverse=True)
+            rows = sorted(rows, key=lambda r: r["columns"][0], reverse="DESC" in sql)
         found = [r["columns"] for r in rows]
         return SimpleNamespace(fetchone=lambda: found[0] if found else None, fetchall=lambda: found)
 
@@ -73,3 +75,31 @@ def test_a_clustered_sowing_is_compared_with_its_own_clusters_cultivation():
               "production_season": "SEASON_MEHER"}
     session = Session(g2p_intake_form_cultivation_clusters=WINDOWS)
     asyncio.run(sowing._validate_sowing_after_cultivation(record, session))
+
+
+def refused(check):
+    with pytest.raises(G2PRegistryException) as error:
+        asyncio.run(check)
+    return error.value.message
+
+
+@pytest.mark.parametrize(("status", "land", "sown_as"), [
+    ("CLUSTERED", "cluster_land_id", "land_id"),
+    ("INDEPENDENT", "land_id", "cluster_land_id"),
+])
+def test_a_changed_harvest_is_compared_with_a_sowing_of_the_land_in_either_column(status, land, sown_as):
+    record = {"cluster_status": [status], land: "L1", "harvest_date": "2026-05-01",
+              "link_internal_record_id": "crop-1"}
+    session = Session(g2p_register_sowings=[{sown_as: "L1", "columns": ("2026-06-01", None)}])
+    assert "must be after" in refused(harvest._validate_harvest_after_sowing(record, session))
+
+
+@pytest.mark.parametrize(("status", "land", "table"), [
+    ("CLUSTERED", "cluster_land_id", "g2p_register_cultivations"),
+    ("INDEPENDENT", "land_id", "g2p_register_cultivation_clusters"),
+])
+def test_a_changed_sowing_is_compared_with_the_other_kind_of_cultivation(status, land, table):
+    record = {"cluster_status": [status], land: "L1", "sowing_date": "2026-05-01",
+              "link_internal_record_id": "crop-1"}
+    session = Session(**{table: [{"land_id": "L1", "columns": ("2026-06-01", None)}]})
+    assert "cannot be earlier than" in refused(sowing._validate_sowing_after_cultivation(record, session))
