@@ -194,10 +194,11 @@ def test_committed_workbooks(form_id):
 
 def test_the_odk_land_id_is_plain_text_refusing_only_spaces():
     """Land ID has no format (UPID or Adjudication ID, as on the land certificate): ODK refuses
-    only an answer of spaces alone, as the server does."""
-    assert builder.LAND_ID_CONSTRAINT == "string-length(normalize-space(.)) > 0"
+    only an answer of spaces alone or longer than 50 characters, as the server does."""
+    assert builder.LAND_ID_CONSTRAINT == (
+        "string-length(normalize-space(.)) > 0 and string-length(normalize-space(.)) <= 50")
     assert "regex" not in builder.LAND_ID_CONSTRAINT
-    assert builder.LAND_ID_MESSAGE == "Enter the ID from the land certificate."
+    assert builder.LAND_ID_MESSAGE == "Enter the ID from the land certificate, at most 50 characters."
 
 
 @pytest.mark.parametrize("form_id", ("crop_sown_registry_plan", "crop_sown_registry_prep"))
