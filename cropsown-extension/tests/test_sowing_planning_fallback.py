@@ -44,7 +44,7 @@ PLAN = {"g2p_intake_form_plannings": [("L1", "CROP_TEFF", "SEASON_MEHER", "2026-
 def test_without_cultivation_the_sowing_date_is_checked_against_the_planned_date():
     with pytest.raises(G2PRegistryException) as error:
         sow_dates(PLAN, "2026-06-01")
-    assert "Planned Date (24/10/2018) in Planning for Land ID 'L1'" in error.value.message
+    assert "Planned Date (24/10/2018) in Planning for Land ID 'L1' and Crop 'Teff'." in error.value.message
     sow_dates(PLAN, "2026-07-15")  # on or after the planned date
     sow_dates({}, "2026-06-01")  # neither Cultivation nor Planning: nothing to check
 
@@ -52,6 +52,9 @@ def test_without_cultivation_the_sowing_date_is_checked_against_the_planned_date
 def test_cultivation_still_comes_first():
     rows = {**PLAN, "g2p_intake_form_cultivations": [("L1", "CROP_TEFF", "SEASON_MEHER", "2026-05-01", None)]}
     sow_dates(rows, "2026-06-01")  # after cultivation; the later planned date is not used
+    with pytest.raises(G2PRegistryException) as error:
+        sow_dates(rows, "2026-04-01")
+    assert "Cultivation Date (23/08/2018) for Land ID 'L1' and Crop 'Teff'." in error.value.message
 
 
 # Harvest date: Sowing first, then Cultivation, then Planning.

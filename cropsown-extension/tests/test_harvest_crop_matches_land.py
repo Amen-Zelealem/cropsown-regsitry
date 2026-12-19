@@ -58,8 +58,8 @@ SOWN = {
 
 def test_a_crop_not_sown_on_the_land_is_refused():
     assert refused(SOWN, "CROP_MAIZE") == (
-        "Crop 'CROP_MAIZE' is not recorded for Land ID 'L1' in Sowing. "
-        "Harvest a crop recorded for this land (CROP_TEFF, CROP_WHEAT), or check the Land ID.")
+        "Crop 'Maize' is not recorded for Land ID 'L1' in Sowing. "
+        "Harvest a crop recorded for this land (Teff, Wheat), or check the Land ID.")
 
 
 def test_a_changed_crop_with_a_date_before_sowing_is_refused():
@@ -70,16 +70,23 @@ def test_a_changed_crop_with_a_date_before_sowing_is_refused():
 def test_a_crop_sown_on_the_land_is_accepted_and_its_date_still_checked():
     harvest(SOWN, "CROP_WHEAT")
     # Sowing date 2026-07-01, quoted as the picker shows it
-    assert "must be after Sowing Date (24/10/2018)" in refused(SOWN, "CROP_TEFF", harvest_date="2026-06-15")
+    message = refused(SOWN, "CROP_TEFF", harvest_date="2026-06-15")
+    assert "must be after Sowing Date (24/10/2018)" in message
+    assert message.endswith("for Land ID 'L1' and Crop 'Teff'.")
 
 
 def test_without_sowing_the_crop_is_matched_against_cultivation_then_planning():
     rows = {"g2p_register_cultivations": SOWN["g2p_register_cultivations"],
             "g2p_register_plannings": [("L1", "CROP_BARLEY", "SEASON_MEHER", "2026-05-01")]}
-    assert "in Cultivation. Harvest a crop recorded for this land (CROP_TEFF)" in refused(rows, "CROP_BARLEY")
+    assert "in Cultivation. Harvest a crop recorded for this land (Teff)" in refused(rows, "CROP_BARLEY")
     harvest(rows, "CROP_TEFF")
     plan_only = {"g2p_intake_form_plannings": [("L1", "CROP_BARLEY", "SEASON_MEHER", "2026-05-01")]}
     assert "in Planning" in refused(plan_only, "CROP_TEFF")
+
+
+def test_the_date_message_without_sowing_names_the_crop():
+    rows = {"g2p_register_cultivations": SOWN["g2p_register_cultivations"]}
+    assert refused(rows, "CROP_TEFF", harvest_date="2026-05-15").endswith("for Land ID 'L1' and Crop 'Teff'.")
 
 
 def test_a_land_no_earlier_section_holds_is_not_refused():
