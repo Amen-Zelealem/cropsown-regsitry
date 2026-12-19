@@ -1196,7 +1196,7 @@ async def validate_sowing_against_cultivation(session, section_payload: list[dic
                 if sow_date and cult_date and sow_date < cult_date:
                     validation_error(
                         f"Sowing Date ({ethiopian_date_text(sow_date)}) cannot be earlier than "
-                        f"Cultivation Date ({ethiopian_date_text(cult_date)}) for Land ID '{land_id}' and Crop '{commodity}'."
+                        f"Cultivation Date ({ethiopian_date_text(cult_date)}) for Land ID '{land_id}' and Crop '{_crop_name(commodity)}'."
                     )
             else:
                 # No matching Cultivation: the matching Planning row's Planned date, if any.
@@ -1207,7 +1207,7 @@ async def validate_sowing_against_cultivation(session, section_payload: list[dic
                         if sow_date and plan_date and sow_date < plan_date:
                             validation_error(
                                 f"Sowing Date ({ethiopian_date_text(sow_date)}) cannot be earlier than "
-                                f"Planned Date ({ethiopian_date_text(plan_date)}) in Planning for Land ID '{land_id}' and Crop '{commodity}'."
+                                f"Planned Date ({ethiopian_date_text(plan_date)}) in Planning for Land ID '{land_id}' and Crop '{_crop_name(commodity)}'."
                             )
                         break
 
