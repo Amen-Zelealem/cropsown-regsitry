@@ -733,6 +733,14 @@
       {% if code not in dtype_codes %}{% set _ = dtype_codes.append(code) %}{% endif %}
     {% endfor %}
     {% set dtype_val = dtype_codes | join(',') %}
+    {#- Estimated damage is sent as typed, so the registry refuses a bad value with its own message;
+        never default it to a number. Only a trailing % is dropped (the registry stores a percentage
+        number); a blank is no value. -#}
+    {% set damage = inf.get('estimated_damage') %}
+    {% if damage is string %}
+      {% set damage = damage | trim %}
+      {% if damage[-1:] == '%' and damage[:-1] | trim %}{% set damage = damage[:-1] | trim %}{% endif %}
+    {% endif %}
     {
       "land_id": {{ (inf.get('infestation_land_info_id') or '') | trim | tojson }},
       "commodity": {{ (crop_val) | trim | tojson }},
@@ -741,7 +749,7 @@
       "cluster_name": {{ (inf.get('infestation_fpc_name') or inf.get('cluster_name') or '') | trim | tojson }},
       "infestation_type": {{ (itype_val) | trim | tojson }},
       "severity_level": {{ ((inf.get('security_level') or inf.get('severity_level') or '') | upper) | trim | tojson }},
-      "estimated_damage_pct": {{ (inf.get('estimated_damage') or 0) | float }},
+      "estimated_damage_pct": {{ (none if damage == '' else damage) | tojson }},
       "observation_date": {{ (inf.get('observation_date') or sub_dt) | trim | tojson }},
       "pest_type": {{ (po.get('pest_type') or '') | trim | tojson }},
       "pest_name": {{ (po.get('pest_name') or '') | trim | tojson }},

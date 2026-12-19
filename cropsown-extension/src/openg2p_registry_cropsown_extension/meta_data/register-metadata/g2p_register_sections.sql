@@ -3451,9 +3451,10 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-key": "estimated_damage_pct",
          "widget-type": "input",
          "column-group": "Damage metrics",
-         "widget-label": "Estimated crop damage (percent or hectares)",
+         "widget-label": "Estimated Crop Damage (%)",
          "widget-readonly": false,
-         "widget-data-path": "estimated_damage_pct"
+         "widget-data-path": "estimated_damage_pct",
+         "widget-data-placeholder": "A percentage from 0 to 100"
         }
        ],
        "widget-data-add-label": "add_infestation_line",

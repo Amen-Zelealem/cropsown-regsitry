@@ -24,23 +24,19 @@ def clean_season(season_val: str | None) -> str:
     return str(season_val).replace("CROP_SEASON_", "").strip().upper()
 
 
+def _bare_crop(code) -> str:
+    """A crop code or name upper-cased, "_" for spaces, without the CROP_ prefix."""
+    return "_".join(str(code or "").upper().replace("_", " ").split()).removeprefix("CROP_")
+
+
 def clean_commodity(comm_val: str | None) -> str:
-    if not comm_val:
-        return ""
-    return str(comm_val).replace("CROP_COMMODITY_", "").strip().upper()
+    """One form per crop: CROP_COMMODITY_TEFF, CROP_TEFF and teff are all TEFF."""
+    return _bare_crop(comm_val).removeprefix("COMMODITY_")
 
 
 def commodity_matches(comm1: str | None, comm2: str | None) -> bool:
-    if not comm1 or not comm2:
-        return False
-    c1 = clean_commodity(comm1)
-    c2 = clean_commodity(comm2)
-    if c1 == c2:
-        return True
-    # In case one is a name and other is code, or prefix variants
-    c1_raw = str(comm1).strip().upper()
-    c2_raw = str(comm2).strip().upper()
-    return c1_raw == c2_raw
+    crop = clean_commodity(comm1)
+    return bool(crop) and crop == clean_commodity(comm2)
 
 
 def season_matches(season1: str | None, season2: str | None) -> bool:
@@ -348,10 +344,10 @@ async def _land_rows(record: dict, session, section: str, columns: str, land_id:
 
 
 def _crop_name(code) -> str:
-    """The crop as a message names it, also for the lower-case web and ODK codes ("faba_bean")."""
-    from .plain_text import commodity_label
-    words = commodity_label(code).replace("_", " ")
-    return words[:1].upper() + words[1:]
+    """The crop's label from any code form ("PURSLANE", "CROP_PURSLANE", "purslane", "faba_bean")."""
+    from .plain_text import CODE, commodity_label
+    key = "CROP_" + _bare_crop(code)
+    return commodity_label(key) if CODE.match(key) else str(code or "").strip()
 
 
 async def validate_sown_crop_cultivated(record: dict, session) -> None:
@@ -412,7 +408,7 @@ async def validate_area_sown_within_crop_area(record: dict, session) -> None:
     if session is None:
         return
     from .domain_validation_utils import as_float
-    from .plain_text import area_text, commodity_label
+    from .plain_text import area_text
 
     sown = as_float(record.get("area_sown"))
     if sown is None:
@@ -421,7 +417,7 @@ async def validate_area_sown_within_crop_area(record: dict, session) -> None:
     limit = await _area_limit(record, session)
     if limit and sown > limit[0] + 1e-6:
         validation_error(
-            f"Area sown ({area_text(sown)} hectares) for {commodity_label(record.get('commodity'))} on Land ID "
+            f"Area sown ({area_text(sown)} hectares) for {_crop_name(record.get('commodity'))} on Land ID "
             f"'{land}' cannot be more than the {limit[1]} ({area_text(limit[0])} hectares) in {limit[2]}."
         )
 
@@ -515,7 +511,7 @@ async def validate_clustered_area_sown_per_land(records: list[dict], session) ->
     records one for that land and crop) or Total cultivated area (largest typed on the rows, else
     the earlier cluster's when "Is planning record created?" is Yes)."""
     from .domain_validation_utils import as_bool, as_float, is_blank
-    from .plain_text import area_text, commodity_label
+    from .plain_text import area_text
 
     by_land_season: dict[tuple[str, str], list[tuple[dict, str]]] = {}
     for record in records:
@@ -548,7 +544,7 @@ async def validate_clustered_area_sown_per_land(records: list[dict], session) ->
                 lead = "Total area sown, cluster" if len(crop_rows) > 1 else "Area sown, cluster"
                 season_part = f" ({season_text})" if season_text else ""
                 validation_error(
-                    f"{lead} ({area_text(crop_sown)} hectares) for {commodity_label(raw_crop)}{season_part} "
+                    f"{lead} ({area_text(crop_sown)} hectares) for {_crop_name(raw_crop)}{season_part} "
                     f"on Land ID (cluster) '{land_id}' cannot be more than the Actual crop area "
                     f"({area_text(cultivated)} hectares) in Cultivation."
                 )
@@ -571,7 +567,7 @@ async def validate_clustered_area_sown_per_land(records: list[dict], session) ->
                         total, where = found[0], f" in {SECTION_NAMES[found[1]]}"
                     break
         if total is not None and sown > Decimal(str(total)) + Decimal("1e-6"):
-            crops = sorted({commodity_label(r.get("commodity")) for r in rows
+            crops = sorted({_crop_name(r.get("commodity")) for r in rows
                             if r.get("commodity") and str(r.get("commodity")).strip()})
             if len(crops) == 1 and season_text:
                 scope = f" for {crops[0]} ({season_text})"

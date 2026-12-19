@@ -4,6 +4,7 @@ from datetime import date
 from openg2p_registry_core.services import G2PRegisterDomainService
 
 from .domain_validation_utils import as_float, parse_date, validation_error
+from .cropsown_intake_validation_service import commodity_matches
 
 _logger = logging.getLogger("g2p-register-domain-service")
 
@@ -86,8 +87,6 @@ class G2PRegisterDomainServiceInfestation(G2PRegisterDomainService):
             is_clustered = bool(record.get("cluster_name") and not record.get("commodity") and not record.get("crop_type_affected"))
 
         commodity = record.get("commodity") or record.get("crop_type_affected")
-        from .domain_validation_utils import get_attribute_variants
-        commodity_vars = get_attribute_variants(commodity, "CROP_COMMODITY") if commodity else []
 
         from sqlalchemy import text, select
         from ..models import G2PRegisterSowing
@@ -117,7 +116,7 @@ class G2PRegisterDomainServiceInfestation(G2PRegisterDomainService):
                 else:
                     for r in s_rows:
                         s_comm = r[0]
-                        if s_comm and any(v.upper() == str(s_comm).strip().upper() for v in commodity_vars):
+                        if s_comm and commodity_matches(commodity, s_comm):
                             sowing_found = True
                             sowing_date = r[1]
                             break
@@ -191,7 +190,7 @@ class G2PRegisterDomainServiceInfestation(G2PRegisterDomainService):
                         sowing_date = reg_sowings[0][1]
                     else:
                         for s_comm, s_date, s_cname in reg_sowings:
-                            if s_comm and any(v.upper() == str(s_comm).strip().upper() for v in commodity_vars):
+                            if s_comm and commodity_matches(commodity, s_comm):
                                 sowing_found = True
                                 sowing_date = s_date
                                 break

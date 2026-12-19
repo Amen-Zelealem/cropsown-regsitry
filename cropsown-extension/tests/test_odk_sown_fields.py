@@ -87,3 +87,33 @@ def test_one_infestation_type_is_stored_as_its_single_code():
     inc = render([{'land_info_id': 'L1'}], [{'infestation_land_info_id': 'L1', 'infestation_type_ids': 'weed',
                                              'weed_occurrence': {'weed_type': 'BROADLEAF'}}])['cs_infestation_details'][0]
     assert inc['infestation_type'] == 'INFT_WEED'
+
+
+def damage(typed):
+    incident = {'infestation_land_info_id': 'L1'}
+    if typed is not None:
+        incident['estimated_damage'] = typed
+    return render([{'land_info_id': 'L1'}], [incident])['cs_infestation_details'][0]['estimated_damage_pct']
+
+
+def registry_refusals(value):
+    pytest.importorskip('openg2p_registry_core')
+    rules = importlib.import_module(PACKAGE + '.register_domain.services.field_rules')
+    return [rules.explain(issue) for issue in rules.clean_records([{'estimated_damage_pct': value}])]
+
+
+@pytest.mark.parametrize(('typed', 'sent'), [
+    (20, 20), (0, 0), (12.5, 12.5), ('20', '20'), ('50%', '50'), (' 50 % ', '50'), (None, None), ('', None), ('  ', None),
+])
+def test_estimated_damage_is_sent_as_typed_without_the_percent_sign(typed, sent):
+    value = damage(typed)
+    assert value == sent
+    assert registry_refusals(value) == []
+
+
+@pytest.mark.parametrize('typed', ['0.5 ha', '20 percent', 'half', '%', '50%%', 'ha%', '1,5', 101, '101%', -1])
+def test_bad_estimated_damage_reaches_the_registry_which_refuses_it(typed):
+    value = damage(typed)
+    assert value not in (0, None, '')
+    [message] = registry_refusals(value)
+    assert message.startswith('Estimated damage pct: enter a number')

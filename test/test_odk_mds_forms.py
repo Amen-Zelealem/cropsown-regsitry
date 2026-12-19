@@ -194,10 +194,11 @@ def test_committed_workbooks(form_id):
 
 def test_the_odk_land_id_is_plain_text_refusing_only_spaces():
     """Land ID has no format (UPID or Adjudication ID, as on the land certificate): ODK refuses
-    only an answer of spaces alone, as the server does."""
-    assert builder.LAND_ID_CONSTRAINT == "string-length(normalize-space(.)) > 0"
+    only an answer of spaces alone or longer than 50 characters, as the server does."""
+    assert builder.LAND_ID_CONSTRAINT == (
+        "string-length(normalize-space(.)) > 0 and string-length(normalize-space(.)) <= 50")
     assert "regex" not in builder.LAND_ID_CONSTRAINT
-    assert builder.LAND_ID_MESSAGE == "Enter the ID from the land certificate."
+    assert builder.LAND_ID_MESSAGE == "Enter the ID from the land certificate, at most 50 characters."
 
 
 @pytest.mark.parametrize("form_id", ("crop_sown_registry_plan", "crop_sown_registry_prep"))
@@ -332,3 +333,27 @@ def test_cluster_status_reads_as_on_the_web_form(pack, tmp_path, form_id):
                  openpyxl.load_workbook(REPO / f"odk/forms/{form_id}.xlsx")):
         labels = [r["label"] for r in sheet(book, "survey") if (r["name"] or "").startswith("cluster_status")]
         assert labels and set(labels) == {"Cluster / non cluster status"}
+
+
+def check_damage_question(path):
+    [question] = [r for r in sheet(openpyxl.load_workbook(path), "survey") if r["name"] == "estimated_damage"]
+    # text, as first published: ODK Central refuses a version that changes the type of a field
+    assert (question["type"], question["appearance"]) == ("text", "numbers")
+    # the registry stores a percentage: field_rules.PERCENTAGE_FIELDS
+    pattern = re.fullmatch(r"regex\(\., '(\^.*\$)'\)", question["constraint"]).group(1)
+    for typed in ("0", "7", "20", "99", "99.99", "12.5", "0.5", "100", "100.0"):
+        assert re.search(pattern, typed), typed
+    for typed in ("50%", "0.5 ha", "20 percent", "half", "%", "1,5", "100.5", "101", "-1", "1e2", ".", "5."):
+        assert not re.search(pattern, typed), typed
+    assert question["label"] == "Estimated Crop Damage (%)"
+    assert "0 to 100" in question["hint"] and " ha" not in question["hint"]
+    assert "0 to 100" in question["constraint_message"]
+
+
+def test_estimated_damage_accepts_only_a_percentage_number(pack, tmp_path):
+    builder.build(pack, None, "test-version", builder.SOURCE, tmp_path / "forms", tmp_path / "media")
+    check_damage_question(tmp_path / "forms/crop_sown_registry_sown.xlsx")
+
+
+def test_the_committed_sowing_form_accepts_only_a_percentage_number():
+    check_damage_question(builder.FORMS / "crop_sown_registry_sown.xlsx")

@@ -8,6 +8,7 @@ from .calendar_utils import ethiopian_date_text
 from .domain_compute_utils import compute_harvest_yield, compute_ec_date
 
 from .domain_validation_utils import as_float, parse_date, validation_error, get_attribute_variants
+from .cropsown_intake_validation_service import commodity_matches
 
 _logger = logging.getLogger("g2p-register-domain-service")
 
@@ -180,8 +181,6 @@ class G2PRegisterDomainServiceHarvest(G2PRegisterDomainService):
         from sqlalchemy import text
 
         commodity = record.get("commodity")
-        from .domain_validation_utils import get_attribute_variants
-        commodity_vars = get_attribute_variants(commodity, "CROP_COMMODITY") if commodity else []
 
         raw_cs = record.get("cluster_status")
         if isinstance(raw_cs, (list, tuple, set)):
@@ -235,7 +234,7 @@ class G2PRegisterDomainServiceHarvest(G2PRegisterDomainService):
                 res = await session.execute(text(query), params)
                 for r in res.fetchall():
                     s_date, s_comm = r[0], r[1]
-                    if s_comm and any(v.upper() == str(s_comm).strip().upper() for v in commodity_vars):
+                    if s_comm and commodity_matches(commodity, s_comm):
                         prior_stage = "Sowing Date"
                         if s_date:
                             prior_date = parse_date(s_date)
@@ -310,23 +309,20 @@ class G2PRegisterDomainServiceHarvest(G2PRegisterDomainService):
                     master_ids.add(str(r_id))
 
         season_vars = get_attribute_variants(record.get("season"), "CROP_SEASON")
-        commodity_vars = get_attribute_variants(record.get("commodity"), "CROP_COMMODITY")
 
         if not prior_stage and master_ids:
-            query = "SELECT sowing_date FROM g2p_register_sowings WHERE link_internal_record_id = ANY(:m_ids) AND record_status = 'ACTIVE'"
+            query = "SELECT sowing_date, commodity FROM g2p_register_sowings WHERE link_internal_record_id = ANY(:m_ids) AND record_status = 'ACTIVE'"
             params = {"m_ids": list(master_ids)}
             if season_vars:
                 query += " AND season = ANY(:season_vars)"
                 params["season_vars"] = season_vars
-            if commodity_vars:
-                query += " AND commodity = ANY(:commodity_vars)"
-                params["commodity_vars"] = commodity_vars
             if land_id:
                 query += " AND land_id = :land_id"
                 params["land_id"] = land_id
             query += " ORDER BY sowing_date DESC"
             res = await session.execute(text(query), params)
-            for r in res.fetchall():
+            any_crop = not str(commodity or "").strip()
+            for r in (r for r in res.fetchall() if any_crop or commodity_matches(commodity, r[1])):
                 prior_stage = "Sowing Date"
                 if r[0]:
                     prior_date = parse_date(r[0])

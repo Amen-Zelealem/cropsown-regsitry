@@ -6,6 +6,7 @@ from openg2p_registry_core.services import G2PRegisterDomainService
 from .calendar_utils import ethiopian_date_text
 
 from .domain_validation_utils import as_float, parse_date, validation_error, get_attribute_variants
+from .cropsown_intake_validation_service import commodity_matches
 
 _logger = logging.getLogger("g2p-register-domain-service")
 
@@ -176,7 +177,6 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
         commodity = record.get("commodity")
         if not commodity or not str(commodity).strip():
             return
-        commodity_vars = get_attribute_variants(commodity, "CROP_COMMODITY")
 
         master_ids = set()
         if submission_id:
@@ -316,7 +316,7 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
                 res = await session.execute(text(query), params)
                 for r in res.fetchall():
                     c_date, c_comm = r[0], r[1]
-                    if c_comm and any(v.upper() == str(c_comm).strip().upper() for v in commodity_vars):
+                    if c_comm and commodity_matches(commodity, c_comm):
                         has_prior_record = True
                         if c_date:
                             prior_date = parse_date(c_date)
@@ -324,20 +324,17 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
                         break
 
             if not has_prior_record and master_ids:
-                query = "SELECT actual_cultivation_date FROM g2p_register_cultivations WHERE link_internal_record_id = ANY(:m_ids) AND record_status = 'ACTIVE'"
+                query = "SELECT actual_cultivation_date, commodity FROM g2p_register_cultivations WHERE link_internal_record_id = ANY(:m_ids) AND record_status = 'ACTIVE'"
                 params = {"m_ids": list(master_ids)}
                 if season_vars:
                     query += " AND season = ANY(:season_vars)"
                     params["season_vars"] = season_vars
-                if commodity_vars:
-                    query += " AND commodity = ANY(:commodity_vars)"
-                    params["commodity_vars"] = commodity_vars
                 if land_id:
                     query += " AND land_id = :land_id"
                     params["land_id"] = land_id
                 query += " ORDER BY actual_cultivation_date DESC"
                 res = await session.execute(text(query), params)
-                row = res.fetchone()
+                row = next((r for r in res.fetchall() if commodity_matches(commodity, r[1])), None)
                 if row:
                     has_prior_record = True
                     if row[0]:
