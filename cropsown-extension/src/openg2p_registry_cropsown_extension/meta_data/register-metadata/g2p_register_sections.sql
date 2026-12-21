@@ -5585,7 +5585,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-required": false,
        "widget-data-path": "fa120001-0000-4000-8000-000000000001.registration_date",
        "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
-       "widget-data-default": "today",
        "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_registration_date_min"}
       }
      ],

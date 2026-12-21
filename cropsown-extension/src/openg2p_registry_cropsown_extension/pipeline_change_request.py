@@ -15,6 +15,7 @@ a change request, has two gaps that this module closes for the Celery worker onl
 Remove it when the platform does both itself.
 """
 import logging
+from functools import partial
 
 _logger = logging.getLogger("cropsown-pipeline-change-request")
 
@@ -105,6 +106,54 @@ def protect_approval_facts() -> bool:
     return True
 
 
+async def _follow_profile_status(ingest_id: str, session_maker) -> None:
+    """After a profile notice's UPDATE change request is created in the Celery worker (where AWE is
+    configured), raise the companion change request on the record status section if the status changed."""
+    from openg2p_registry_core.models import (
+        IncomingClassifiedData,
+        IncomingRawDataPayload,
+        PipelineActionEnum,
+    )
+    from .farmer_reference.status import PROFILE_EVENT, create_status_request, follow_notice_status
+
+    try:
+        async with session_maker() as session:
+            classified = await session.get(IncomingClassifiedData, ingest_id)
+            if (not classified or not classified.change_request_id
+                    or classified.pipeline_action != PipelineActionEnum.UPDATE.value):
+                return
+            raw = await session.get(IncomingRawDataPayload, ingest_id)
+            body = (raw.raw_data_json if raw else None) or {}
+            notice = ((body.get("body") or {}).get("message") or {}).get("payload")
+            if not isinstance(notice, dict) or notice.get("event_type") != PROFILE_EVENT:
+                return
+            if await follow_notice_status(
+                session, notice, partial(create_status_request, source_partner_id=classified.partner_id)
+            ):
+                await session.commit()
+    except Exception:
+        _logger.exception("Farmer status from the profile notice was not applied for ingest_id=%s", ingest_id)
+
+
+def _install_profile_status_hook() -> bool:
+    """Wrap the Celery change-request worker so profile notices also trigger the status section CR."""
+    try:
+        from openg2p_registry_celery_worker.tasks import change_request_ingest_worker as worker
+    except ImportError:
+        return False
+    original = worker._process_change_request_ingest_async
+    if getattr(original, "_cropsown_profile_status_hook", False):
+        return True
+
+    async def wrapped(ingest_id: str) -> None:
+        await original(ingest_id)
+        await _follow_profile_status(ingest_id, worker._session_maker)
+
+    wrapped._cropsown_profile_status_hook = True
+    worker._process_change_request_ingest_async = wrapped
+    return True
+
+
 def install() -> bool:
     """The Celery worker: the section payload validator exists, and a pipeline change request is approved."""
     try:
@@ -118,4 +167,5 @@ def install() -> bool:
     if type(base.get_component()).__name__ != extension.__name__:
         _use_in_place_of(extension(), base)
         _logger.info("Pipeline change requests start their approval workflow")
+    _install_profile_status_hook()
     return True

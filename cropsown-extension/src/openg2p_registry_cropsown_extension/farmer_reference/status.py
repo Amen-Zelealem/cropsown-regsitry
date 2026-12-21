@@ -17,6 +17,8 @@ _logger = logging.getLogger("cropsown-farmer-status")
 
 STATUSES = ("ACTIVE", "INACTIVE")
 STATUS_SECTION_SUFFIX = "farmer_record_header"
+PROFILE_EVENT = "farmer-registry.farmer-profile.v1"
+INACTIVE_REASON = "Farmer inactive in the Farmer Registry"
 
 
 def notice_status(notice):
@@ -49,8 +51,9 @@ def _farmer_model():
 async def create_status_request(session, internal_record_id, status, *, source_partner_id):
     """The native change request on the record status section, started like a pipeline one so the
     section's approval policy decides."""
-    from openg2p_registry_core.models import (ChangeRequestSourceEnum, G2PRegisterDefinition, G2PRegisterSection,
-                                             G2PRegisterUITabSection)
+    from openg2p_registry_core.models import (ApprovalStatusEnum, ChangeRequestSourceEnum, G2PRegisterChangeRequest,
+                                             G2PRegisterChangeRequestPayload, G2PRegisterDefinition,
+                                             G2PRegisterSection, G2PRegisterUITabSection)
     from openg2p_registry_core.schemas import ChangePayload, ChangeRequestRequestPayload
     from openg2p_registry_core.services import G2PAweIntegrationService
     from openg2p_registry_core.services.change_request_payload_utils import domain_fields_from_change_payload
@@ -66,6 +69,16 @@ async def create_status_request(session, internal_record_id, status, *, source_p
     if len(bindings) != 1:
         raise RuntimeError("The Farmer record status section is not set up once")
     section, tab_id = bindings[0]
+    pending = (await session.execute(select(G2PRegisterChangeRequestPayload.change_payload).join(
+        G2PRegisterChangeRequest,
+        G2PRegisterChangeRequest.change_request_id == G2PRegisterChangeRequestPayload.change_request_id).where(
+            G2PRegisterChangeRequest.internal_record_id == internal_record_id,
+            G2PRegisterChangeRequest.section_id == section.section_id,
+            G2PRegisterChangeRequest.approval_status == ApprovalStatusEnum.PENDING.value))).scalars().all()
+    if any(isinstance(item, dict) and item.get("record_status") == status
+           for payload in pending for item in (payload or [])):
+        _logger.info("Farmer %s: pending status change to %s already exists", internal_record_id, status)
+        return
     change = ChangePayload(record_status=status, internal_record_id=internal_record_id, edit_action="UPDATE")
     request = ChangeRequestRequestPayload(
         register_id=definition.register_id, register_mnemonic="Farmer", tab_id=tab_id,
