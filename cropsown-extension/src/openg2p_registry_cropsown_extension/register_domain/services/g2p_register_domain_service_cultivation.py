@@ -207,36 +207,6 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
     def _validate_actual_cultivation_date(self, record: dict) -> None:
         pass
 
-    # Retired: the Actual cultivation date may be earlier than the Planned date in Planning.
-    # Only the retired check above used these two methods; kept commented for reference.
-    # async def _validate_date_after_planning(self, record: dict, session) -> None:
-    #     cult_date = parse_date(record.get("actual_cultivation_date"))
-    #     if cult_date is None:
-    #         return
-
-
-
-    #     if not commodity or not str(commodity).strip():
-    #         return None
-
-    #     from .domain_validation_utils import get_attribute_variants
-    #     comm_variants = get_attribute_variants(commodity, "CROP_COMMODITY")
-
-    #     from sqlalchemy import text
-
-
-
-    #     crop_year = record.get("crop_year")
-    #     prod_season = record.get("production_season")
-
-
-
-
-
-    #     return None
-
-    #     return None
-
     async def _validate_date_in_season_enhanced(self, record: dict, field: str, session) -> None:
         value = parse_date(record.get(field))
         if value is None:
