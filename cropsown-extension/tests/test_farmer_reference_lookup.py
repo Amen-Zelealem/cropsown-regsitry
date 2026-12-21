@@ -72,7 +72,8 @@ def criteria(request):
 
 
 def consent(request):
-    return jwt.decode(criteria(request)["authorize"]["consent_jws"], options={"verify_signature": False})
+    token = criteria(request)["authorize"]["consent_jws"]
+    return json.loads(jwt.api_jws.PyJWS().decode(token, CROP_KEY.public_key(), algorithms=["RS256"]))
 
 
 def test_a_farmer_id_is_searched_as_an_expression_on_the_farmer_id():
@@ -170,6 +171,15 @@ def test_an_answer_signed_by_another_key_is_refused():
         verify(key=other)
     with pytest.raises(FarmerReferenceError, match="SIGNATURE_INVALID"):
         verify(kid="someone-else")
+
+
+def test_an_answer_without_signature_bytes_is_refused():
+    client = lookup()
+    request = client.build_request(FARMER)
+    body = answer(request, [record()])
+    body["signature"] = body["signature"].rsplit(".", 1)[0] + "."
+    with pytest.raises(FarmerReferenceError, match="SIGNATURE_INVALID"):
+        client.verify_response(body, request, FARMER, None)
 
 
 def test_an_answer_changed_after_signing_is_refused():

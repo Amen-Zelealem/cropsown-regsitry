@@ -88,8 +88,8 @@ ingest: the farmer's next stage is not submitted before it is in the register.
 
 Network: requests cross the public ingress (staff IAM, Keycloak) and the
 staff API; a connection error, a timeout or a gateway status (502, 503, 504)
-is retried with backoff. INTAKE_SEED_VERIFY_TLS=false (an explicit opt-out the chart must set; certificates are checked by default)
-skips certificate checks. The chart's INTAKE_SEED_MAX_HOUSEHOLDS and KEYCLOAK_*
+is retried with backoff. TLS verifies certificates and hostnames. The chart's
+INTAKE_SEED_MAX_HOUSEHOLDS and KEYCLOAK_*
 settings are not used: the pack decides what is loaded and Keycloak is never
 called directly.
 """
@@ -264,11 +264,8 @@ def plan(people: list[dict], crops: list[dict], year: int,
 
 
 def tls_context() -> ssl.SSLContext:
-    """Certificates are checked unless INTAKE_SEED_VERIFY_TLS is false."""
     context = ssl.create_default_context()
-    if os.environ.get("INTAKE_SEED_VERIFY_TLS", "true").strip().lower() == "false":
-        context.check_hostname = False
-        context.verify_mode = ssl.CERT_NONE
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     return context
 
 

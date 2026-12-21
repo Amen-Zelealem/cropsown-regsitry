@@ -182,6 +182,7 @@ def read_client_secret(admin: dict) -> str:
     with open(f"{SA_DIR}/token") as handle:
         sa_token = handle.read().strip()
     context = ssl.create_default_context(cafile=f"{SA_DIR}/ca.crt")
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     url = f"https://kubernetes.default.svc/api/v1/namespaces/{ref['namespace']}/secrets/{ref['name']}"
     status, payload = http("GET", url, token=sa_token, context=context, timeout=20)
     if status != 200:
