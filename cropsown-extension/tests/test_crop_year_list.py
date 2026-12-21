@@ -20,6 +20,7 @@ from seed_rows import sections, widgets
 REPO = Path(__file__).resolve().parents[2]
 FORMS = ("plan", "prep", "sown", "harvest")
 OPEN_YEARS = {"2025", "2026", "2027"}
+YEAR_LABELS = {"2025": "2018 E.C.", "2026": "2019 E.C.", "2027": "2020 E.C."}
 SEASON_SECTIONS = ("cropsown_intake_season_section_01", "cropsown_common_intake_season_section_01",
                    "cropsown_cropsown_record_section_01")
 
@@ -33,10 +34,11 @@ def test_every_crop_year_input_reads_the_list():
     found = crop_year_widgets()
     assert {section_id for section_id, _ in found} == set(SEASON_SECTIONS)
     inputs = [w for _, w in found if w["widget-type"] == "input"]
-    assert len(inputs) == 2
+    assert len(inputs) == 3
     for widget in inputs:
         assert widget["widget"] == "select"
         assert widget["widget-data-source"]["params"]["attribute_id"] == "CROP_YEAR"
+        assert widget["widget-data-source"]["labelKey"] == "value_display"
         assert widget["widget-data-source"]["valueKey"] == "value_code"
 
 
@@ -45,9 +47,14 @@ def test_the_year_is_required_where_it_is_entered():
     assert len(entered) == 2 and all(w["widget-required"] is True for w in entered)
 
 
-def test_the_record_view_shows_the_stored_year_as_it_was_saved():
+def test_the_record_view_shows_the_crop_year_label_read_only():
     shown = [w for section_id, w in crop_year_widgets() if section_id == "cropsown_cropsown_record_section_01"]
-    assert [w["widget"] for w in shown] == ["display"]
+    assert len(shown) == 1
+    widget = shown[0]
+    assert widget["widget"] == "select" and widget["widget-readonly"] is True
+    assert widget["widget-data-source"]["params"]["attribute_id"] == "CROP_YEAR"
+    assert widget["widget-data-source"]["labelKey"] == "value_display"
+    assert widget["widget-data-source"]["valueKey"] == "value_code"
 
 
 def test_a_blank_year_is_refused_by_the_required_widget():
@@ -109,7 +116,8 @@ def test_the_odk_forms_offer_the_open_years(form):
     assert len(crop_year) == 1
     assert crop_year[0]["type"] == "select_one crop_year" and crop_year[0]["required"] == "yes"
     assert not crop_year[0].get("constraint")
-    assert {row["name"] for row in rows("choices") if row.get("list_name") == "crop_year"} == OPEN_YEARS
+    year_choices = {row["name"]: row["label"] for row in rows("choices") if row.get("list_name") == "crop_year"}
+    assert year_choices == YEAR_LABELS
     forms = {f["form_id"]: f for f in json.loads(
         (REPO / "odk/forms/manifest.json").read_text(encoding="utf-8"))["forms"]}
     assert forms[f"crop_sown_registry_{form}"]["master_data_lists"]["crop_year"] == "CROP_YEAR"

@@ -97,6 +97,7 @@ SELECT
     NULLIF(TRIM(cs.status), '')                             AS status,
     NULLIF(TRIM(cs.lifecycle_stage), '')                    AS lifecycle_stage,
     NULLIF(TRIM(cs.crop_year), '')                          AS crop_year,
+    COALESCE(NULLIF(TRIM(cy.value_display), ''), NULLIF(TRIM(cs.crop_year), '')) AS crop_year_name,
     NULLIF(TRIM(cs.production_season), '')                  AS production_season,
     COALESCE(NULLIF(TRIM(ps.value_display), ''), NULLIF(TRIM(cs.production_season), '')) AS production_season_name,
     cs.created_at::date                                     AS registration_date,
@@ -112,6 +113,7 @@ SELECT
     NULLIF(regexp_replace(TRIM(cs.woreda), '^[A-Za-z]+[-_]', ''), '') AS woreda_code,
     NULLIF(regexp_replace(TRIM(cs.kebele), '^[A-Za-z]+[-_]', ''), '') AS kebele_code
 FROM g2p_register_crop_sowns cs
+LEFT JOIN cs_rpt_attribute_labels cy ON cy.value_id = cs.crop_year
 LEFT JOIN cs_rpt_attribute_labels ps ON ps.value_id = cs.production_season
 LEFT JOIN cs_rpt_attribute_labels gr ON gr.value_id = cs.region
 LEFT JOIN cs_rpt_attribute_labels gz ON gz.value_id = cs.zone

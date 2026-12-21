@@ -68,6 +68,12 @@ class PlanHarvestViewsTests(unittest.TestCase):
         for table in VIEWS.values():
             self.assertIn("'" + table + "'", hook)
 
+    def test_crop_sown_view_carries_crop_year_display_label(self):
+        body = view_sql("cs_rpt_crop_sown")
+        self.assertIn("AS crop_year,", body)
+        self.assertIn("AS crop_year_name,", body)
+        self.assertIn("LEFT JOIN cs_rpt_attribute_labels cy ON cy.value_id = cs.crop_year", body)
+
     def test_the_block_does_not_touch_the_sowing_view(self):
         block = SQL[SQL.index("DROP MATERIALIZED VIEW IF EXISTS cs_rpt_planning"):]
         self.assertNotIn("cs_rpt_sowing", re.sub(r"--[^\n]*", "", block))

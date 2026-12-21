@@ -789,13 +789,22 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-data-path": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.functional_record_id"
       },
       {
-       "widget": "display",
+       "widget": "select",
        "widget-id": "crop_year",
-       "widget-type": "display",
+       "widget-type": "input",
        "widget-label": "Crop year",
        "widget-readonly": true,
        "widget-required": false,
-       "widget-data-path": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.crop_year"
+       "widget-data-path": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.crop_year",
+       "widget-data-source": {
+        "type": "api",
+        "method": "POST",
+        "params": {"page_size": 50, "attribute_id": "CROP_YEAR"},
+        "service": "attributes",
+        "endpoint": "values",
+        "labelKey": "value_display",
+        "valueKey": "value_code"
+       }
       },
       {
        "widget": "select",
