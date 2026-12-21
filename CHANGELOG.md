@@ -9,6 +9,8 @@ the git log and the pull requests.
 ### Removed
 
 - Staff-role approver rules: approvals name `alex.carter` then `nina.patel`, plus `admin`, as OpenG2P's reference setup names users.
+- The read-only Latitude and Longitude under Kebele in Crop location: the map's own Latitude and Longitude set the
+  same values, so the section showed them twice.
 
 ### Fixed
 

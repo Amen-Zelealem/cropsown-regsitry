@@ -33,8 +33,13 @@ def test_location_section_labels():
     location = sections()["cropsown_cropsown_location_section_03"]
     assert location["section-title"] == "Crop location"
     labels = {w["widget-id"]: w["widget-label"] for w in widgets(location)}
-    assert labels == {"cropsown_geo_hierarchy": "Location", "latitude": "Latitude",
-                      "longitude": "Longitude", "cropsown_geo_point": "Map location"}
+    # Latitude and longitude are entered once, under the map (oan-geo-point writes the
+    # same columns); no second, read-only copy under the Kebele.
+    assert labels == {"cropsown_geo_hierarchy": "Location", "cropsown_geo_point": "Map location"}
+    paths = {w["widget-id"]: w["widget-data-path"] for w in widgets(location)}
+    point = paths["cropsown_geo_point"]
+    assert point["latitude"].endswith(".latitude") and point["longitude"].endswith(".longitude")
+    assert point["location"] == paths["cropsown_geo_hierarchy"]["value"]
 
 
 def test_no_label_carries_a_hint_and_paths_stay_on_the_register():

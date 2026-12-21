@@ -725,24 +725,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         "levelsEndpoint": "get-all-g2p-geo-levels",
         "valuesEndpoint": "geo-level-values"
        }
-      },
-      {
-       "widget": "text",
-       "widget-id": "latitude",
-       "widget-type": "input",
-       "widget-label": "Latitude",
-       "widget-readonly": true,
-       "widget-required": false,
-       "widget-data-path": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.latitude"
-      },
-      {
-       "widget": "text",
-       "widget-id": "longitude",
-       "widget-type": "input",
-       "widget-label": "Longitude",
-       "widget-readonly": true,
-       "widget-required": false,
-       "widget-data-path": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.longitude"
       }
      ],
      "panel-id": "vertical_panel_cs_address_1",
