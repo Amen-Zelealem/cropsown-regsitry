@@ -40,6 +40,9 @@ def test_the_answer_fills_the_farmer_sections():
     assert sections["cs_farmer_personal"][0]["first_name_amh"] == "አበበ"
     assert sections["cs_farmer_socio_economic"][0]["income_sources"] == ["crop", "livestock"]
     assert sections["cs_farmer_location"][0]["geo_lowest_level_value_id"] == "ET14010101"
+    with_reg_date = render({**REFERENCE, "registration_date": "2019-04-12"})["cs_farmer_identity"][0]
+    assert with_reg_date["registration_date"] == "2019-04-12"
+    assert "registration_date" not in identity
 
 
 def test_the_identity_section_carries_the_marital_status_code():
