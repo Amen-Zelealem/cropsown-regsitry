@@ -478,7 +478,7 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
             "functional_record_id",
             "farmer_name",
             "farmer_id",
-            "fayda_fan_id",
+            "fayda_fan_id", "fayda_fin",
             "status",
             "crop_year",
             "production_season",
