@@ -14,7 +14,7 @@ from .domain_validation_utils import validation_error
 _logger = logging.getLogger("g2p-register-domain-service-farmer")
 
 _SEARCH_FIELDS = [
-    "functional_record_id", "farmer_id", "fayda_fan_id", "fayda_fin", "farmer_name",
+    "functional_record_id", "farmer_id", "fayda_fan_id", "farmer_name",
     "first_name", "middle_name", "last_name", "mobile_number", "status",
     "region", "zone", "woreda", "kebele",
 ]

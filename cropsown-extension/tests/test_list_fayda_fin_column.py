@@ -1,19 +1,20 @@
-"""Crop Sown register list: a "Fayda FIN ID" column right after "Fayda FAN ID", so a row shows
-its FAN in one column and its FIN in the other."""
+"""Crop Sown register list: show Fayda FAN ID only; Fayda FIN must not appear in search results."""
 import json
 
 from seed_rows import rows
 
 
-def test_the_fin_column_follows_the_fan_column_of_the_crop_sown_list():
+def test_the_crop_sown_list_shows_fan_and_excludes_fin():
     (register,) = [r["register_id"] for r in rows("g2p_register_definitions") if r["register_mnemonic"] == "CropSown"]
     (schema,) = [r for r in rows("g2p_register_schemas") if r["register_id"] == register]
     columns = sorted(json.loads(schema["search_result_schema"]), key=lambda c: c["order"])
+    assert [c["order"] for c in columns] == list(range(1, len(columns) + 1))
     names = [c["field_name"] for c in columns]
-    assert names[names.index("fayda_fan_id") + 1] == "fayda_fin" and names.count("fayda_fin") == 1
-    assert columns[names.index("fayda_fin")]["display_label"] == "Fayda FIN ID"
+    assert "fayda_fan_id" in names
+    assert "fayda_fin" not in names
+    assert columns[names.index("fayda_fan_id")]["display_label"] == "Fayda FAN ID"
 
 
-def test_every_language_has_a_header_for_the_column():
+def test_every_language_has_a_header_for_the_fan_column():
     for row in rows("registry_languages"):
-        assert json.loads(row["domain_translation"]).get("fayda_fin"), row["language_code"]
+        assert json.loads(row["domain_translation"]).get("fayda_fan_id"), row["language_code"]
