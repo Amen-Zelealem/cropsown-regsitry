@@ -443,6 +443,10 @@ async def run_record_cross_validation(check, record: dict, session) -> None:
     try:
         async with intake_session() as own_session:
             await check(enriched, own_session)
+        if enriched is not record:
+            # The check ran on a copy (it carries the submission id): what it filled in
+            # belongs to the record the platform goes on to save.
+            record.update({key: value for key, value in enriched.items() if key != "submission_id"})
     except G2PRegistryException:
         raise
     except Exception:

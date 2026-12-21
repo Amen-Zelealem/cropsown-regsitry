@@ -54,12 +54,12 @@ def test_yes_without_a_matching_planning_row_is_refused():
     assert "No planning record found for Land ID '12'" in error.value.message
 
 
-PLANNING = {"land_area": 2.25, "ownership_type": "OWNED", "region": "ET04", "zone": "ET0404",
+PLANNING = {"commodity": "CROP_MAIZE", "season": "SEASON_MEHER", "land_area": 2.25, "ownership_type": "OWNED", "region": "ET04", "zone": "ET0404",
             "crop_category": "CEREALS", "water_source": "RAIN", "start_gc": "2026-06-01", "latitude": None}
 
 
 def test_yes_fills_the_empty_land_and_crop_details_from_the_planning_row():
-    record = {"is_planning_record_created": True, "land_id": "121", "submission_id": "sub-1"}
+    record = {"is_planning_record_created": True, "land_id": "121", "submission_id": "sub-1", "commodity": "CROP_MAIZE"}
     check(record, Session(intake=True, planning=PLANNING))
     assert record["land_area"] == 2.25 and record["ownership_type"] == "OWNED"
     assert (record["region"], record["zone"]) == ("ET04", "ET0404")

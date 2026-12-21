@@ -43,10 +43,6 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
             validate_mobile_number(record.get("supervisor_mobile_number"), "Supervisor mobile number")
             if not str(record.get("land_id") or "").strip():
                 validation_error("Land ID is required in Cultivation / land preparation.")
-            if not str(record.get("season") or "").strip():
-                validation_error("Season is required in Cultivation / land preparation.")
-            if not str(record.get("commodity") or "").strip():
-                validation_error("Crop is required in Cultivation / land preparation.")
             # The map can hand back numbers; the columns hold text, as in Planning.
             for key in ("latitude", "longitude", "crop_latitude", "crop_longitude"):
                 if isinstance(record.get(key), (int, float)) and not isinstance(record.get(key), bool):
@@ -55,6 +51,11 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
             # and season) must have the Land ID. No: the land details are entered here.
             from .domain_validation_utils import run_record_cross_validation
             await run_record_cross_validation(self._validate_planning_record_exists, record, session)
+            # Season and Crop come from that Planning row when the row leaves them empty.
+            if not str(record.get("season") or "").strip():
+                validation_error("Season is required in Cultivation / land preparation.")
+            if not str(record.get("commodity") or "").strip():
+                validation_error("Crop is required in Cultivation / land preparation.")
             # The Total land area is the one Planning holds for this Land ID.
             from .cropsown_intake_validation_service import validate_land_total_unchanged
             await run_record_cross_validation(
@@ -157,7 +158,7 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
 
         from .cropsown_intake_validation_service import get_master_records_for_submission
 
-        columns = ", ".join(PLANNING_PREFILL)
+        columns = ", ".join(PLANNING_PREFILL) + ", COUNT(*) OVER () AS match_count"
         order = "ORDER BY (commodity = :commodity) DESC NULLS LAST"
         params = {"land": land_id, "commodity": str(record.get("commodity") or "").strip()}
         record_ids: list[str] = []

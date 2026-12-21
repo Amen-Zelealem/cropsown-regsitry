@@ -1677,8 +1677,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-group": "Season details",
          "widget-label": "Season",
          "widget-readonly": false,
-         "widget-required": true,
          "widget-data-path": "season",
+         "widget-data-options": {"action": "require", "condition": {"field": "is_planning_record_created", "value": false, "operator": "equals"}},
          "widget-data-source": {
           "type": "api",
           "method": "POST",
@@ -1716,8 +1716,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-group": "Crop details",
          "widget-label": "Crop",
          "widget-readonly": false,
-         "widget-required": true,
          "widget-data-path": "commodity",
+         "widget-data-options": {"action": "require", "condition": {"field": "is_planning_record_created", "value": false, "operator": "equals"}},
          "widget-data-source": {
           "type": "api",
           "method": "POST",

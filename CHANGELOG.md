@@ -14,6 +14,11 @@ the git log and the pull requests.
 
 ### Fixed
 
+- A Cultivation row that names its Planning row by Land ID now keeps what the Planning row fills in when the staff
+  portal saves it (the fill was made on a copy of the row and lost): Season, Crop, Total land area, location and the
+  crop's details. Season and Crop are asked for only when there is no Planning row to fill them. The crop's own
+  details come only from a Planning row of the same crop, and a land planned with several crops does not get a Crop
+  chosen for it, so a Cultivation row may differ from Planning.
 - When an earlier stage holds a Land ID more than once, the Total land area compared is that of the most
   recently approved record. A change request that names only the row it edits is now compared too.
 - Cultivation, Sowing and Harvest rows (web, ODK, file import, change requests) are refused when their Total land
