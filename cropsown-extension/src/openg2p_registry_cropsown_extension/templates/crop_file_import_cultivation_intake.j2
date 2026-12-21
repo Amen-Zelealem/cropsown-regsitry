@@ -25,7 +25,7 @@
 {% set fayda_id = cell.get('fayda_id', '') | replace(' ', '') %}
 {% if not (fayda_id.isdigit() and fayda_id | length in [12, 16]) %}{{ fail('column fayda_id must be a 16-digit FAN or a 12-digit FIN, got ' ~ fayda_id) }}{% endif %}
 {% set crop_year = cell.get('crop_year', '') %}
-{% if not (crop_year.isdigit() and crop_year | length == 4) %}{{ fail('column crop_year must be a four-digit year, got ' ~ crop_year) }}{% endif %}
+{% if not (crop_year.isdigit() and crop_year | length == 4) %}{{ fail('Crop year must be a four-digit year. Received ' ~ crop_year) }}{% endif %}
 {% set production_season = cell.get('production_season', '') %}
 {% if not production_season %}{{ fail('column production_season is required') }}{% endif %}
 

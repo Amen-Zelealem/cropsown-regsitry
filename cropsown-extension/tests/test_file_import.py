@@ -321,7 +321,7 @@ def test_sowing_and_harvest_cluster_status_are_lists_and_headers_ignore_case():
 
 @pytest.mark.parametrize('form,change,message', [
     ('planning', {'fayda_id': '12345'}, 'column fayda_id'),
-    ('planning', {'crop_year': '26'}, 'column crop_year'),
+    ('planning', {'crop_year': '26'}, 'Crop year must be a four-digit year'),
     ('planning', {'production_season': ''}, 'column production_season'),
     ('planning', {'land_area': 'many'}, 'column land_area must be a number'),
     ('planning', {'planned_labor': 'x'}, 'column planned_labor must be a whole number'),

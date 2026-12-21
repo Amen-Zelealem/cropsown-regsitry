@@ -13,9 +13,11 @@ import importlib, sys
 sys.modules['openg2p_registry_extensions'] = importlib.import_module('{PACKAGE}')
 importlib.import_module('{PACKAGE}.intake_worker')
 from openg2p_registry_core.services import G2PChangeRequestSectionPayloadService
+from openg2p_registry_core.services.g2p_attribute_value_validator import G2PAttributeValueValidator
 from openg2p_registry_core.services.g2p_change_request_worker_service import G2PChangeRequestWorkerService
 assert type(G2PChangeRequestWorkerService.get_component()).__name__ == 'PipelineChangeRequestWorkerService'
 assert G2PChangeRequestSectionPayloadService.get_component() is not None
+assert G2PAttributeValueValidator.get_component().cropsown_messages
 """
 
 
