@@ -14,6 +14,7 @@ a change request, has two gaps that this module closes for the Celery worker onl
 
 Remove it when the platform does both itself.
 """
+import importlib
 import logging
 from functools import partial
 
@@ -109,11 +110,7 @@ def protect_approval_facts() -> bool:
 async def _follow_profile_status(ingest_id: str, session_maker) -> None:
     """After a profile notice's UPDATE change request is created in the Celery worker (where AWE is
     configured), raise the companion change request on the record status section if the status changed."""
-    from openg2p_registry_core.models import (
-        IncomingClassifiedData,
-        IncomingRawDataPayload,
-        PipelineActionEnum,
-    )
+    from openg2p_registry_core.models import IncomingClassifiedData, IncomingRawDataPayload, PipelineActionEnum
     from .farmer_reference.status import PROFILE_EVENT, create_status_request, follow_notice_status
 
     try:
@@ -138,10 +135,13 @@ async def _follow_profile_status(ingest_id: str, session_maker) -> None:
 def _install_profile_status_hook() -> bool:
     """Wrap the Celery change-request worker so profile notices also trigger the status section CR."""
     try:
-        from openg2p_registry_celery_worker.tasks import change_request_ingest_worker as worker
+        worker = importlib.import_module("openg2p_registry_celery_worker.tasks.change_request_ingest_worker")
     except ImportError:
         return False
-    original = worker._process_change_request_ingest_async
+    original = getattr(worker, "_process_change_request_ingest_async", None)
+    if not callable(original) or not hasattr(worker, "_session_maker"):
+        _logger.error("Profile status hook skipped: %s lacks expected worker targets", worker)
+        return False
     if getattr(original, "_cropsown_profile_status_hook", False):
         return True
 

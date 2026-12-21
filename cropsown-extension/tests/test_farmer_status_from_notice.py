@@ -197,9 +197,14 @@ class WorkerProfileStatusHookTests(unittest.IsolatedAsyncioTestCase):
             _process_change_request_ingest_async=original,
             _session_maker=lambda: None,
         )
+        # Mirror openg2p_registry_celery_worker/tasks/__init__.py:1, which shadows the submodule with the task object.
+        tasks_pkg = _fake_module(
+            "openg2p_registry_celery_worker.tasks",
+            change_request_ingest_worker=SimpleNamespace(name="change_request_ingest_worker"),
+        )
         with mock.patch.dict(sys.modules, {
             "openg2p_registry_celery_worker": _fake_module("openg2p_registry_celery_worker"),
-            "openg2p_registry_celery_worker.tasks": _fake_module("openg2p_registry_celery_worker.tasks"),
+            "openg2p_registry_celery_worker.tasks": tasks_pkg,
             "openg2p_registry_celery_worker.tasks.change_request_ingest_worker": worker_mod,
         }), mock.patch.object(pipeline_change_request, "_follow_profile_status", mock.AsyncMock()) as follow:
             self.assertTrue(pipeline_change_request._install_profile_status_hook())
@@ -209,6 +214,26 @@ class WorkerProfileStatusHookTests(unittest.IsolatedAsyncioTestCase):
             await worker_mod._process_change_request_ingest_async("ing-42")
         self.assertEqual(calls, ["ing-42"])
         follow.assert_awaited_once_with("ing-42", worker_mod._session_maker)
+
+    def test_missing_worker_hook_target_logs_error_and_does_not_crash(self):
+        from openg2p_registry_cropsown_extension import pipeline_change_request
+
+        for attrs in (
+            {"_session_maker": lambda: None},
+            {"_process_change_request_ingest_async": lambda ingest_id: None},
+        ):
+            worker_mod = _fake_module("openg2p_registry_celery_worker.tasks.change_request_ingest_worker", **attrs)
+            tasks_pkg = _fake_module(
+                "openg2p_registry_celery_worker.tasks",
+                change_request_ingest_worker=SimpleNamespace(name="change_request_ingest_worker"),
+            )
+            with mock.patch.dict(sys.modules, {
+                "openg2p_registry_celery_worker": _fake_module("openg2p_registry_celery_worker"),
+                "openg2p_registry_celery_worker.tasks": tasks_pkg,
+                "openg2p_registry_celery_worker.tasks.change_request_ingest_worker": worker_mod,
+            }), self.assertLogs("cropsown-pipeline-change-request", level="ERROR") as logs:
+                self.assertFalse(pipeline_change_request._install_profile_status_hook())
+            self.assertTrue(any("Profile status hook skipped" in line for line in logs.output))
 
 
 class FarmerStatusApprovalAndDateTests(unittest.IsolatedAsyncioTestCase):
