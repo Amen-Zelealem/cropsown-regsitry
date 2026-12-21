@@ -158,6 +158,8 @@ registry:
       NOTIFICATION_PROVIDER_URL: ''
       KEYCLOAK_BASE_URL: '{{ tpl .Values.global.keycloakBaseUrl $ }}'
       REGISTRY_CORE_VALIDATE_ATTRIBUTE_VALUES: 'true'
+      # Celery loads its settings before the core attribute validator is imported.
+      REGISTRY_CELERY_WORKERS_VALIDATE_ATTRIBUTE_VALUES: 'true'
   celeryBeat:
     # Gate the producer on the same Redis broker that Celery uses.
     initContainers: |

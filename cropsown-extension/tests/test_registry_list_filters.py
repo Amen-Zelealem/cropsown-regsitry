@@ -44,6 +44,16 @@ def test_the_season_filter_offers_the_codes_the_records_hold():
     assert not any(o["value"].startswith("CROP_SEASON_") for o in season["options_source"])
 
 
+def test_the_crop_year_filter_shows_ethiopian_years_for_gregorian_values():
+    year = next(e for e in schemas()["CropSown"] if e["field_name"] == "crop_year")
+    assert year["filter_type"] == "dropdown"
+    assert {o["value"]: o["label"] for o in year["options_source"]} == {
+        "2025": "2018 E.C.",
+        "2026": "2019 E.C.",
+        "2027": "2020 E.C.",
+    }
+
+
 def test_status_and_location_filters_on_real_columns():
     columns = {"CropSown": model_columns(PKG / "register_domain/models/crop_sown.py"),
                "Farmer": model_columns(PKG / "register_domain/models/farmer.py")}

@@ -55,12 +55,6 @@ class G2PRegisterDomainServiceInfestation(G2PRegisterDomainService):
             validate_alphabetical_name(record.get("farmer_name"), "Farmer name")
             self._validate_observation_date(record)
             self._validate_estimated_damage(record)
-            # Not used in the current workflow: an infestation does not need a saved Sowing
-            # record (an ODK submission carries its Sowing in the same message, which is not
-            # saved yet when the infestation is checked), and its date is not compared with
-            # the Sowing date. Kept commented out for reference.
-            # from .domain_validation_utils import run_record_cross_validation
-            # await run_record_cross_validation(self._validate_infestation_after_sowing, record, session)
 
     async def _validate_infestation_after_sowing(self, record: dict, session) -> None:
         land_id = str(record.get("land_id") or "").strip()

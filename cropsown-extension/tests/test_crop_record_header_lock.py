@@ -160,7 +160,8 @@ def test_approval_rejects_a_changed_crop_sown_id_year_or_season(item, fails):
 
 def test_the_crop_record_section_shows_the_three_fields_as_not_editable():
     found = {w["widget-id"]: w for w in widgets(sections()["cropsown_cropsown_record_section_01"]) if "widget-id" in w}
-    for key in ("functional_record_id", "crop_year", "farmer_id", "fayda_fan_id"):
+    for key in ("functional_record_id", "farmer_id", "fayda_fan_id"):
         assert found[key]["widget"] == "display", key
+    assert found["crop_year"]["widget-readonly"] is True
     assert found["production_season"]["widget-readonly"] is True
     assert translations()["intake_record_id"] == "ID"

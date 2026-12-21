@@ -164,5 +164,5 @@ def test_the_celery_worker_installs_the_crop_intake_service():
     imports = {alias.asname or alias.name: node.module for node in tree.body
                if isinstance(node, ast.ImportFrom) for alias in node.names}
     assert imports.get("install", "").endswith("register_domain.services.crop_intake_service")
-    assert calls == ["install", "install_pipeline_change_request"]
+    assert calls == ["install", "install_attribute_messages", "install_pipeline_change_request"]
     assert "openg2p_registry_extensions.intake_worker" in (PACKAGE.parents[2] / "docker/celery/Dockerfile").read_text()
