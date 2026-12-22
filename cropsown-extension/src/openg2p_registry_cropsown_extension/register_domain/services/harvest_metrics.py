@@ -165,22 +165,3 @@ async def refresh_after_change(session, record_id) -> None:
             await refresh_harvest_metrics(session, crop_record_id)
     except Exception:
         _logger.exception("Harvest figures not recalculated for record %s", record_id)
-
-
-async def backfill(session) -> tuple[int, int]:
-    """Recalculate every crop record that has an active harvest row."""
-    from sqlalchemy import text
-
-    result = await session.execute(
-        text(
-            "SELECT DISTINCT link_internal_record_id FROM g2p_register_harvests "
-            "WHERE record_status = 'ACTIVE' AND link_internal_record_id IS NOT NULL"
-        )
-    )
-    records = [row[0] for row in result.fetchall()]
-    changed = 0
-    for crop_record_id in records:
-        changed += await refresh_harvest_metrics(session, crop_record_id)
-    return len(records), changed
-
-

@@ -16,9 +16,6 @@ from openg2p_registry_cropsown_extension.register_domain.services import (  # no
 from openg2p_registry_cropsown_extension.register_domain.services.g2p_register_domain_service_harvest import (  # noqa: E402
     G2PRegisterDomainServiceHarvest,
 )
-from openg2p_registry_cropsown_extension.register_domain.services.g2p_register_domain_service_infestation import (  # noqa: E402
-    G2PRegisterDomainServiceInfestation,
-)
 from openg2p_registry_cropsown_extension.register_domain.services.g2p_register_domain_service_sowing import (  # noqa: E402
     G2PRegisterDomainServiceSowing,
 )
@@ -190,14 +187,6 @@ def test_the_service_lookups_skip_another_crop(prefix, extra):
     lookup(G2PRegisterDomainServiceHarvest, "_validate_harvest_after_sowing",
            Registry({f"{prefix}sowings": [("2026-07-01", "maize")]}), "CROP_TEFF",
            harvest_date="2026-06-15", **extra)
-
-
-@pytest.mark.parametrize("infested, sown", BOTH_WAYS)
-def test_infestation_service_finds_the_intake_sowing_row_in_either_form(infested, sown):
-    # A match in this intake ends the search: the registered records are not read.
-    session = Registry({"g2p_intake_form_sowings": [(sown, "2026-07-01", None)]})
-    lookup(G2PRegisterDomainServiceInfestation, "_validate_infestation_after_sowing", session, infested)
-    assert len(session.statements) == 1
 
 
 @pytest.mark.parametrize("harvested, earlier", BOTH_WAYS)

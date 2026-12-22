@@ -80,7 +80,6 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
 
             compute_season_parts(record)
             await self._validate_date_in_season_enhanced(record, "actual_cultivation_date", session)
-            self._validate_actual_cultivation_date(record)
             self._validate_actual_crop_area(record)
             from .domain_validation_utils import validate_season_window
             validate_season_window(record)
@@ -204,9 +203,6 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
                     "Duplicate commodity entries for the same season and land are not allowed"
                 )
             seen.add(key)
-
-    def _validate_actual_cultivation_date(self, record: dict) -> None:
-        pass
 
     async def _validate_date_in_season_enhanced(self, record: dict, field: str, session) -> None:
         value = parse_date(record.get(field))

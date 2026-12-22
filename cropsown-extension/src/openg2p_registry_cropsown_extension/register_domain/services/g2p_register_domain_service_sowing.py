@@ -48,7 +48,6 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
                     )
 
 
-            self._validate_sowing_date(record)
             self._validate_area_sown(record)
             # Same row: Total land area shows only when "Is planning record created?" is No;
             # a Clustered row always shows Total cultivated area.
@@ -421,10 +420,6 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
                     return parse_date(row[0]) if row[0] else start, parse_date(row[1]) if row[1] else end
 
         return start, end
-
-    def _validate_sowing_date(self, record: dict) -> None:
-        # A future sowing date is allowed; field_rules checks it is a real date, on every channel.
-        return
 
     def _validate_area_sown(self, record: dict) -> None:
         area_sown = as_float(record.get("area_sown"))

@@ -46,7 +46,6 @@ def test_the_sowing_date_comparison_and_sowing_requirement_are_off():
     live = [line for line in code.splitlines() if not line.strip().startswith("#")]
     assert not any("must be after" in line and "Sowing date" in line for line in live)
     assert not any("No sowing record found" in line for line in live)  # no saved Sowing is required either
-    assert not any("run_record_cross_validation(self._validate_infestation_after_sowing" in line for line in live)
 
 
 def test_no_web_date_picker_stops_these_dates_at_today():

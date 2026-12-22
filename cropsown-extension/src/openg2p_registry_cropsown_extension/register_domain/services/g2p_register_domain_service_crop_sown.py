@@ -23,17 +23,6 @@ CROP_SOWN_REGISTER_ID = "6b06a95a-9a6c-5a33-a33d-c1625716c59c"
 # Farmer ids are issued by the farmer registry as FR- followed by 10 digits.
 _FARMER_ID_PATTERN = re.compile(r"^FR-[0-9]{10}$")
 
-_SECTION_LIFECYCLE_STAGE_MAP = {
-    "cs_planning_details": "PLANNING_APPROVED",
-    "cs_cluster_details": "PLANNING_APPROVED",
-    "cs_cultivation_details": "CULTIVATION_APPROVED",
-    "cs_cultivation_cluster_details": "CULTIVATION_APPROVED",
-    "cs_sowing_details": "SOWING_APPROVED",
-    "cs_production_details": "SOWING_APPROVED",
-    "cs_infestation_details": "SOWING_APPROVED",
-    "cs_harvest_details": "HARVESTING_APPROVED",
-}
-
 # The record header section (record_status_header.sql): the one section whose
 # change request sets record_status and record_status_reason.
 RECORD_STATUS_SECTIONS = frozenset({"cropsown_record_header"})
@@ -722,17 +711,6 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
 
         from sqlalchemy import text
 
-        # Load pending CR payloads if available
-        cr_payload_items = []
-        try:
-            from openg2p_registry_core.services.g2p_register_change_request_service import G2PRegisterChangeRequestService
-            cr_service = G2PRegisterChangeRequestService.get_component() or G2PRegisterChangeRequestService()
-            payload_obj = await cr_service._get_change_request_payload(change_request.change_request_id, session)
-            if payload_obj and payload_obj.change_payload:
-                cr_payload_items = payload_obj.change_payload
-        except Exception as e:
-            _logger.debug("Failed loading CR payload in _check_section_dates_validity: %s", e)
-
         # Cultivation check
         res_c = await session.execute(
             text("SELECT land_id, actual_cultivation_date, start_gc, end_gc, season, commodity, actual_crop_area FROM g2p_register_cultivations WHERE link_internal_record_id = :rec_id AND record_status = 'ACTIVE'"),
@@ -751,12 +729,6 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
             }
             for row in res_c.fetchall()
         ]
-        if change_request.section_id == 'cropsown_cultivation_details_section_01' and cr_payload_items:
-            for item in cr_payload_items:
-                if isinstance(item, dict):
-                    rec = dict(item)
-                    rec["link_internal_record_id"] = rec_id
-                    c_records.append(rec)
         if c_records:
             await G2PRegisterDomainServiceCultivation().validate_domain_attributes(c_records, session=session)
 
@@ -778,12 +750,6 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
             }
             for row in res_s.fetchall()
         ]
-        if change_request.section_id == 'cropsown_sowing_details_section_01' and cr_payload_items:
-            for item in cr_payload_items:
-                if isinstance(item, dict):
-                    rec = dict(item)
-                    rec["link_internal_record_id"] = rec_id
-                    s_records.append(rec)
         if s_records:
             await G2PRegisterDomainServiceSowing().validate_domain_attributes(s_records, session=session)
 
@@ -805,12 +771,6 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
             }
             for row in res_h.fetchall()
         ]
-        if change_request.section_id == 'cropsown_harvest_details_section_01' and cr_payload_items:
-            for item in cr_payload_items:
-                if isinstance(item, dict):
-                    rec = dict(item)
-                    rec["link_internal_record_id"] = rec_id
-                    h_records.append(rec)
         if h_records:
             await G2PRegisterDomainServiceHarvest().validate_domain_attributes(h_records, session=session)
 
@@ -1038,7 +998,7 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
 
     # ── Lifecycle ───────────────────────────────────────────────────────────
     # AWE owns the approval decision. `post_approve` runs once a change request
-    # is approved and updates the lifecycle_stage on the root record.
+    # is approved and links the farmer and recomputes the Ethiopian dates.
 
     async def post_approve(self, change_request: G2PRegisterChangeRequest, session: AsyncSession):
         from ..models import G2PRegisterCropSown
@@ -1051,29 +1011,5 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
             return
 
         await self._link_local_farmer(record, session)
-        section_mnemonic = await self._resolve_section_mnemonic(change_request, session)
-        new_stage = _SECTION_LIFECYCLE_STAGE_MAP.get(section_mnemonic)
-        if new_stage:
-            record.lifecycle_stage = new_stage
-        else:
-            _logger.warning(
-                "crop sown %s: section %s approved but has no lifecycle_stage mapping — "
-                "lifecycle_stage unchanged (%s)",
-                record.internal_record_id, section_mnemonic, record.lifecycle_stage,
-            )
         record.rejection_reason = None
         await self._recompute_ec_dates_across_sections(change_request, session)
-        _logger.info(
-            "crop sown %s: section %s approved, lifecycle_stage -> %s",
-            record.internal_record_id, section_mnemonic, record.lifecycle_stage,
-        )
-
-    async def _resolve_section_mnemonic(
-        self, change_request: G2PRegisterChangeRequest, session: AsyncSession
-    ) -> str:
-        from openg2p_registry_core.models import G2PRegisterSection
-
-        if not change_request.section_id:
-            return ""
-        section = await session.get(G2PRegisterSection, change_request.section_id)
-        return getattr(section, "section_mnemonic", "") or ""
