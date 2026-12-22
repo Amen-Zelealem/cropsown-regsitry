@@ -142,6 +142,11 @@ registry:
       repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/cropsown-registry/celery
       tag: develop-88@sha256:dab5d392746d1580402a1ff02c61af7ed8e2dcfd317bcae166705d81e4cf625b
     envVars:
+      # The worker's task modules each run their own event loop but share pooled database connections, and a
+      # connection only works on the loop that opened it: 0 replaces it at every use. The pool then logs
+      # "Exception terminating connection" often; that is expected. Remove when the platform no longer pools
+      # connections across its task loops.
+      REGISTRY_CELERY_WORKERS_DB_POOL_RECYCLE: '0'
       REGISTRY_CELERY_WORKERS_MASTER_DATA_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
       CELERY_OPTS: worker -Q registry_worker_queue --concurrency=8 --loglevel=info
       REGISTRY_CELERY_WORKERS_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
