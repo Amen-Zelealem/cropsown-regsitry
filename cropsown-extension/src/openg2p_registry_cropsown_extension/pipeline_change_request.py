@@ -166,8 +166,8 @@ async def _follow_profile_status(ingest_id: str, session_maker) -> None:
                 session, notice, partial(create_status_request, source_partner_id=classified.partner_id)
             ):
                 await session.commit()
-    except Exception:
-        _logger.exception("Farmer status from the profile notice was not applied for ingest_id=%s", ingest_id)
+    except Exception as error:
+        _logger.error("Farmer status from the profile notice was not applied for ingest_id=%s: %s", ingest_id, type(error).__name__)
 
 
 async def _handle_status_only_profile_update(ingest_id: str, session_maker, mark_failure=None) -> bool:
@@ -222,16 +222,16 @@ async def _handle_status_only_profile_update(ingest_id: str, session_maker, mark
     except Exception as error:
         _logger.error("Status-only profile update failed for ingest_id %s: %s", ingest_id, type(error).__name__)
         if callable(mark_failure):
-            await mark_failure(ingest_id, str(error), session_maker)
-        raise
+            await mark_failure(ingest_id, type(error).__name__, session_maker)
+        raise RuntimeError(f"Status-only profile update failed: {type(error).__name__}") from None
     if created_id:
         try:
             from openg2p_registry_core.helpers.notification import NotificationHelper, NotificationWorkflow
             async with session_maker() as session:
                 await NotificationHelper.dispatch_change_request_notification(
                     created_id, NotificationWorkflow.CHANGE_REQUEST_CREATED, session)
-        except Exception:
-            _logger.exception("Notification failed for status change request %s", created_id)
+        except Exception as error:
+            _logger.error("Notification failed for status change request %s: %s", created_id, type(error).__name__)
     return True
 
 

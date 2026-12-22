@@ -178,7 +178,7 @@
 {% set fan_check = (fayda_id or '') | string | replace(' ', '') %}
 {% if fan_check and not (fan_check.isascii() and fan_check.isdigit() and fan_check | length == 16) %}{{ refuse('Fayda Alias Number (FAN) must be 16 digits') }}{% endif %}
 {% if not (farmer_id_check or fan_check) %}{{ refuse('Enter either the Farmer ID or the Fayda Alias Number (FAN)') }}{% endif %}
-{% set sub_date = d.get('__system', {}).get('submissionDate', '2026-01-01') %}
+{% set sub_date = d.get('__system', {}).get('submissionDate') or '' %}
 {% set crop_year = production_season_info.get('crop_year') or farmer_id.get('crop_year') or farmer_plot.get('crop_year') or '' %}
 {% if not crop_year | string | trim %}{{ refuse('Crop year is required') }}{% endif %}
 {% set sub_dt = sub_date.split('T')[0] %}
@@ -266,8 +266,7 @@
     {% set sp = p.get('survey_personnel') if p.get('survey_personnel') else p %}
     {% set raw_ps = (p.get('season_details', {}).get('season_id') or p.get('season_id') or season_val) | lower %}
     {% set p_season = season_map.get(raw_ps, raw_ps | upper) %}
-    {% set raw_plan_dt = cd.get('collected_gc') or '' %}
-    {% set plan_dt = p.get('start_gc') if (raw_plan_dt > sub_dt and p.get('start_gc')) else raw_plan_dt %}
+    {% set plan_dt = cd.get('collected_gc') or '' %}
     {#- ODK asks "Is plot registered?" (is_plot_registered): yes stores is_plot_not_registered false. -#}
     {% set is_plot_unreg = ('false' if p.get('is_plot_registered') == 'yes' else 'true') if p.get('is_plot_registered') else yes_no(p.get('is_plot_not_registered')) %}
     {% set raw_p_cat = (p.get('land_category') or p.get('plot_category') or '') | lower %}
@@ -474,8 +473,8 @@
       {% endif %}
     {% endfor %}
     {% set prep_methods_str = prep_methods_clean | join(',') %}
-    {% set raw_cult_dt = cd.get('collected_gc') or '' %}
-    {% set cult_dt = p.get('start_gc') if (raw_cult_dt > sub_dt and p.get('start_gc')) else (sub_dt if raw_cult_dt > sub_dt else raw_cult_dt) %}
+    {% set cult_dt = cd.get('collected_gc') or '' %}
+    {% if sub_dt and cult_dt > sub_dt %}{{ refuse('Actual cultivation date cannot be in the future') }}{% endif %}
     {#- ODK asks "Is plot registered?" (is_plot_registered): yes stores is_plot_not_registered false. -#}
     {% set is_plot_unreg = ('false' if p.get('is_plot_registered') == 'yes' else 'true') if p.get('is_plot_registered') else yes_no(p.get('is_plot_not_registered')) %}
     {#- "Is planning record created?": yes keeps only Land ID and land area (the land is in
@@ -851,20 +850,11 @@
     {% set raw_stored = ih_info.get('independent_qty_stored') if ih_info.get('independent_qty_stored') is not none else ih_info.get('qty_stored') %}
     {% set raw_sold = ih_info.get('independent_qty_sold') if ih_info.get('independent_qty_sold') is not none else ih_info.get('qty_sold') %}
     {% set h_qty = (raw_qty | float) if raw_qty not in [none, ''] else none %}
-    {% set loss_pct = ([[raw_loss | float, 0.0] | max, 100.0] | min) if raw_loss not in [none, ''] else none %}
+    {% set loss_pct = (raw_loss | float) if raw_loss not in [none, ''] else none %}
+    {% if loss_pct is not none and not 0 <= loss_pct <= 100 %}{{ refuse('Post-harvest loss (%) must be between 0 and 100') }}{% endif %}
     {% set s_qty = (raw_stored | float) if raw_stored not in [none, ''] else none %}
     {% set sold_qty = (raw_sold | float) if raw_sold not in [none, ''] else none %}
-    {% if h_qty is not none and h_qty > 0 and (s_qty or 0.0) + (sold_qty or 0.0) > h_qty %}
-      {% if (s_qty or 0.0) <= h_qty %}
-        {% set sold_qty = h_qty - (s_qty or 0.0) %}
-      {% else %}
-        {% set s_qty = h_qty %}
-        {% set sold_qty = 0.0 if sold_qty is not none else none %}
-      {% endif %}
-    {% elif h_qty is not none and h_qty <= 0 %}
-      {% set s_qty = 0.0 if s_qty is not none else none %}
-      {% set sold_qty = 0.0 if sold_qty is not none else none %}
-    {% endif %}
+    {% if h_qty is not none and h_qty >= 0 and (s_qty or 0.0) + (sold_qty or 0.0) > h_qty + 0.000001 %}{{ refuse('Quantity stored plus quantity sold must not be more than the quantity harvested') }}{% endif %}
     {% set cl_maturity = ((cl_info.get('crop_maturity_status') or cl_info.get('cluster_crop_maturity_status') or '') | upper) if has_cl else '' %}
     {% set cl_date = (cl_info.get('harvest_date') or cl_info.get('cluster_harvest_date') or '') if has_cl else '' %}
     {% set cl_area = cl_info.get('area_harvested') if cl_info.get('area_harvested') is not none else cl_info.get('cluster_area_harvested') %}

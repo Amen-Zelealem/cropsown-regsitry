@@ -105,3 +105,39 @@ def test_a_blank_required_answer_is_refused(name, row, message):
 @pytest.mark.parametrize('name', ['sowing_details', 'harvesting'])
 def test_a_clustered_row_is_not_asked_the_independent_answers(name):
     stage(name, {'cluster_status_ids': 'clustered'})
+
+
+def cultivated(date):
+    return stage('cult_land_prep', {'land_info_id': 'L1', 'start_gc': '2026-06-01', 'crop_details': {'collected_gc': date}})
+
+
+def test_an_entered_date_is_kept_and_a_future_cultivation_date_is_refused():
+    assert cultivated('2026-11-11')['cs_cultivation_details'][0]['actual_cultivation_date'] == '2026-11-11'
+    with pytest.raises(Exception, match='^Actual cultivation date cannot be in the future$'):
+        cultivated('2026-11-12')
+    plan = stage('planning', {'land_info_id': 'L1', 'start_gc': '2026-06-01', 'crop_details': {'collected_gc': '2027-01-05'}})
+    assert plan['cs_planning_details'][0]['planned_date'] == '2027-01-05'
+
+
+def harvest_with(**answers):
+    row = independent(independent_harvest_date='2026-11-01', independent_qty_harvested=0.3, **answers)
+    return stage('harvesting', row)['cs_harvest_details'][0]
+
+
+@pytest.mark.parametrize('answers', [{}, {'independent_qty_stored': 0.1, 'independent_qty_sold': 0.2},
+                                     {'independent_post_harvest_loss_pct': 100, 'independent_qty_sold': 0.3}])
+def test_harvest_answers_that_fit_are_kept_as_entered(answers):
+    row = harvest_with(**answers)
+    assert all(row[name.removeprefix('independent_')] == value for name, value in answers.items())
+
+
+@pytest.mark.parametrize('answers,message', [
+    ({'independent_post_harvest_loss_pct': 101}, r'Post-harvest loss \(%\) must be between 0 and 100'),
+    ({'independent_post_harvest_loss_pct': -1}, r'Post-harvest loss \(%\) must be between 0 and 100'),
+    ({'independent_qty_stored': 1}, 'Quantity stored plus quantity sold must not be more than the quantity harvested'),
+    ({'independent_qty_stored': 0.2, 'independent_qty_sold': 0.2},
+     'Quantity stored plus quantity sold must not be more than the quantity harvested'),
+])
+def test_harvest_answers_that_do_not_fit_are_refused(answers, message):
+    with pytest.raises(Exception, match=f'^{message}$'):
+        harvest_with(**answers)

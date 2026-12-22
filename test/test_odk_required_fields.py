@@ -172,7 +172,7 @@ CALCULATED = {"start_month": "06", "start_day": "01", "end_month": "11", "end_da
 def submission(form_id, without=(), answers=None):
     """A submission answering the required questions only, nested as ODK Central sends it."""
     given = {**ANSWERS, **(answers or {})}
-    root = {"__system": {"submissionDate": "2026-05-01T00:00:00Z"}}
+    root = {"__system": {"submissionDate": "2026-11-30T00:00:00Z"}}
     stack = [root]
     for row in survey(form_id):
         kind = (row["type"] or "").split()[0]

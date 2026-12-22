@@ -1,6 +1,7 @@
 """A Farmer's status follows the Farmer Registry's profile notice (record status section)."""
 import asyncio
 import sys
+import traceback
 import types
 import unittest
 from datetime import date, datetime
@@ -209,7 +210,7 @@ class StatusPolicyTests(unittest.TestCase):
 class WorkerProfileStatusHookTests(unittest.IsolatedAsyncioTestCase):
     """Profile notices processed by the Celery worker create the companion status change request."""
 
-    async def _run_hook(self, classified, raw_payload):
+    async def _run_hook(self, classified, raw_payload, error=None):
         from openg2p_registry_cropsown_extension import pipeline_change_request
 
         class Session:
@@ -243,7 +244,7 @@ class WorkerProfileStatusHookTests(unittest.IsolatedAsyncioTestCase):
             PipelineActionEnum=Action,
         )
         with mock.patch.dict(sys.modules, {"openg2p_registry_core.models": core_models}), \
-                mock.patch.object(status, "follow_notice_status", mock.AsyncMock(return_value=True)) as follow, \
+                mock.patch.object(status, "follow_notice_status", mock.AsyncMock(return_value=True, side_effect=error)) as follow, \
                 mock.patch.object(status, "create_status_request", mock.AsyncMock()) as create:
             await pipeline_change_request._follow_profile_status("ing-1", lambda: session)
         return follow, create, session.committed
@@ -258,6 +259,17 @@ class WorkerProfileStatusHookTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(committed)
         self.assertEqual(follow.await_args.args[1]["farmer_reference"]["record_status"], "INACTIVE")
         self.assertEqual(follow.await_args.args[2].keywords["source_partner_id"], "Crop_sown_partner_internal")
+
+    async def test_a_failed_status_request_logs_the_error_type_and_no_field_value(self):
+        from openg2p_registry_cropsown_extension import pipeline_change_request
+
+        classified = SimpleNamespace(change_request_id="cr-1", pipeline_action="UPDATE", partner_id="p")
+        raw = SimpleNamespace(raw_data_json={"body": {"message": {"payload": notice("INACTIVE")}}})
+        with self.assertLogs(pipeline_change_request._logger, level="ERROR") as logs:
+            await self._run_hook(classified, raw, error=RuntimeError(f"Abebe {FARMER}"))
+        self.assertIn("ing-1: RuntimeError", logs.output[0])
+        self.assertNotIn("Abebe", "\n".join(logs.output))
+        self.assertNotIn("Traceback", "\n".join(logs.output))
 
     async def test_non_update_or_other_events_are_ignored(self):
         for classified, raw_json in (
@@ -562,7 +574,7 @@ class WorkerProfileStatusHookTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(notifications, [])
             self.assertEqual(classified.ingestion_status, expected_status)
             self.assertEqual(classified.ingestion_number_of_attempts, expected_attempts)
-            self.assertEqual(classified.ingestion_latest_error_code, "workflow down")
+            self.assertEqual(classified.ingestion_latest_error_code, "RuntimeError")
             self.assertIsNotNone(classified.ingestion_date_time)
 
     async def test_status_only_failure_logs_the_error_type_and_no_field_value(self):
@@ -574,10 +586,12 @@ class WorkerProfileStatusHookTests(unittest.IsolatedAsyncioTestCase):
         )
         transformed = {"functional_record_id": FARMER, "farmer_id": FARMER, "first_name": "Abebe"}
         with self.assertLogs(pipeline_change_request._logger, level="ERROR") as logs:
-            await self._run_status_only_worker(
+            *_, classified, _, _, raised = await self._run_status_only_worker(
                 farmer_row, transformed, notice("INACTIVE"), workflow_error=RuntimeError(f"Abebe {FARMER}"),
             )
-        text = "\n".join(logs.output)
+        # What a traceback of the raised error would print, and what is stored on the incoming record.
+        shown = "".join(traceback.format_exception(raised))
+        text = "\n".join([*logs.output, shown, classified.ingestion_latest_error_code])
         self.assertIn("ing-99: RuntimeError", text)
         self.assertNotIn("Abebe", text)
         self.assertNotIn(FARMER, text)
