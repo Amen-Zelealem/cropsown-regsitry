@@ -292,6 +292,7 @@ def test_planning_row_maps_columns_to_the_sections_of_the_form():
     assert 'cs_cropsown_location' not in result  # the Address comes from the Farmer Registry
     location = result['crop_farmer_lookup'][0]
     assert location['geo_lowest_level_value_id'] == 'ET0404'
+    assert (location['latitude'], location['longitude']) == ('9.0', '38.7')
     assert [h['level_value_id'] for h in location['geo_code_hierarchy_json']['hierarchy']] == ['ET04', 'ET0404']
     assert 'cs_cluster_details' not in result
 
@@ -616,3 +617,16 @@ def test_the_departments_coordinate_pair_is_kept_unchanged(form, pair):
     row = {**BASE, 'land_id': 'L1', 'commodity': 'CROP_TEFF', pair[0]: '-12.3456789', pair[1]: '-123.4567891'}
     text = json.dumps(render(form, row))
     assert '"-12.3456789"' in text and '"-123.4567891"' in text
+
+
+@pytest.mark.parametrize('form', ['planning', 'cultivation', 'sowing', 'harvesting'])
+def test_a_refused_row_shows_the_sentence_as_written(form):
+    with pytest.raises(UndefinedError) as refused:
+        render(form, {**BASE, 'land_id': 'L1', 'latitude': '95'})
+    assert str(refused.value) == 'column latitude must be between -90 and 90 degrees, got 95'
+
+
+def test_a_planning_location_without_administrative_units_reaches_the_record():
+    result = render('planning', {**BASE, 'land_id': 'L1', 'latitude': '9.0', 'longitude': '38.7'})
+    lookup = result['crop_farmer_lookup'][0]
+    assert (lookup['latitude'], lookup['longitude']) == ('9.0', '38.7')

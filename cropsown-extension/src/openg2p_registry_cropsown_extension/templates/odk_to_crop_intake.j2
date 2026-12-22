@@ -21,6 +21,11 @@
 {%- endmacro %}
 {#- A Yes/No answer as JSON: true, false or null. -#}
 {% macro yes_no(value) -%}{{ 'true' if value == 'yes' else ('false' if value == 'no' else 'null') }}{%- endmacro %}
+{#- A blank answer is no value: the registry never gets a made-up number, date or choice. 0 stays 0. -#}
+{% macro num(value) -%}{{ (value | float) if value not in [none, ''] else 'null' }}{%- endmacro %}
+{% macro whole(value) -%}{{ (value | int) if value not in [none, ''] else 'null' }}{%- endmacro %}
+{#- The Plan and Preparation forms calculate 0 hectares for a blank timad answer. -#}
+{% macro hectares(row) -%}{{ num(none if row.get('cluster_area_timad') in [none, ''] and row.get('cluster_area_hectare') in [0, '0'] else row.get('cluster_area_hectare')) }}{%- endmacro %}
 {#- A Region / Zone / Woreda / Kebele answer as the Master Data geo unit id. Since
     openg2p-data #97 the kebele ids are Gen1's own codes (10101888001, 140101101001,
     01010496_pula_new), so a kebele code is kept as given. Only the two older shapes of a
@@ -171,7 +176,8 @@
 {% set farmer_id_check = (farmer_id_val or '') | string | trim | upper %}
 {% if farmer_id_check and not (farmer_id_check.startswith('FR-') and farmer_id_check[3:].isdigit() and farmer_id_check.isascii() and farmer_id_check | length == 13) %}{{ refuse('Farmer ID must be FR- plus 10 digits') }}{% endif %}
 {% set sub_date = d.get('__system', {}).get('submissionDate', '2026-01-01') %}
-{% set crop_year = production_season_info.get('crop_year') or farmer_id.get('crop_year') or farmer_plot.get('crop_year') or sub_date.split('-')[0] %}
+{% set crop_year = production_season_info.get('crop_year') or farmer_id.get('crop_year') or farmer_plot.get('crop_year') or '' %}
+{% if not crop_year | string | trim %}{{ refuse('Crop year is required') }}{% endif %}
 {% set sub_dt = sub_date.split('T')[0] %}
 
 {% set raw_reg = (address_info.get('region_display_id') or farmer_id.get('region_display_id') or '') | lower %}
@@ -200,7 +206,8 @@
 {% if is_plan %}
   {% set plan_list = d.get('planning', []) %}
   {% set first_plan = plan_list[0] if plan_list | length > 0 else {} %}
-  {% set raw_s = (production_season_info.get('production_season') or farmer_id.get('production_season') or first_plan.get('season_details', {}).get('season_id') or first_plan.get('season_id') or 'belg') | lower %}
+  {% set raw_s = (production_season_info.get('production_season') or farmer_id.get('production_season') or first_plan.get('season_details', {}).get('season_id') or first_plan.get('season_id') or '') | lower %}
+  {% if not raw_s | trim %}{{ refuse('Production season is required') }}{% endif %}
   {% set season_val = season_map.get(raw_s, raw_s | upper) %}
   {% set raw_lat = address_info.get('latitude') or farmer_id.get('latitude') %}
   {% set raw_lon = address_info.get('longitude') or farmer_id.get('longitude') %}
@@ -257,10 +264,10 @@
     {% set sp = p.get('survey_personnel') if p.get('survey_personnel') else p %}
     {% set raw_ps = (p.get('season_details', {}).get('season_id') or p.get('season_id') or season_val) | lower %}
     {% set p_season = season_map.get(raw_ps, raw_ps | upper) %}
-    {% set raw_plan_dt = cd.get('collected_gc') or sub_dt %}
+    {% set raw_plan_dt = cd.get('collected_gc') or '' %}
     {% set plan_dt = p.get('start_gc') if (raw_plan_dt > sub_dt and p.get('start_gc')) else raw_plan_dt %}
     {#- ODK asks "Is plot registered?" (is_plot_registered): yes stores is_plot_not_registered false. -#}
-    {% set is_plot_unreg = ('false' if p.get('is_plot_registered') == 'yes' else 'true') if p.get('is_plot_registered') else ('true' if p.get('is_plot_not_registered') == 'yes' else 'false') %}
+    {% set is_plot_unreg = ('false' if p.get('is_plot_registered') == 'yes' else 'true') if p.get('is_plot_registered') else yes_no(p.get('is_plot_not_registered')) %}
     {% set raw_p_cat = (p.get('land_category') or p.get('plot_category') or '') | lower %}
     {% set p_cat = (p.get('land_category') or p.get('plot_category') or '') | trim %}
     {% set raw_own = (p.get('ownership_type') or '') | lower %}
@@ -307,7 +314,7 @@
       "land_id": {{ (p.get('land_info_id') or '') | trim | tojson }},
       "plot_category": {{ (p_cat) | trim | tojson }},
       "ownership_type": {{ (own_val) | trim | tojson }},
-      "land_area": {{ (p.get('land_area') or 0.0) | float }},
+      "land_area": {{ num(p.get('land_area')) }},
       "soil_fertility_type": {{ (soil_val) | trim | tojson }},
       "region": {{ (p_reg) | trim | tojson }},
       "zone": {{ (p_zone) | trim | tojson }},
@@ -318,28 +325,28 @@
       "season": {{ (p_season) | trim | tojson }},
       "start_gc": {{ (p.get('start_gc') or '') | trim | tojson }},
       "end_gc": {{ (p.get('end_gc') or '') | trim | tojson }},
-      "start_month": {{ (p.get('start_month') or 0) | int }},
-      "start_day": {{ (p.get('start_day') or 0) | int }},
-      "end_month": {{ (p.get('end_month') or 0) | int }},
-      "end_day": {{ (p.get('end_day') or 0) | int }},
+      "start_month": {{ whole(p.get('start_month')) }},
+      "start_day": {{ whole(p.get('start_day')) }},
+      "end_month": {{ whole(p.get('end_month')) }},
+      "end_day": {{ whole(p.get('end_day')) }},
       "commodity": {{ (crop_val) | trim | tojson }},
       "crop_category": {{ (ccat_val) | trim | tojson }},
       "local_name": {{ (cd.get('local_name') or '') | trim | tojson }},
       "scientific_name": {{ (cd.get('scientific_name') or '') | trim | tojson }},
       "cropping_system": {{ ((cd.get('cropping_system') or '') | upper) | trim | tojson }},
       "planned_date": {{ (plan_dt) | trim | tojson }},
-      "growth_duration_days": {{ (cpi.get('crop_growth_duration') or 60) | int }},
+      "growth_duration_days": {{ whole(cpi.get('crop_growth_duration')) }},
       "planned_area": {{ (cpi.get('crop_planned_area') | float) if cpi.get('crop_planned_area') not in [none, ''] else 'null' }},
-      "expected_yield": {{ (cpi.get('crop_expected') or 10.0) | float }},
+      "expected_yield": {{ num(cpi.get('crop_expected')) }},
       "crop_latitude": {{ (gps_part(p.get('crop_gps'), 'lat') | trim) | trim | tojson }},
       "crop_longitude": {{ (gps_part(p.get('crop_gps'), 'lon') | trim) | trim | tojson }},
       "seed_class": {{ ((spi.get('seed_planned') or '') | upper) | trim | tojson }},
       "seed_source": {{ (src_val) | trim | tojson }},
       "seed_variety": {{ (spi.get('seed_variety') or '') | trim | tojson }},
-      "planned_seed_qty": {{ (spi.get('seed_planned_qty') or 0) | float }},
+      "planned_seed_qty": {{ num(spi.get('seed_planned_qty')) }},
       "planned_fertilizer_type": {{ (pfert_val) | trim | tojson }},
-      "planned_fertilizer_qty": {{ (spi.get('seed_planned_fertilizer_qty') or 0) | float }},
-      "planned_labor": {{ (spi.get('planned_labor') or 0) | int }},
+      "planned_fertilizer_qty": {{ num(spi.get('seed_planned_fertilizer_qty')) }},
+      "planned_labor": {{ whole(spi.get('planned_labor')) }},
       "water_source": {{ (wsrc_val) | trim | tojson }},
       "water_source_method": {{ (wmeth_val) | trim | tojson }},
       "water_source_frequency": {{ (wfreq_val) | trim | tojson }},
@@ -353,7 +360,7 @@
   "cs_cluster_details": [
   {% for c in ns_plan_clusters.items %}
     {% set c_gps = c.get('cluster_gps') or {} %}
-    {% set c_coords = c_gps.get('coordinates', [0, 0, 0]) if c_gps else [0, 0, 0] %}
+    {% set c_coords = c_gps.get('coordinates', []) if c_gps else [] %}
     {% set raw_cs = (c.get('cluster_season_id') or season_val) | lower %}
     {% set c_season = season_map.get(raw_cs, raw_cs | upper) %}
     {% set raw_creg = (c.get('cluster_region_id') or '') | lower %}
@@ -383,10 +390,10 @@
       "season": {{ (c_season) | trim | tojson }},
       "start_gc": {{ (c.get('cluster_start_gc') or '') | trim | tojson }},
       "end_gc": {{ (c.get('cluster_end_gc') or '') | trim | tojson }},
-      "start_month": {{ (c.get('cluster_start_month') or 0) | int }},
-      "start_day": {{ (c.get('cluster_start_day') or 0) | int }},
-      "end_month": {{ (c.get('cluster_end_month') or 0) | int }},
-      "end_day": {{ (c.get('cluster_end_day') or 0) | int }},
+      "start_month": {{ whole(c.get('cluster_start_month')) }},
+      "start_day": {{ whole(c.get('cluster_start_day')) }},
+      "end_month": {{ whole(c.get('cluster_end_month')) }},
+      "end_day": {{ whole(c.get('cluster_end_day')) }},
       "region": {{ (c_reg) | trim | tojson }},
       "zone": {{ (c_zone) | trim | tojson }},
       "woreda": {{ (c_woreda) | trim | tojson }},
@@ -397,16 +404,16 @@
       "longitude": {{ (c_lon) | trim | tojson }},
       "altitude": {{ (c_alt) | trim | tojson }},
       "gps_location": {{ (c_gps_str) | trim | tojson }},
-      "cluster_area_timad": {{ (c.get('cluster_area_timad') or 0) | float }},
-      "cluster_area_hectare": {{ (c.get('cluster_area_hectare') or 0) | float }},
-      "cluster_plan": {{ (c.get('cluster_plan') or 0) | float }},
-      "collected_land": {{ (c.get('cluster_collected_land_quintal') or c.get('collected_land_quintal') or 0) | float }},
-      "collected_quintal": {{ (c.get('cluster_collected_quintal') or 0) | float }},
-      "collected_by_combiner": {{ (c.get('cluster_collected_by_combiner') or c.get('collected_by_combiner') or 0) | float }},
+      "cluster_area_timad": {{ num(c.get('cluster_area_timad')) }},
+      "cluster_area_hectare": {{ hectares(c) }},
+      "cluster_plan": {{ num(c.get('cluster_plan')) }},
+      "collected_land": {{ num(c.get('cluster_collected_land_quintal') if c.get('cluster_collected_land_quintal') is not none else c.get('collected_land_quintal')) }},
+      "collected_quintal": {{ num(c.get('cluster_collected_quintal')) }},
+      "collected_by_combiner": {{ num(c.get('cluster_collected_by_combiner') if c.get('cluster_collected_by_combiner') is not none else c.get('collected_by_combiner')) }},
       "water_source": {{ (c_wsrc) | trim | tojson }},
       "water_source_method": {{ (c_wmeth) | trim | tojson }},
       "water_source_frequency": {{ (c_wfreq) | trim | tojson }},
-      "number_of_smallholders": {{ (c.get('cluster_smallholders') or 0) | int }},
+      "number_of_smallholders": {{ whole(c.get('cluster_smallholders')) }},
       "da_name": {{ (c.get('surveyor_name') or c.get('cluster_surveyor_name') or '') | trim | tojson }},
       "da_mobile_number": {{ (c.get('surveyor_mobile_number') or c.get('cluster_surveyor_mobile_number') or '') | trim | tojson }},
       "supervisor_name": {{ (c.get('supervisor_name') or c.get('cluster_supervisor_name') or '') | trim | tojson }},
@@ -417,7 +424,8 @@
 {% elif is_prep %}
   {% set prep_list = d.get('cult_land_prep', []) %}
   {% set first_prep = prep_list[0] if prep_list | length > 0 else {} %}
-  {% set raw_s = (production_season_info.get('production_season') or farmer_id.get('production_season') or first_prep.get('season_details', {}).get('season_id') or first_prep.get('season_id') or 'belg') | lower %}
+  {% set raw_s = (production_season_info.get('production_season') or farmer_id.get('production_season') or first_prep.get('season_details', {}).get('season_id') or first_prep.get('season_id') or '') | lower %}
+  {% if not raw_s | trim %}{{ refuse('Production season is required') }}{% endif %}
   {% set season_val = season_map.get(raw_s, raw_s | upper) %}
   {% set ns_prep_clusters = namespace(items=[]) %}
   {% for p in prep_list %}
@@ -465,10 +473,10 @@
       {% endif %}
     {% endfor %}
     {% set prep_methods_str = prep_methods_clean | join(',') %}
-    {% set raw_cult_dt = cd.get('collected_gc') or sub_dt %}
+    {% set raw_cult_dt = cd.get('collected_gc') or '' %}
     {% set cult_dt = p.get('start_gc') if (raw_cult_dt > sub_dt and p.get('start_gc')) else (sub_dt if raw_cult_dt > sub_dt else raw_cult_dt) %}
     {#- ODK asks "Is plot registered?" (is_plot_registered): yes stores is_plot_not_registered false. -#}
-    {% set is_plot_unreg = ('false' if p.get('is_plot_registered') == 'yes' else 'true') if p.get('is_plot_registered') else ('true' if p.get('is_plot_not_registered') == 'yes' else 'false') %}
+    {% set is_plot_unreg = ('false' if p.get('is_plot_registered') == 'yes' else 'true') if p.get('is_plot_registered') else yes_no(p.get('is_plot_not_registered')) %}
     {#- "Is planning record created?": yes keeps only Land ID and land area (the land is in
         Planning); no adds the land details, as on the web form. -#}
     {% set planned = (p.get('is_planning_record_created') or '') | lower %}
@@ -501,7 +509,7 @@
       "land_id": {{ (p.get('land_info_id') or '') | trim | tojson }},
       "plot_category": {{ ((p.get('land_category') or '') | trim) | trim | tojson }},
       "ownership_type": {{ ((p.get('ownership_type') or '') | trim) | trim | tojson }},
-      "land_area": {{ (p.get('land_area') or 0.0) | float }},
+      "land_area": {{ num(p.get('land_area')) }},
       "soil_fertility_type": {{ ((p.get('soil_fertility') or '') | trim) | trim | tojson }},
       "region": {{ (p_reg) | trim | tojson }},
       "zone": {{ (p_zone) | trim | tojson }},
@@ -512,10 +520,10 @@
       "season": {{ (p_season) | trim | tojson }},
       "start_gc": {{ (p.get('start_gc') or '') | trim | tojson }},
       "end_gc": {{ (p.get('end_gc') or '') | trim | tojson }},
-      "start_month": {{ (p.get('start_month') or 0) | int }},
-      "start_day": {{ (p.get('start_day') or 0) | int }},
-      "end_month": {{ (p.get('end_month') or 0) | int }},
-      "end_day": {{ (p.get('end_day') or 0) | int }},
+      "start_month": {{ whole(p.get('start_month')) }},
+      "start_day": {{ whole(p.get('start_day')) }},
+      "end_month": {{ whole(p.get('end_month')) }},
+      "end_day": {{ whole(p.get('end_day')) }},
       "commodity": {{ (crop_val) | trim | tojson }},
       "crop_category": {{ (ccat_val) | trim | tojson }},
       "local_name": {{ (cd.get('local_name') or '') | trim | tojson }},
@@ -523,19 +531,19 @@
       "cropping_system": {{ ((cd.get('cropping_system') or '') | upper) | trim | tojson }},
       "actual_cultivation_date": {{ (cult_dt) | trim | tojson }},
       "remark": {{ (p.get('remark') or '') | trim | tojson }},
-      "actual_growth_duration_days": {{ (cai.get('actual_growth_duration') or 60) | int }},
+      "actual_growth_duration_days": {{ whole(cai.get('actual_growth_duration')) }},
       "actual_crop_area": {{ (cai.get('actual_crop_area') | float) if cai.get('actual_crop_area') not in [none, ''] else 'null' }},
       "crop_latitude": {{ (gps_part(p.get('crop_gps'), 'lat') | trim) | trim | tojson }},
       "crop_longitude": {{ (gps_part(p.get('crop_gps'), 'lon') | trim) | trim | tojson }},
-      "actual_yield": {{ (cai.get('actual_yield') or 0.0) | float }},
+      "actual_yield": {{ num(cai.get('actual_yield')) }},
       "cultivation_type": {{ (mach_val) | trim | tojson }},
       "land_prep_method": {{ (prep_methods_str) | trim | tojson }},
       "actual_seed_class": {{ ((sai.get('actual_seed_class') or '') | upper) | trim | tojson }},
       "actual_seed_source": {{ (src_val) | trim | tojson }},
       "seed_variety": {{ (sai.get('seed_variety') or '') | trim | tojson }},
-      "actual_seed_qty": {{ (sai.get('actual_seed_qty') or 0) | float }},
+      "actual_seed_qty": {{ num(sai.get('actual_seed_qty')) }},
       "actual_fertilizer_type": {{ (afert_val) | trim | tojson }},
-      "actual_fertilizer_qty": {{ (sai.get('actual_fertilizer_qty') or 0) | float }},
+      "actual_fertilizer_qty": {{ num(sai.get('actual_fertilizer_qty')) }},
       "water_source": {{ (wsrc_val) | trim | tojson }},
       "water_source_method": {{ (wmeth_val) | trim | tojson }},
       "water_source_frequency": {{ (wfreq_val) | trim | tojson }},
@@ -590,10 +598,10 @@
       "season": {{ (c_season) | trim | tojson }},
       "start_gc": {{ (c.get('cluster_start_gc') or '') | trim | tojson }},
       "end_gc": {{ (c.get('cluster_end_gc') or '') | trim | tojson }},
-      "start_month": {{ (c.get('cluster_start_month') or 0) | int }},
-      "start_day": {{ (c.get('cluster_start_day') or 0) | int }},
-      "end_month": {{ (c.get('cluster_end_month') or 0) | int }},
-      "end_day": {{ (c.get('cluster_end_day') or 0) | int }},
+      "start_month": {{ whole(c.get('cluster_start_month')) }},
+      "start_day": {{ whole(c.get('cluster_start_day')) }},
+      "end_month": {{ whole(c.get('cluster_end_month')) }},
+      "end_day": {{ whole(c.get('cluster_end_day')) }},
       "region": {{ (c_reg) | trim | tojson }},
       "zone": {{ (c_zone) | trim | tojson }},
       "woreda": {{ (c_woreda) | trim | tojson }},
@@ -604,16 +612,16 @@
       "longitude": {{ (c_lon) | trim | tojson }},
       "altitude": {{ (c_alt) | trim | tojson }},
       "gps_location": {{ (c_gps_str) | trim | tojson }},
-      "cluster_area_timad": {{ (c.get('cluster_area_timad') or 0) | float }},
-      "cluster_area_hectare": {{ (c.get('cluster_area_hectare') or 0) | float }},
-      "cluster_plan": {{ (c.get('cluster_plan') or 0) | float }},
-      "collected_land": {{ (c.get('cluster_collected_land_quintal') or 0) | float }},
-      "collected_quintal": {{ (c.get('cluster_collected_quintal') or 0) | float }},
-      "collected_by_combiner": {{ (c.get('cluster_collected_by_combiner') or 0) | float }},
+      "cluster_area_timad": {{ num(c.get('cluster_area_timad')) }},
+      "cluster_area_hectare": {{ hectares(c) }},
+      "cluster_plan": {{ num(c.get('cluster_plan')) }},
+      "collected_land": {{ num(c.get('cluster_collected_land_quintal')) }},
+      "collected_quintal": {{ num(c.get('cluster_collected_quintal')) }},
+      "collected_by_combiner": {{ num(c.get('cluster_collected_by_combiner')) }},
       "water_source": {{ (c_wsrc) | trim | tojson }},
       "water_source_method": {{ (c_wmeth) | trim | tojson }},
       "water_source_frequency": {{ (c_wfreq) | trim | tojson }},
-      "number_of_smallholders": {{ (c.get('cluster_smallholders') or 0) | int }},
+      "number_of_smallholders": {{ whole(c.get('cluster_smallholders')) }},
       "da_name": {{ (c.get('surveyor_name') or c.get('cluster_surveyor_name') or '') | trim | tojson }},
       "da_mobile_number": {{ (c.get('surveyor_mobile_number') or c.get('cluster_surveyor_mobile_number') or '') | trim | tojson }},
       "supervisor_name": {{ (c.get('supervisor_name') or c.get('cluster_supervisor_name') or '') | trim | tojson }},
@@ -624,7 +632,8 @@
 {% elif is_sown %}
   {% set sown_list = d.get('sowing_details', []) %}
   {% set first_sow = sown_list[0] if sown_list | length > 0 else {} %}
-  {% set raw_s = (production_season_info.get('production_season') or farmer_plot.get('production_season') or first_sow.get('independant_details', {}).get('independent_season_id') or first_sow.get('clustered_details', {}).get('season_id') or 'belg') | lower %}
+  {% set raw_s = (production_season_info.get('production_season') or farmer_plot.get('production_season') or first_sow.get('independant_details', {}).get('independent_season_id') or first_sow.get('clustered_details', {}).get('season_id') or '') | lower %}
+  {% if not raw_s | trim %}{{ refuse('Production season is required') }}{% endif %}
   {% set sow_season = season_map.get(raw_s, raw_s | upper) %}
   {% set inf_raw = d.get('infestation_incidents') %}
   {% set inf_list = inf_raw if (inf_raw is iterable and inf_raw is not mapping and inf_raw is not string) else ([inf_raw] if inf_raw else []) %}
@@ -666,11 +675,12 @@
     {% else %}
       {% set cs_json = '[]' %}
     {% endif %}
-    {% set raw_area = id_details.get('independent_area_sown') if id_details.get('independent_area_sown') is not none else (id_details.get('area_sown') if id_details.get('area_sown') is not none else (cl_details.get('cluster_area_sown') if cl_details.get('cluster_area_sown') is not none else cl_details.get('area_sown'))) %}
+    {% set raw_area = id_details.get('independent_area_sown') if id_details.get('independent_area_sown') is not none else id_details.get('area_sown') %}
     {# A blank Area sown stays blank and 0 stays 0; a future Sowing date is kept as entered. #}
     {% set s_area = (raw_area | float) if (has_ind or not has_cl) and raw_area not in [none, ''] else 'null' %}
     {#- A Clustered row is asked no sowing date. -#}
-    {% set sow_dt = id_details.get('sowing_date_gc') or (sub_dt if has_ind or not has_cl else '') %}
+    {% set sow_dt = id_details.get('sowing_date_gc') or '' %}
+    {% if has_ind and not sow_dt | trim %}{{ refuse('Sowing date is required') }}{% endif %}
     {% set has_pest = 'true' if (id_details.get('independent_has_pest_disease') == 'yes' or id_details.get('has_pest_disease') == 'yes') else 'false' %}
     {% set cl_has_pest = 'true' if (cl_details.get('cluster_has_pest_disease') == 'yes' or cl_details.get('has_pest_disease') == 'yes' or cl_details.get('sowing_has_pest_disease') == 'yes') else 'false' %}
     {% set raw_crop = (id_details.get('crop_name_id') or s.get('commodity') or '') | lower %}
@@ -695,7 +705,7 @@
       "area_sown": {{ s_area }},
       "sowing_date": {{ (sow_dt) | trim | tojson }},
       "fertilizer_type": {{ (fert_val) | trim | tojson }},
-      "fertilizer_qty": {{ (id_details.get('actual_fertilizer_qty') or 0) | float }},
+      "fertilizer_qty": {{ num(id_details.get('actual_fertilizer_qty')) }},
       "has_pest_disease": {{ has_pest }},
       "da_name": {{ (sp.get('surveyor_name') or '') | trim | tojson }},
       "da_mobile_number": {{ (sp.get('surveyor_mobile_number') or '') | trim | tojson }},
@@ -752,7 +762,7 @@
       "infestation_type": {{ (itype_val) | trim | tojson }},
       "severity_level": {{ ((inf.get('security_level') or inf.get('severity_level') or '') | upper) | trim | tojson }},
       "estimated_damage_pct": {{ (none if damage == '' else damage) | tojson }},
-      "observation_date": {{ (inf.get('observation_date') or sub_dt) | trim | tojson }},
+      "observation_date": {{ (inf.get('observation_date') or '') | trim | tojson }},
       "pest_type": {{ (po.get('pest_type') or '') | trim | tojson }},
       "pest_name": {{ (po.get('pest_name') or '') | trim | tojson }},
       "pesticide_method": {{ (po.get('pest_pesticide_method') or '') | trim | tojson }},
@@ -789,7 +799,8 @@
 {% elif is_harvest %}
   {% set h_raw = d.get('harvesting') %}
   {% set h_list = h_raw if (h_raw is iterable and h_raw is not mapping and h_raw is not string) else ([h_raw] if h_raw else [{}]) %}
-  {% set raw_s = (production_season_info.get('production_season') or farmer_id.get('production_season') or 'belg') | lower %}
+  {% set raw_s = (production_season_info.get('production_season') or farmer_id.get('production_season') or '') | lower %}
+  {% if not raw_s | trim %}{{ refuse('Production season is required') }}{% endif %}
   {% set harvest_season = season_map.get(raw_s, raw_s | upper) %}
   "crop_farmer_lookup": [
     {
@@ -830,29 +841,32 @@
     {% else %}
       {% set cs_json = '[]' %}
     {% endif %}
-    {% set h_maturity = ((ih_info.get('independent_crop_maturity_status') or ih_info.get('crop_maturity_status') or 'READY_FOR_HARVEST') | upper) if has_ind else '' %}
-    {% set h_date = (ih_info.get('independent_harvest_date') or ih_info.get('harvest_date') or (sub_dt if has_ind else '')) if has_ind else '' %}
-    {% set raw_h_area = (ih_info.get('independent_area_harvested') if ih_info.get('independent_area_harvested') is not none else (ih_info.get('area_harvested') if ih_info.get('area_harvested') is not none else (cl_info.get('area_harvested') if cl_info.get('area_harvested') is not none else cl_info.get('cluster_area_harvested')))) if has_ind else 0.0 %}
-    {# A blank Area harvested stays blank and 0 stays 0. #}
-    {% set h_area = ((raw_h_area | float) if raw_h_area not in [none, ''] else 'null') if has_ind else 0.0 %}
-    {% set h_qty = ((ih_info.get('independent_qty_harvested') or ih_info.get('qty_harvested') or cl_info.get('qty_harvested') or cl_info.get('cluster_qty_harvested') or 0.0) | float) if has_ind else 0.0 %}
-    {% set loss_pct = ((ih_info.get('independent_post_harvest_loss_pct') or ih_info.get('post_harvest_loss_pct') or cl_info.get('post_harvest_loss_pct') or cl_info.get('cluster_post_harvest_loss_pct') or 0.0) | float) if has_ind else 0.0 %}
-    {% if loss_pct < 0 %}{% set loss_pct = 0.0 %}{% endif %}
-    {% if loss_pct > 100 %}{% set loss_pct = 100.0 %}{% endif %}
-    {% set s_qty = ((ih_info.get('independent_qty_stored') or ih_info.get('qty_stored') or cl_info.get('qty_stored') or cl_info.get('cluster_qty_stored') or 0.0) | float) if has_ind else 0.0 %}
-    {% set sold_qty = ((ih_info.get('independent_qty_sold') or ih_info.get('qty_sold') or cl_info.get('qty_sold') or cl_info.get('cluster_qty_sold') or 0.0) | float) if has_ind else 0.0 %}
-    {% if (s_qty + sold_qty) > h_qty and h_qty > 0 %}
-      {% if s_qty <= h_qty %}
-        {% set sold_qty = h_qty - s_qty %}
+    {#- A blank answer stays blank, and a blank Independent answer is not filled from the Cluster's. -#}
+    {% set h_maturity = ((ih_info.get('independent_crop_maturity_status') or ih_info.get('crop_maturity_status') or '') | upper) if has_ind else '' %}
+    {% set h_date = (ih_info.get('independent_harvest_date') or ih_info.get('harvest_date') or '') if has_ind else '' %}
+    {% if has_ind and not h_date | trim %}{{ refuse('Harvest date is required') }}{% endif %}
+    {% set raw_h_area = ih_info.get('independent_area_harvested') if ih_info.get('independent_area_harvested') is not none else ih_info.get('area_harvested') %}
+    {% set raw_qty = ih_info.get('independent_qty_harvested') if ih_info.get('independent_qty_harvested') is not none else ih_info.get('qty_harvested') %}
+    {% if has_ind and raw_qty in [none, ''] %}{{ refuse('Quantity harvested is required') }}{% endif %}
+    {% set raw_loss = ih_info.get('independent_post_harvest_loss_pct') if ih_info.get('independent_post_harvest_loss_pct') is not none else ih_info.get('post_harvest_loss_pct') %}
+    {% set raw_stored = ih_info.get('independent_qty_stored') if ih_info.get('independent_qty_stored') is not none else ih_info.get('qty_stored') %}
+    {% set raw_sold = ih_info.get('independent_qty_sold') if ih_info.get('independent_qty_sold') is not none else ih_info.get('qty_sold') %}
+    {% set h_qty = (raw_qty | float) if raw_qty not in [none, ''] else none %}
+    {% set loss_pct = ([[raw_loss | float, 0.0] | max, 100.0] | min) if raw_loss not in [none, ''] else none %}
+    {% set s_qty = (raw_stored | float) if raw_stored not in [none, ''] else none %}
+    {% set sold_qty = (raw_sold | float) if raw_sold not in [none, ''] else none %}
+    {% if h_qty is not none and h_qty > 0 and (s_qty or 0.0) + (sold_qty or 0.0) > h_qty %}
+      {% if (s_qty or 0.0) <= h_qty %}
+        {% set sold_qty = h_qty - (s_qty or 0.0) %}
       {% else %}
         {% set s_qty = h_qty %}
-        {% set sold_qty = 0.0 %}
+        {% set sold_qty = 0.0 if sold_qty is not none else none %}
       {% endif %}
-    {% elif h_qty <= 0 %}
-      {% set s_qty = 0.0 %}
-      {% set sold_qty = 0.0 %}
+    {% elif h_qty is not none and h_qty <= 0 %}
+      {% set s_qty = 0.0 if s_qty is not none else none %}
+      {% set sold_qty = 0.0 if sold_qty is not none else none %}
     {% endif %}
-    {% set cl_maturity = ((cl_info.get('crop_maturity_status') or cl_info.get('cluster_crop_maturity_status') or 'READY_FOR_HARVEST') | upper) if has_cl else '' %}
+    {% set cl_maturity = ((cl_info.get('crop_maturity_status') or cl_info.get('cluster_crop_maturity_status') or '') | upper) if has_cl else '' %}
     {% set cl_date = (cl_info.get('harvest_date') or cl_info.get('cluster_harvest_date') or '') if has_cl else '' %}
     {% set cl_area = cl_info.get('area_harvested') if cl_info.get('area_harvested') is not none else cl_info.get('cluster_area_harvested') %}
     {% set cl_qty = cl_info.get('qty_harvested') if cl_info.get('qty_harvested') is not none else cl_info.get('cluster_qty_harvested') %}
@@ -870,11 +884,11 @@
       "crop_maturity_status": {{ (h_maturity) | trim | tojson }},
       "harvest_date": {{ (h_date) | trim | tojson }},
       "harvest_date_ec": {{ (ih_info.get('harvest_date_ec') or '') | trim | tojson }},
-      "area_harvested": {{ h_area if has_ind else 'null' }},
-      "qty_harvested": {{ h_qty if has_ind else 'null' }},
-      "post_harvest_loss_pct": {{ loss_pct if has_ind else 'null' }},
-      "qty_stored": {{ s_qty if has_ind else 'null' }},
-      "qty_sold": {{ sold_qty if has_ind else 'null' }},
+      "area_harvested": {{ num(raw_h_area) if has_ind else 'null' }},
+      "qty_harvested": {{ (h_qty | tojson) if has_ind else 'null' }},
+      "post_harvest_loss_pct": {{ (loss_pct | tojson) if has_ind else 'null' }},
+      "qty_stored": {{ (s_qty | tojson) if has_ind else 'null' }},
+      "qty_sold": {{ (sold_qty | tojson) if has_ind else 'null' }},
       "cluster_crop_maturity_status": {{ (cl_maturity) | trim | tojson }},
       "cluster_harvest_date": {{ (cl_date) | trim | tojson }},
       "cluster_area_harvested": {{ (cl_area | float) if has_cl and cl_area not in [none, ''] else 'null' }},

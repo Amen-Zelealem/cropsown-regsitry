@@ -53,7 +53,8 @@ def test_harvest_independent_no_carries_the_land_details():
         'is_land_recorded': 'no', 'land_info_id': 'L2', 'is_plot_registered': 'no', 'land_category': 'ANNUAL_CROP',
         'ownership_type': 'OWNER', 'land_area': 2, 'soil_fertility': 'SF_HIGH', 'region_name_id': 'ET04',
         'zone_name_id': 'ET0411', 'woreda_name_id': 'ET041106', 'kebele_id': 'ET04110601',
-        'planning_gps': '7.27 40.21 0 3', 'actual_crop_name': 'CROP_TEFF', 'independent_harvest_date': '2026-11-01'}})
+        'planning_gps': '7.27 40.21 0 3', 'actual_crop_name': 'CROP_TEFF', 'independent_harvest_date': '2026-11-01',
+        'independent_qty_harvested': 8}})
     assert (row['land_id'], row['cluster_land_id']) == ('L2', '')
     assert row['is_land_recorded'] is False and row['is_plot_not_registered'] is True
     assert [row[k] for k in ('plot_category', 'ownership_type', 'land_area', 'soil_fertility_type', 'region', 'zone',
@@ -65,7 +66,8 @@ def test_harvest_independent_no_carries_the_land_details():
     ('clustered', '', 'OLD'), ('independent', 'OLD', ''), ('clustered independent', 'OLD', 'OLD'), ('', 'OLD', '')])
 def test_an_older_form_land_id_goes_to_the_side_ticked(status, land, cluster_land):
     for render_row in (sowing, harvest):
-        row = render_row({'land_info_id': 'OLD', 'cluster_status_ids': status})
+        required = {'sowing_date_gc': '2026-07-01', 'independent_harvest_date': '2026-11-01', 'independent_qty_harvested': 8}
+        row = render_row({'land_info_id': 'OLD', 'cluster_status_ids': status, 'independant_details': required})
         assert (row['land_id'], row['cluster_land_id']) == (land, cluster_land)
         assert row['is_land_recorded'] is None and row['is_cluster_land_recorded'] is None
 

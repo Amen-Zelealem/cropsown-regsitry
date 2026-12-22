@@ -47,7 +47,7 @@ def test_clustered_row_without_pest_flag_stays_false():
 def test_independent_row_keeps_area_sown_and_has_pest_disease():
     row = render([{
         'land_info_id': 'L2', 'cluster_status_ids': 'independent',
-        'independant_details': {'area_sown': '0.75', 'has_pest_disease': 'yes'},
+        'independant_details': {'area_sown': '0.75', 'has_pest_disease': 'yes', 'sowing_date_gc': '2026-07-01'},
     }])['cs_sowing_details'][0]
     assert row['area_sown'] == 0.75
     assert row['has_pest_disease'] is True

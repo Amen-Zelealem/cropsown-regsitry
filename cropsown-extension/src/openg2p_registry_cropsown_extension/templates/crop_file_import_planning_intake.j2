@@ -6,12 +6,11 @@
   More clusters for the same land: add them in the staff portal or by change request.
   A value the register cannot take fails this row only, with the column named in the error.
 -#}
-{% macro fail(message) %}{{ {}[message].invalid }}{% endmacro %}
 {#- Fails the row with the message exactly as written: calling an undefined value built with the message as its hint raises it unchanged, in the plain and in the chainable environment alike, so it lands readable in the transformation error. -#}
 {% macro refuse(message) %}{{ unset.__class__(message)() }}{% endmacro %}
 {#- A latitude or longitude: a decimal number, negative allowed, between -90 and 90 (latitude) or -180 and 180 (longitude). -#}
 {% set degrees = {'latitude': 90, 'longitude': 180, 'crop_latitude': 90, 'crop_longitude': 180, 'cluster_latitude': 90, 'cluster_longitude': 180} %}
-{% macro check_degrees(column, value, limit) %}{% if not (value[1:] if value.startswith('-') else value).replace('.', '', 1).isdigit() %}{{ fail('column ' ~ column ~ ' must be a number, got ' ~ value) }}{% elif (value | float) > limit or (value | float) < -limit %}{{ fail('column ' ~ column ~ ' must be between -' ~ limit ~ ' and ' ~ limit ~ ' degrees, got ' ~ value) }}{% endif %}{% endmacro %}
+{% macro check_degrees(column, value, limit) %}{% if not (value[1:] if value.startswith('-') else value).replace('.', '', 1).isdigit() %}{{ refuse('column ' ~ column ~ ' must be a number, got ' ~ value) }}{% elif (value | float) > limit or (value | float) < -limit %}{{ refuse('column ' ~ column ~ ' must be between -' ~ limit ~ ' and ' ~ limit ~ ' degrees, got ' ~ value) }}{% endif %}{% endmacro %}
 {% set row = expanded if expanded is defined else {} %}
 {% set cell = {} %}
 {% for key, raw in row.items() %}{% set _ = cell.update({(key | string | trim | lower): ((raw if raw is not none else '') | string | trim)}) %}{% endfor %}
@@ -26,11 +25,11 @@
 {% set farmer_id = cell.get('farmer_id', '') | upper %}
 {% if not (farmer_id.startswith('FR-') and farmer_id.isascii() and farmer_id[3:].isdigit() and farmer_id | length == 13) %}{{ refuse('Farmer ID must be FR- plus 10 digits') }}{% endif %}
 {% set fayda_id = cell.get('fayda_id', '') | replace(' ', '') %}
-{% if not (fayda_id.isdigit() and fayda_id | length in [12, 16]) %}{{ fail('column fayda_id must be a 16-digit FAN or a 12-digit FIN, got ' ~ fayda_id) }}{% endif %}
+{% if not (fayda_id.isdigit() and fayda_id | length in [12, 16]) %}{{ refuse('column fayda_id must be a 16-digit FAN or a 12-digit FIN, got ' ~ fayda_id) }}{% endif %}
 {% set crop_year = cell.get('crop_year', '') %}
-{% if not (crop_year.isdigit() and crop_year | length == 4) %}{{ fail('Crop year must be a four-digit year. Received ' ~ crop_year) }}{% endif %}
+{% if not (crop_year.isdigit() and crop_year | length == 4) %}{{ refuse('Crop year must be a four-digit year. Received ' ~ crop_year) }}{% endif %}
 {% set production_season = cell.get('production_season', '') %}
-{% if not production_season %}{{ fail('column production_season is required') }}{% endif %}
+{% if not production_season %}{{ refuse('column production_season is required') }}{% endif %}
 
 {% set text_columns = ['land_id', 'plot_category', 'ownership_type', 'soil_fertility_type', 'season', 'commodity', 'crop_category', 'local_name', 'scientific_name', 'seed_variety', 'planned_fertilizer_type', 'water_source', 'water_source_method', 'water_source_frequency', 'da_name', 'da_mobile_number', 'supervisor_name', 'supervisor_mobile_number', 'cropping_system', 'seed_class', 'seed_source'] %}
 {% set number_columns = ['land_area', 'planned_area', 'expected_yield', 'planned_seed_qty', 'planned_fertilizer_qty', 'latitude', 'longitude', 'crop_latitude', 'crop_longitude'] %}
@@ -45,31 +44,31 @@
 {% set record = {} %}
 {% for key in text_columns %}{% if cell.get(key) %}{% set _ = record.update({key: cell[key]}) %}{% endif %}{% endfor %}
 {% for key in number_columns %}{% set value = cell.get(key, '') %}{% if value %}
-  {% if key in degrees %}{{ check_degrees(key, value, degrees[key]) }}{% elif not value.replace('.', '', 1).isdigit() %}{{ fail('column ' ~ key ~ ' must be a number, got ' ~ value) }}{% endif %}
+  {% if key in degrees %}{{ check_degrees(key, value, degrees[key]) }}{% elif not value.replace('.', '', 1).isdigit() %}{{ refuse('column ' ~ key ~ ' must be a number, got ' ~ value) }}{% endif %}
   {% set _ = record.update({key: value if key in degrees else value | float}) %}
 {% endif %}{% endfor %}
 {% for key in integer_columns %}{% set value = cell.get(key, '') %}{% if value %}
-  {% if not value.replace('.', '', 1).isdigit() %}{{ fail('column ' ~ key ~ ' must be a whole number, got ' ~ value) }}{% endif %}
+  {% if not value.replace('.', '', 1).isdigit() %}{{ refuse('column ' ~ key ~ ' must be a whole number, got ' ~ value) }}{% endif %}
   {% set _ = record.update({key: value | float | int}) %}
 {% endif %}{% endfor %}
 {% for key in date_columns %}{% set value = cell.get(key, '')[:10] %}{% if value %}
   {% set parts = value.split('-') %}
-  {% if not (parts | length == 3 and parts[0] | length == 4 and parts[1] | length == 2 and parts[2] | length == 2 and (parts | join('')).isdigit()) %}{{ fail('column ' ~ key ~ ' must be a date as YYYY-MM-DD, got ' ~ value) }}{% endif %}
+  {% if not (parts | length == 3 and parts[0] | length == 4 and parts[1] | length == 2 and parts[2] | length == 2 and (parts | join('')).isdigit()) %}{{ refuse('column ' ~ key ~ ' must be a date as YYYY-MM-DD, got ' ~ value) }}{% endif %}
   {% set _ = record.update({key: value}) %}
 {% endif %}{% endfor %}
 {% for key in flag_columns %}{% set value = cell.get(key, '') | lower %}{% if value %}
-  {% if value not in ['true', 'yes', '1', 'false', 'no', '0'] %}{{ fail('column ' ~ key ~ ' must be yes or no, got ' ~ value) }}{% endif %}
+  {% if value not in ['true', 'yes', '1', 'false', 'no', '0'] %}{{ refuse('column ' ~ key ~ ' must be yes or no, got ' ~ value) }}{% endif %}
   {% set _ = record.update({key: value in ['true', 'yes', '1']}) %}
 {% endif %}{% endfor %}
 {% for key, allowed in choice_columns.items() %}{% set value = cell.get(key, '') | upper %}{% if value %}
-  {% if value not in allowed %}{{ fail('column ' ~ key ~ ' must be one of ' ~ allowed | join(', ') ~ ', got ' ~ value) }}{% endif %}
+  {% if value not in allowed %}{{ refuse('column ' ~ key ~ ' must be one of ' ~ allowed | join(', ') ~ ', got ' ~ value) }}{% endif %}
   {% set _ = record.update({key: value}) %}
 {% endif %}{% endfor %}
 {% for key in comma_list_columns %}{% set values = cell.get(key, '').split(';') | map('trim') | reject('equalto', '') | map('upper') | list %}{% if values %}
   {% set _ = record.update({key: values | join(',')}) %}
 {% endif %}{% endfor %}
 {% for key, allowed in choice_list_columns.items() %}{% set values = cell.get(key, '').split(';') | map('trim') | reject('equalto', '') | map('upper') | list %}{% if values %}
-  {% for value in values %}{% if value not in allowed %}{{ fail('column ' ~ key ~ ' takes ' ~ allowed | join(' and ') ~ ' separated by semicolons, got ' ~ value) }}{% endif %}{% endfor %}
+  {% for value in values %}{% if value not in allowed %}{{ refuse('column ' ~ key ~ ' takes ' ~ allowed | join(' and ') ~ ' separated by semicolons, got ' ~ value) }}{% endif %}{% endfor %}
   {% set _ = record.update({key: values}) %}
 {% endif %}{% endfor %}
 {% if 'season' not in record %}{% set _ = record.update({'season': production_season}) %}{% endif %}
@@ -94,12 +93,13 @@
 {% endif %}{% endfor %}
 {% if hierarchy %}
   {% set _ = geo.update({'geo_lowest_level_value_id': hierarchy[-1]['level_value_id'], 'geo_code_hierarchy_json': {'hierarchy': hierarchy, 'lowest_level_value_id': hierarchy[-1]['level_value_id']}}) %}
-  {% set _ = lookup.update(geo) %}
 {% endif %}
 {% set latitude = record.pop('latitude', none) %}{% set longitude = record.pop('longitude', none) %}
 {% if latitude is not none and longitude is not none %}
-  {% set _ = geo.update({'latitude': latitude, 'longitude': longitude}) %}{% set _ = record.update({'latitude': latitude | string, 'longitude': longitude | string}) %}
+  {% set _ = geo.update({'latitude': latitude | string, 'longitude': longitude | string}) %}{% set _ = record.update({'latitude': latitude | string, 'longitude': longitude | string}) %}
 {% endif %}
+{#- The record's own location (Crop location) is what the farmer lookup carries. -#}
+{% set _ = lookup.update(geo) %}
 {#- Crop location: stored as text, as on the web form. -#}
 {% for key in ['crop_latitude', 'crop_longitude'] %}{% if key in record %}{% set _ = record.update({key: record[key] | string}) %}{% endif %}{% endfor %}
 {#- The farmer's address comes from the Farmer Registry; the location stays on crop_farmer_lookup. -#}
@@ -122,14 +122,14 @@
       {% if kind == 'text' %}{% set _ = item.update({field: value}) %}
       {% elif kind == 'geo' %}{% set _ = item.update({field: geo_code(value) | trim}) %}
       {% elif kind in ['number', 'number_text'] %}
-        {% if field in degrees %}{{ check_degrees(column, value, degrees[field]) }}{% elif not value.replace('.', '', 1).isdigit() %}{{ fail('column ' ~ column ~ ' must be a number, got ' ~ value) }}{% endif %}
+        {% if field in degrees %}{{ check_degrees(column, value, degrees[field]) }}{% elif not value.replace('.', '', 1).isdigit() %}{{ refuse('column ' ~ column ~ ' must be a number, got ' ~ value) }}{% endif %}
         {% set _ = item.update({field: (value if kind == 'number_text' else value | float)}) %}
       {% elif kind == 'integer' %}
-        {% if not value.replace('.', '', 1).isdigit() %}{{ fail('column ' ~ column ~ ' must be a whole number, got ' ~ value) }}{% endif %}
+        {% if not value.replace('.', '', 1).isdigit() %}{{ refuse('column ' ~ column ~ ' must be a whole number, got ' ~ value) }}{% endif %}
         {% set _ = item.update({field: value | float | int}) %}
       {% elif kind == 'date' %}
         {% set day = value[:10] %}{% set parts = day.split('-') %}
-        {% if not (parts | length == 3 and parts[0] | length == 4 and parts[1] | length == 2 and parts[2] | length == 2 and (parts | join('')).isdigit()) %}{{ fail('column ' ~ column ~ ' must be a date as YYYY-MM-DD, got ' ~ value) }}{% endif %}
+        {% if not (parts | length == 3 and parts[0] | length == 4 and parts[1] | length == 2 and parts[2] | length == 2 and (parts | join('')).isdigit()) %}{{ refuse('column ' ~ column ~ ' must be a date as YYYY-MM-DD, got ' ~ value) }}{% endif %}
         {% set _ = item.update({field: day}) %}
       {% endif %}
     {% endif %}
@@ -141,12 +141,12 @@
       {% set ns.given = true %}{% set ns.found = none %}
       {% set value = child.aliases.get(value | upper, value) %}
       {% for code in allowed %}{% if code | lower == value | lower %}{% set ns.found = code %}{% endif %}{% endfor %}
-      {% if ns.found is none %}{{ fail('column ' ~ column ~ ' must be one of ' ~ allowed | join(', ') ~ ', got ' ~ value) }}{% endif %}
+      {% if ns.found is none %}{{ refuse('column ' ~ column ~ ' must be one of ' ~ allowed | join(', ') ~ ', got ' ~ value) }}{% endif %}
       {% set _ = item.update({field: ns.found}) %}
     {% endif %}
   {% endfor %}
   {% if ns.given %}
-    {% if not item.get('land_id') %}{{ fail('column ' ~ child.prefix ~ n ~ '_land_id is required when the row has ' ~ child.label | lower ~ ' ' ~ n) }}{% endif %}
+    {% if not item.get('land_id') %}{{ refuse('column ' ~ child.prefix ~ n ~ '_land_id is required when the row has ' ~ child.label | lower ~ ' ' ~ n) }}{% endif %}
     {#- A cluster's season must be the production season (the registry refuses another one). -#}
     {% if child.season and 'season' not in item %}{% set _ = item.update({'season': production_season}) %}{% endif %}
     {% set _ = child_rows.append(item) %}

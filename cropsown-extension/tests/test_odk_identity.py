@@ -83,7 +83,8 @@ def test_odk_infestation_types_use_the_pack_codes():
 
 
 INBOUND = {
-    'odk_to_crop_intake.j2': lambda farmer_id: {'farmer_identity': {'farmer_id': farmer_id}, 'planning': [{}]},
+    'odk_to_crop_intake.j2': lambda farmer_id: {'farmer_identity': {'farmer_id': farmer_id}, 'planning': [{}],
+                                             'production_season_info': {'crop_year': '2026', 'production_season': 'SEASON_MEHER'}},
     'dci_to_openg2p_cropsown.json.j2': lambda farmer_id: {'crop_sown_details': {'farmer_info': {'farmer_id': farmer_id}}},
 }
 READABLE = 'Farmer ID must be FR- plus 10 digits'
