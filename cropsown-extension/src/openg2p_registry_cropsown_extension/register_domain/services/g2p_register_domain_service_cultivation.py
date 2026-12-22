@@ -280,10 +280,10 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
 
         master_ids.update(await farmer_record_ids(session, record))
 
-        # This crop record first, then the farmer's other records; never another farmer's Planning.
-        for ids in (master_ids, await farmer_record_ids(session, record, any_season=True)):
+        # Planning of this crop record, or of the farmer's records of its crop year and season, never another.
+        if master_ids:
             query = "SELECT start_gc, end_gc FROM g2p_register_plannings WHERE link_internal_record_id = ANY(:m_ids) AND record_status = 'ACTIVE'"
-            params = {"m_ids": list(ids)}
+            params = {"m_ids": list(master_ids)}
             if land_id:
                 query += " AND land_id = :land_id"
                 params["land_id"] = land_id

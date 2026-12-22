@@ -244,23 +244,25 @@ class FarmerRecordLookupDatabaseTests(NativeDbFixture):
             self.assertEqual(await self.found(session, F, None), [old])
             self.assertEqual(sorted(await checks.farmer_records(session, F, None)), sorted([old, linked]))
 
-    async def test_the_season_window_comes_from_this_farmers_planning_only(self):
+    async def test_the_season_window_comes_from_this_farmers_planning_of_that_year_and_season(self):
         service = importlib.import_module(services + "g2p_register_domain_service_cultivation")
         window = service.G2PRegisterDomainServiceCultivation()._resolve_season_bounds
         async with self.sessions() as session:
             await self.reset(session)
 
-            async def planned(farmer_id, fan, year, day):
-                record_id = await self.record(session, farmer_id, fan, crop_year=year)
+            async def planned(farmer_id, fan, year, day, **changes):
+                record_id = await self.record(session, farmer_id, fan, crop_year=year, **changes)
                 await self.add(session, models.G2PRegisterPlanning, **EARLIER["planning"], start_gc=day,
                                end_gc=day, link_internal_record_id=record_id, record_status="ACTIVE")
 
             row = {"land_id": "9657", "submission_id": await self.submission(session, {"farmer_id": F})}
             await planned(G, Y, "2026", "2026-07-01")  # another farmer, same Land ID
             self.assertEqual(await window(row, session), (None, None))
-            await planned(None, X, "2025", "2025-07-01")  # this farmer's old record, FAN only
-            await planned(G, Y, "2025", "2025-08-01")
-            self.assertEqual(await window(row, session), (date(2025, 7, 1), date(2025, 7, 1)))
+            await planned(F, X, "2025", "2025-07-01")  # this farmer, the year before
+            await planned(F, X, "2026", "2026-02-01", production_season="SEASON_BELG")  # another season
+            self.assertEqual(await window(row, session), (None, None))
+            await planned(None, X, "2026", "2026-07-15")  # this farmer's old record, FAN only
+            self.assertEqual(await window(row, session), (date(2026, 7, 15), date(2026, 7, 15)))
 
     async def test_an_old_fan_only_record_keeps_its_land_location(self):
         check = importlib.import_module(services + "land_location").validate_farmer_land_locations
