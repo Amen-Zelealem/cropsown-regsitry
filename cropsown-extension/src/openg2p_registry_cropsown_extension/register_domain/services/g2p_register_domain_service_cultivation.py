@@ -280,22 +280,14 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
 
         master_ids.update(await farmer_record_ids(session, record))
 
-        if master_ids:
+        # This crop record first, then the farmer's other records; never another farmer's Planning.
+        for ids in (master_ids, await farmer_record_ids(session, record, any_season=True)):
             query = "SELECT start_gc, end_gc FROM g2p_register_plannings WHERE link_internal_record_id = ANY(:m_ids) AND record_status = 'ACTIVE'"
-            params = {"m_ids": list(master_ids)}
+            params = {"m_ids": list(ids)}
             if land_id:
                 query += " AND land_id = :land_id"
                 params["land_id"] = land_id
-            res = await session.execute(text(query), params)
-            row = res.fetchone()
-            if row and (row[0] or row[1]):
-                s_val = parse_date(row[0]) if row[0] else start
-                e_val = parse_date(row[1]) if row[1] else end
-                return s_val, e_val
-
-        if land_id:
-            query = "SELECT start_gc, end_gc FROM g2p_register_plannings WHERE land_id = :land_id AND record_status = 'ACTIVE' ORDER BY created_at DESC"
-            res = await session.execute(text(query), {"land_id": land_id})
+            res = await session.execute(text(query + " ORDER BY created_at DESC"), params)
             row = res.fetchone()
             if row and (row[0] or row[1]):
                 s_val = parse_date(row[0]) if row[0] else start

@@ -8,7 +8,7 @@ and against the farmer's registered crop records of any crop year and season.
 """
 from sqlalchemy import text
 
-from .cropsown_intake_validation_service import is_record_deleted, row_lands
+from .cropsown_intake_validation_service import farmer_record_ids, is_record_deleted, row_lands
 from .domain_validation_utils import validation_error
 
 LEVELS = (("region", "Region"), ("zone", "Zone"), ("woreda", "Woreda"), ("kebele", "Kebele"))
@@ -96,16 +96,7 @@ async def validate_farmer_land_locations(session, rows, submission_id, own_secti
             {"sid": str(submission_id), "lands": lands})).fetchall()
         _compare(found, wanted, f" in {name} of this intake")
 
-    farmer = (await session.execute(
-        text("SELECT farmer_id FROM g2p_intake_form_crop_sowns WHERE submission_id = :sid "
-             "AND NULLIF(TRIM(farmer_id), '') IS NOT NULL LIMIT 1"),
-        {"sid": str(submission_id)})).first()
-    if not farmer:
-        return
-    records = [str(r[0]) for r in (await session.execute(
-        text("SELECT internal_record_id FROM g2p_register_crop_sowns "
-             "WHERE TRIM(farmer_id) = :farmer AND record_status = 'ACTIVE'"),
-        {"farmer": str(farmer[0]).strip()})).fetchall()]
+    records = await farmer_record_ids(session, {"submission_id": submission_id}, any_season=True)
     if not records:
         return
     for table, name in SECTIONS:

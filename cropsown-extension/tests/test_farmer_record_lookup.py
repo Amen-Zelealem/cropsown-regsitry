@@ -243,3 +243,35 @@ class FarmerRecordLookupDatabaseTests(NativeDbFixture):
             linked = await self.record(session, F, X, crop_year="2025")  # one that does
             self.assertEqual(await self.found(session, F, None), [old])
             self.assertEqual(sorted(await checks.farmer_records(session, F, None)), sorted([old, linked]))
+
+    async def test_the_season_window_comes_from_this_farmers_planning_only(self):
+        service = importlib.import_module(services + "g2p_register_domain_service_cultivation")
+        window = service.G2PRegisterDomainServiceCultivation()._resolve_season_bounds
+        async with self.sessions() as session:
+            await self.reset(session)
+
+            async def planned(farmer_id, fan, year, day):
+                record_id = await self.record(session, farmer_id, fan, crop_year=year)
+                await self.add(session, models.G2PRegisterPlanning, **EARLIER["planning"], start_gc=day,
+                               end_gc=day, link_internal_record_id=record_id, record_status="ACTIVE")
+
+            row = {"land_id": "9657", "submission_id": await self.submission(session, {"farmer_id": F})}
+            await planned(G, Y, "2026", "2026-07-01")  # another farmer, same Land ID
+            self.assertEqual(await window(row, session), (None, None))
+            await planned(None, X, "2025", "2025-07-01")  # this farmer's old record, FAN only
+            await planned(G, Y, "2025", "2025-08-01")
+            self.assertEqual(await window(row, session), (date(2025, 7, 1), date(2025, 7, 1)))
+
+    async def test_an_old_fan_only_record_keeps_its_land_location(self):
+        check = importlib.import_module(services + "land_location").validate_farmer_land_locations
+        async with self.sessions() as session:
+            await self.reset(session)
+            for farmer_id, fan, region in ((None, X, "ET04"), (G, Y, "ET07")):  # one Land ID, two farmers
+                record_id = await self.record(session, farmer_id, fan)
+                await self.add(session, models.G2PRegisterPlanning, **EARLIER["planning"], region=region,
+                               link_internal_record_id=record_id, record_status="ACTIVE")
+            submission_id = await self.submission(session, {"farmer_id": F})
+            await check(session, [{"land_id": "9657", "region": "ET04"}], submission_id, "cultivations")
+            with self.assertRaises(Exception) as caught:
+                await check(session, [{"land_id": "9657", "region": "ET07"}], submission_id, "cultivations")
+            self.assertIn("Region 'ET04'", getattr(caught.exception, "message", str(caught.exception)))

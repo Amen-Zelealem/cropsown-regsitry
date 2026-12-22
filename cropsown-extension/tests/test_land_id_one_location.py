@@ -67,7 +67,8 @@ class Session:
         self.queries.append(sql)
         table = next((t for t in self.rows if f" {t} " in sql), None)
         hit = self.rows.get(table, [])
-        return SimpleNamespace(fetchall=lambda: hit, first=lambda: hit[0] if hit else None)
+        one = lambda: hit[0] if hit else None
+        return SimpleNamespace(fetchall=lambda: hit, first=one, fetchone=one)
 
 
 def location_row(land_id, location, *extra):
@@ -78,7 +79,8 @@ def check(rows, records, own="plannings"):
     asyncio.run(land_location.validate_farmer_land_locations(Session(rows), records, "sub-1", own))
 
 
-FARMER = {"g2p_intake_form_crop_sowns": [("FR-1234567890",)], "g2p_register_crop_sowns": [("rec-1",)]}
+FARMER = {"g2p_intake_form_crop_sowns": [("FR-1234567890", None, "2026", "SEASON_MEHER")],
+          "g2p_register_crop_sowns": [("rec-1", "2026", "SEASON_MEHER")]}
 
 
 def test_a_location_the_farmers_records_give_differently_is_refused():
