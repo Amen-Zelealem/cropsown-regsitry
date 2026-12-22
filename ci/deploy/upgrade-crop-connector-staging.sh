@@ -53,6 +53,21 @@ for secret in "$NAMESPACE/cropsown-connector" "$NAMESPACE/cropsown-ecr" "$NAMESP
   kubectl get secret -n "${secret%%/*}" "${secret#*/}" -o name > /dev/null || { echo "Secret $secret is missing." >&2; exit 1; }
 done
 
+# Hand-made Secrets the definitions Job reads (its optional: true refs). Plain text: no PyYAML on the agents.
+definition_secrets() {
+  python3 - "$1" <<'PY'
+import sys
+lines = open(sys.argv[1], encoding="utf-8").read().splitlines()
+names = set()
+for at, line in enumerate(lines):
+    if line.strip() == "secretKeyRef:":
+        ref = dict(part.strip().partition(":")[::2] for part in lines[at + 1:at + 4])
+        if ref.get("optional", "").strip() == "true" and ref.get("name", "").strip():
+            names.add(ref["name"].strip())
+print("\n".join(sorted(names)))
+PY
+}
+
 # 2. The connector image of the build that was promoted.
 # A function, not a here-document inside <( ): bash 4.2 (the build agents) cannot parse the
 # quotes in this script inside a process substitution ("bad substitution: no closing `)'").
@@ -126,6 +141,13 @@ PY
 helm lint "$CHART" -f "$VALUES" -f "$STATE/override.values.json" -f "$DEFINITIONS"
 helm get manifest "$RELEASE" -n "$NAMESPACE" > "$STATE/current.yaml"
 helm template "$RELEASE" "$CHART" -n "$NAMESPACE" -f "$VALUES" -f "$STATE/override.values.json" -f "$DEFINITIONS" > "$STATE/target.yaml"
+# A missing one fails the definitions hook (even for enabled: false) and --atomic rolls everything back.
+helm template "$RELEASE" "$CHART" -n "$NAMESPACE" -f "$VALUES" -f "$STATE/override.values.json" -f "$DEFINITIONS" \
+  --show-only templates/definitions-job.yaml > "$STATE/definitions-job.yaml"
+for secret in $(definition_secrets "$STATE/definitions-job.yaml"); do
+  kubectl get secret -n "$NAMESPACE" "$secret" -o name > /dev/null \
+    || { echo "Secret $NAMESPACE/$secret, read by a connector definition, is missing. Create it first." >&2; exit 1; }
+done
 echo "=== manifest diff (running release -> git chart + values + image build $BUILD_TAG) ==="
 diff -u "$STATE/current.yaml" "$STATE/target.yaml" || true
 echo "=== end of diff ==="
