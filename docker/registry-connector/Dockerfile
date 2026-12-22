@@ -10,6 +10,7 @@ RUN site=$(python -c "import sysconfig; print(sysconfig.get_paths()['purelib'])"
     && cp /tmp/registry-connector-extension/openg2p_registry_connector_extension.pth "$site/" \
     && rm -rf /tmp/registry-connector-extension \
     && python -c "from openg2p_connector_service.services.ingestion_service import IngestionService as S; assert getattr(S._wrap_in_g2p_envelope, '_openg2p_registry_connector_extension', False)" \
-    && python -c "from openg2p_connector_service.transports.events.kafka_consumer import KafkaEventConsumer as K; assert getattr(K.iter_messages, '_openg2p_registry_connector_extension_kafka_ssl', False)"
+    && python -c "from openg2p_connector_service.transports.events.kafka_consumer import KafkaEventConsumer as K; assert getattr(K.iter_messages, '_openg2p_registry_connector_extension_kafka_ssl', False) and getattr(K.iter_messages, '_openg2p_registry_connector_extension_kafka_accept', False)" \
+    && python -c "from openg2p_connector_service.services.ingestion_service import IngestionService as S; assert getattr(S.process_record, '_openg2p_registry_connector_extension_registry_outage', False)"
 USER connector
 # Build context = repo root, like the other docker/<component> images.

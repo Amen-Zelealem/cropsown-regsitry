@@ -12,7 +12,9 @@ failing .pth line, so each wrap waits for its module's own import instead:
 * ``...worker``: the beat task that re-drives deliveries which failed for want of a signing key
   (``worker_hook``, ``requeue``).
 * ``...transports.events.kafka_consumer``: an SSL context for SSL and SASL_SSL brokers
-  (``kafka_ssl``).
+  (``kafka_ssl``), and only the messages ``accept_when`` takes (``kafka_accept``).
+* ``...services.ingestion_service`` also: waiting while the registry cannot be reached
+  (``registry_outage``).
 """
 
 import importlib.abc
@@ -32,9 +34,11 @@ def _safely(extend, module) -> None:
 
 
 def _ingestion(module) -> None:
+    from . import registry_outage
     from .install import install
 
     install(module.IngestionService)
+    registry_outage.install(module.IngestionService)
 
 
 def _api(module) -> None:
@@ -51,9 +55,10 @@ def _worker(module) -> None:
 
 
 def _kafka(module) -> None:
-    from .kafka_ssl import install
+    from . import kafka_accept, kafka_ssl
 
-    install(module.KafkaEventConsumer)
+    kafka_ssl.install(module.KafkaEventConsumer)
+    kafka_accept.install(module.KafkaEventConsumer)
 
 
 TARGETS = {
