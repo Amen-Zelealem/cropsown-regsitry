@@ -34,7 +34,7 @@ def test_every_widget_under_the_registry_provider_gets_translated_errors():
 
 def test_every_message_key_a_section_names_has_an_english_sentence():
     named = set(MESSAGE_KEY.findall("".join(r["section_ui_schema"] for r in rows("g2p_register_sections"))))
-    assert {"validation_farmer_id", "validation_fayda_id", "validation_sowing_date_min"} <= named
+    assert {"validation_farmer_id", "validation_fayda_fan_id", "validation_sowing_date_min"} <= named
     english = translations()
     missing = sorted(key for key in named if not re.search("[A-Za-z]", str(english.get(key) or "")))
     assert not missing, f"message keys without text: {missing}"

@@ -61,8 +61,9 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-type": "input",
        "widget-label": "Farmer ID",
        "widget-readonly": false,
-       "widget-required": true,
+       "widget-required": false,
        "widget-data-path": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.farmer_id",
+       "widget-data-options": {"actions": [{"action": "require", "condition": {"field": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.fayda_fan_id", "operator": "empty"}}]},
        "widget-data-validation": {"pattern": "^\\s*FR-[0-9]{10}\\s*$", "patternMessage": "validation_farmer_id"},
        "widget-data-placeholder": "FR- followed by 10 digits"
       }
@@ -74,17 +75,18 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
      "widgets": [
       {
        "widget": "text",
-       "widget-id": "fayda_id",
+       "widget-id": "fayda_fan_id",
        "widget-type": "input",
-       "widget-label": "Fayda ID (FAN or FIN)",
+       "widget-label": "Fayda Alias Number (FAN)",
        "widget-readonly": false,
        "widget-required": false,
-       "widget-data-path": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.fayda_id",
-       "widget-data-validation": {"pattern": "^\\s*(?:[0-9]{12}|[0-9](?:\\s*[0-9]){15})\\s*$", "patternMessage": "validation_fayda_id"},
-       "widget-data-placeholder": "16-digit FAN or 12-digit FIN"
+       "widget-data-path": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.fayda_fan_id",
+       "widget-data-options": {"actions": [{"action": "require", "condition": {"field": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.farmer_id", "operator": "empty"}}]},
+       "widget-data-validation": {"pattern": "^\\s*[0-9](?:\\s*[0-9]){15}\\s*$", "patternMessage": "validation_fayda_fan_id"},
+       "widget-data-placeholder": "16-digit FAN"
       }
      ],
-     "panel-id": "crop_farmer_lookup_fayda_id",
+     "panel-id": "crop_farmer_lookup_fan_id",
      "panel-orientation": "vertical"
     }
    ],
@@ -93,7 +95,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
   }
  ],
  "section-id": "crop_farmer_lookup",
- "section-title": "Farmer lookup",
+ "section-title": "Enter either Farmer ID or FAN",
  "section-editable": true,
  "section-required-for-submit": true
 }',FALSE,FALSE,FALSE,FALSE),
@@ -613,24 +615,15 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-data-placeholder": "FR- followed by 10 digits"
       },
       {
-       "widget": "display",
-       "widget-id": "fayda_fin",
-       "widget-type": "display",
-       "widget-label": "Fayda FIN",
-       "widget-readonly": true,
-       "widget-required": false,
-       "widget-data-path": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.fayda_fin"
-      },
-      {
        "widget": "text",
        "widget-id": "fayda_fan_id",
        "widget-type": "input",
-       "widget-label": "Fayda FAN ID",
+       "widget-label": "Fayda Alias Number (FAN)",
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.fayda_fan_id",
        "widget-data-validation": {"pattern": "^\\s*[0-9](?:\\s*[0-9]){15}\\s*$", "patternMessage": "validation_fayda_fan_id"},
-       "widget-data-placeholder": "Or enter the 16-digit FAN"
+       "widget-data-placeholder": "16-digit FAN"
       }
      ],
      "panel-id": "vertical_panel_cs_common_intake_record_ids",
@@ -864,21 +857,12 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget": "display",
        "widget-id": "fayda_fan_id",
        "widget-type": "display",
-       "widget-label": "Fayda FAN ID",
+       "widget-label": "Fayda Alias Number (FAN)",
        "widget-readonly": true,
        "widget-required": false,
        "widget-data-path": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.fayda_fan_id",
        "widget-data-validation": {"pattern": "^\\s*[0-9](?:\\s*[0-9]){15}\\s*$", "patternMessage": "validation_fayda_fan_id"},
-       "widget-data-placeholder": "Or enter the 16-digit FAN"
-      },
-      {
-       "widget": "display",
-       "widget-id": "fayda_fin",
-       "widget-type": "display",
-       "widget-label": "Fayda FIN",
-       "widget-readonly": true,
-       "widget-required": false,
-       "widget-data-path": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.fayda_fin"
+       "widget-data-placeholder": "16-digit FAN"
       }
      ],
      "panel-id": "vertical_panel_cs_cropsown_record_3",
@@ -3485,24 +3469,15 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-data-placeholder": "FR- followed by 10 digits"
       },
       {
-       "widget": "display",
-       "widget-id": "fayda_fin",
-       "widget-type": "display",
-       "widget-label": "Fayda FIN",
-       "widget-readonly": true,
-       "widget-required": false,
-       "widget-data-path": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.fayda_fin"
-      },
-      {
        "widget": "text",
        "widget-id": "fayda_fan_id",
        "widget-type": "input",
-       "widget-label": "Fayda FAN ID",
+       "widget-label": "Fayda Alias Number (FAN)",
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.fayda_fan_id",
        "widget-data-validation": {"pattern": "^\\s*[0-9](?:\\s*[0-9]){15}\\s*$", "patternMessage": "validation_fayda_fan_id"},
-       "widget-data-placeholder": "Or enter the 16-digit FAN"
+       "widget-data-placeholder": "16-digit FAN"
       }
      ],
      "panel-id": "vertical_panel_cs_intake_record_ids",
@@ -4250,21 +4225,12 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget": "text",
        "widget-id": "fayda_fan_id",
        "widget-type": "input",
-       "widget-label": "Fayda FAN ID",
+       "widget-label": "Fayda Alias Number (FAN)",
        "widget-readonly": true,
        "widget-required": false,
        "widget-data-path": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.fayda_fan_id",
        "widget-data-validation": {"pattern": "^\\s*[0-9](?:\\s*[0-9]){15}\\s*$", "patternMessage": "validation_fayda_fan_id"},
-       "widget-data-placeholder": "Or enter the 16-digit FAN"
-      },
-      {
-       "widget": "display",
-       "widget-id": "fayda_fin",
-       "widget-type": "display",
-       "widget-label": "Fayda FIN",
-       "widget-readonly": true,
-       "widget-required": false,
-       "widget-data-path": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.fayda_fin"
+       "widget-data-placeholder": "16-digit FAN"
       }
      ],
      "panel-id": "vertical_panel_cs_production_farmer_1",
@@ -5461,19 +5427,10 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget": "text",
        "widget-id": "fayda_fan_id",
        "widget-type": "input",
-       "widget-label": "Fayda FAN ID",
+       "widget-label": "Fayda Alias Number (FAN)",
        "widget-required": false,
        "widget-data-path": "fa120001-0000-4000-8000-000000000001.fayda_fan_id",
        "widget-data-validation": {"pattern": "^\\s*[0-9](?:\\s*[0-9]){15}\\s*$", "patternMessage": "validation_fayda_fan_id"}
-      },
-      {
-       "widget": "display",
-       "widget-id": "farmer_reference_fin",
-       "widget-type": "display",
-       "widget-label": "Fayda FIN",
-       "widget-readonly": true,
-       "widget-required": false,
-       "widget-data-path": "fa120001-0000-4000-8000-000000000001.fayda_fin"
       }
      ],
      "panel-id": "vp_cs_farmer_1",

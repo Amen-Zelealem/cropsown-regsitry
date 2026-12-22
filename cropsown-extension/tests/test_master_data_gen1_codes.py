@@ -192,7 +192,7 @@ def _template():
     return Environment().from_string(text)
 
 
-IDENTITY = {"farmer_identity": {"farmer_id": "FR-0000000001", "fayda_id": "001234567890"},
+IDENTITY = {"farmer_identity": {"farmer_id": "FR-0000000001", "fayda_id": "0000123456789012"},
             "production_season_info": {"crop_year": "2026", "production_season": "SEASON_MEHER"}}
 
 

@@ -35,7 +35,8 @@ COMMON = {("cs_common_intake_season", "crop_year"): "crop_year",
           ("cs_common_intake_season", "production_season"): "production_season",
           ("cs_intake_season", "crop_year"): "crop_year",
           ("cs_intake_season", "production_season"): "production_season",
-          ("crop_farmer_lookup", "farmer_id"): "farmer_id"}
+          ("crop_farmer_lookup", "farmer_id"): "farmer_id",
+          ("crop_farmer_lookup", "fayda_fan_id"): "fayda_id_entered"}
 # (section, registry field) -> the question that fills it
 QUESTIONS = {
     "crop_sown_registry_plan": {
@@ -129,7 +130,7 @@ def test_every_required_registry_field_is_a_required_question(registry, form_id)
     required, _ = registry
     questions = {**COMMON, **QUESTIONS[form_id]}
     rows = survey(form_id)
-    wanted = []
+    wanted, either_or = [], set()
     for mnemonic, is_list, schema in intake_sections(form_id):
         table = required.table_of(schema) if is_list else None
         widgets = table["widget-data-columns"] if table else list(required.widgets_of(schema))
@@ -138,11 +139,14 @@ def test_every_required_registry_field_is_a_required_question(registry, form_id)
             if (widget.get("widget") not in required.SKIPPED and not widget.get("widget-readonly")
                     and (widget.get("widget-required") is True or conditional)):
                 wanted.append((mnemonic, required.field_of(widget)))
+                if widget.get("widget-required") is not True:
+                    either_or.add((mnemonic, required.field_of(widget)))
     assert wanted, form_id
     for key in wanted:
         assert key in questions, f"{form_id}: no ODK question recorded for the required registry field {key}"
         asked = [r for r in rows if r["name"] == questions[key]]
-        assert asked and all(r["required"] == "yes" for r in asked), (form_id, key, questions[key])
+        # A field required only when another is empty (Farmer ID or FAN) is asked with that condition.
+        assert asked and all(r["required"] == "yes" or (key in either_or and r["required"].startswith("${")) for r in asked), (form_id, key, questions[key])
     for row in rows:
         if row["required"] == "yes":
             assert row["required_message"], (form_id, row["name"])
@@ -150,7 +154,7 @@ def test_every_required_registry_field_is_a_required_question(registry, form_id)
 
 # One valid answer per question a submission may be made to give.
 ANSWERS = {
-    "farmer_id": "FR-1234567890", "fayda_id_entered": "123456789012", "crop_year": "2026",
+    "farmer_id": "FR-1234567890", "fayda_id_entered": "1234567890123456", "crop_year": "2026",
     "production_season": "SEASON_MEHER", "season_id": "SEASON_MEHER", "cluster_season_id": "SEASON_MEHER",
     "cluster_status_ids": "clustered independent", "land_info_id": "LAND-1", "cluster_land_info_id": "LAND-2",
     "infestation_land_info_id": "LAND-1", "crop_category_id": "cereals", "crop_name_id": "teff", "actual_crop_name": "teff",
@@ -178,7 +182,8 @@ def submission(form_id, without=(), answers=None):
             stack.append(child)
         elif kind in ("end_group", "end_repeat"):
             stack.pop()
-        elif (row["required"] == "yes" or row["name"] in (answers or {})) and row["name"] not in without:
+        elif (row["required"] == "yes" or row["name"] in ("farmer_id", "fayda_id_entered") or
+              row["name"] in (answers or {})) and row["name"] not in without:
             stack[-1][row["name"]] = given[row["name"]]
         elif row["name"] == "fayda_id":
             stack[-1][row["name"]] = ANSWERS["fayda_id_entered"]

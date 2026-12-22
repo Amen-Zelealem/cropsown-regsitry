@@ -18,7 +18,7 @@ pytestmark = pytest.mark.skipif('cropsown' not in PACKAGE, reason='crop transfor
 def render(**sections):
     template = (ROOT / 'templates' / 'odk_to_crop_intake.j2').read_text(encoding='utf-8')
     data = {
-        'farmer_identity': {'farmer_id': 'FR-0000000001', 'fayda_id': '001234567890'},
+        'farmer_identity': {'farmer_id': 'FR-0000000001', 'fayda_id': '0000123456789012'},
         'production_season_info': {'crop_year': '2026', 'production_season': 'SEASON_MEHER'},
         **sections,
     }

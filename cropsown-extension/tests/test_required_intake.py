@@ -45,8 +45,8 @@ def _section(section_id, register, is_list, ui, description=""):
 
 LOOKUP = _section("crop_farmer_lookup", ROOT, False, {
     "section-title": "Farmer lookup",
-    "panels": [{"widgets": [_widget("farmer_id", True, label="Farmer ID"),
-                            _widget("fayda_id", True, label="Fayda ID (FAN or FIN)")]}]})
+    "panels": [{"widgets": [_widget("farmer_id", False, label="Farmer ID", options={"actions": [{"action": "require", "condition": {"field": f"{ROOT}.fayda_fan_id", "operator": "empty"}}]}),
+                            _widget("fayda_fan_id", False, label="Fayda Alias Number (FAN)", options={"actions": [{"action": "require", "condition": {"field": f"{ROOT}.farmer_id", "operator": "empty"}}]})]}]})
 SEASON = _section("season", ROOT, False, {
     "section-title": "Production Season",
     "panels": [{"widgets": [_widget("crop_year", True, "number", label="Crop Year"),
@@ -171,16 +171,12 @@ def test_clearing_a_required_field_is_refused():
         "Production Season: fill in Production Season")
 
 
-def test_the_farmer_lookup_takes_the_typed_fayda_id_or_the_stored_one():
+def test_the_farmer_lookup_takes_the_farmer_id_or_the_fan():
     service = Service([LOOKUP])
-    assert _refused(service.save, LOOKUP, [{"internal_record_id": "r1", "farmer_id": "FR-0000000001"}]) == (
-        "Farmer lookup: fill in Fayda ID (FAN or FIN)")
-    assert service.save(LOOKUP, [{"internal_record_id": "r1", "farmer_id": "FR-0000000001",
-                                  "fayda_id": "001234567890"}]) == "saved"
-    stored = Service([LOOKUP])
-    stored.stored[ROOT] = {"r1": {"internal_record_id": "r1", "farmer_id": "FR-0000000001",
-                                  "fayda_fin": "001234567890"}}
-    assert stored.save(LOOKUP, [{"internal_record_id": "r1", "farmer_id": "FR-0000000002"}]) == "saved"
+    assert _refused(service.save, LOOKUP, [{"internal_record_id": "r1"}]) == (
+        "Farmer lookup: fill in Farmer ID, Fayda Alias Number (FAN)")
+    assert service.save(LOOKUP, [{"internal_record_id": "r1", "farmer_id": "FR-0000000001"}]) == "saved"
+    assert service.save(LOOKUP, [{"internal_record_id": "r1", "fayda_fan_id": "1234567890123456"}]) == "saved"
 
 
 def test_a_hidden_field_is_not_required():
@@ -222,7 +218,7 @@ def test_a_document_attached_by_the_worker_counts_as_saved():
 def test_finalizing_an_incomplete_web_submission_is_refused():
     service = Service([LOOKUP, SEASON, PLANNING])
     service.stored[ROOT] = {"r1": {"internal_record_id": "r1", "farmer_id": "FR-0000000001",
-                                   "fayda_fin": "001234567890", "crop_year": 2026}}
+                                   "fayda_fan_id": "1234567890123456", "crop_year": 2026}}
     assert _refused(service.finalize) == (
         "Production Season: fill in Production Season; Crop Planning Details: add at least one row")
     assert not service.platform_finalized
@@ -241,13 +237,13 @@ def test_finalizing_a_complete_submission_passes():
 def test_a_section_never_opened_is_refused_at_submit():
     service = Service([LOOKUP, SEASON])
     service.stored[ROOT] = {"r1": {"internal_record_id": "r1", "farmer_id": "FR-0000000001",
-                                   "fayda_fin": "001234567890"}}
+                                   "fayda_fan_id": "1234567890123456"}}
     assert _refused(service.finalize) == "Production Season: fill in Crop Year, Production Season"
 
 
 def test_a_form_with_nothing_saved_names_every_section():
     service = Service([LOOKUP, SEASON])
-    assert _refused(service.finalize) == ("Farmer lookup: fill in Farmer ID, Fayda ID (FAN or FIN); "
+    assert _refused(service.finalize) == ("Farmer lookup: fill in Farmer ID, Fayda Alias Number (FAN); "
                                           "Production Season: fill in Crop Year, Production Season")
 
 
@@ -256,15 +252,15 @@ def test_an_incomplete_odk_intake_is_refused_with_a_readable_reason():
     # An answer missing from the submission stops the save with a sentence the
     # ingestion row records; nothing else is raised.
     service = Service([LOOKUP, SEASON])
-    submission = [{"internal_record_id": "r1", "farmer_id": "FR-0000000001", "oan_documents": {}}]
+    submission = [{"internal_record_id": "r1", "oan_documents": {}}]
     message = _refused(service.save, LOOKUP, submission, submission_id=None)
-    assert message == "Farmer lookup: fill in Fayda ID (FAN or FIN)"
+    assert message == "Farmer lookup: fill in Farmer ID, Fayda Alias Number (FAN)"
     assert "_" not in message and "REQ-VAL" not in message
 
 
 def test_an_incomplete_partner_intake_is_refused_at_submit():
     service = Service([LOOKUP, SEASON])
-    service.stored[ROOT] = {"r1": {"internal_record_id": "r1", "farmer_id": "FR-0000000001", "fayda_fin": "001234567890"}}
+    service.stored[ROOT] = {"r1": {"internal_record_id": "r1", "farmer_id": "FR-0000000001", "fayda_fan_id": "1234567890123456"}}
     assert _refused(service.finalize) == "Production Season: fill in Crop Year, Production Season"
 
 

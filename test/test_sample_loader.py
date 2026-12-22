@@ -137,7 +137,7 @@ def test_each_stage_with_rows_is_one_intake_in_stage_order(loader):
     assert list(planning) == ["crop_farmer_lookup", "cropsown_intake_season_section_01",
                               "cropsown_planning_details_section_01",
                               "cropsown_cluster_details_section_01"]
-    assert planning["crop_farmer_lookup"] == [{"internal_record_id": root, "fayda_id": "502628318720"}]  # no Farmer ID yet
+    assert planning["crop_farmer_lookup"] == [{"internal_record_id": root}]  # the Farmer ID is added when the Farmer is found
     assert planning["cropsown_intake_season_section_01"][0]["crop_year"] == "2028"
     line = planning["cropsown_planning_details_section_01"][0]
     assert line["link_internal_record_id"] == root and "land_ref" not in line and line["land_id"] == "Plot 1"
@@ -205,8 +205,8 @@ class FakeRegistry:
             raise loader_module().ReferencePending(f"no farmer reference for Fayda number {fayda_id} yet")
         return {"farmer_id": self.references[fayda_id]}
 
-    def stage_intakes(self, form_id, fin, year, root):
-        return self.previous.get((form_id, fin), [])
+    def stage_intakes(self, form_id, farmer_id, year, root):
+        return self.previous.get((form_id, farmer_id), [])
 
     def approval_status(self, submission_id):
         return self.status.get(submission_id)
@@ -297,8 +297,8 @@ def test_nobody_is_loaded_before_they_are_in_the_farmer_registry(loader):
 def test_a_rerun_skips_approved_stages_and_resumes_waiting_ones(loader):
     cultivation = plan(loader)[0]["stages"][1]["root"]
     registry = FakeRegistry(previous={
-        ("form-1", "502628318720"): [("sub-old", "FINAL", "APPROVED", "root-old")],
-        ("form-2", "502628318720"): [("sub-wait", "FINAL", "PENDING", cultivation)],
+        ("form-1", "FR-9610506580"): [("sub-old", "FINAL", "APPROVED", "root-old")],
+        ("form-2", "FR-9610506580"): [("sub-wait", "FINAL", "PENDING", cultivation)],
     })
     registry.pending = ["sub-wait"]
     done, submitted, _ = run(loader, registry)
@@ -447,7 +447,7 @@ def test_the_task_is_found_on_a_later_page(loader):
 
 def test_a_draft_left_by_a_failed_run_is_completed_not_entered_again(loader):
     planning = plan(loader)[0]["stages"][0]["root"]
-    registry = FakeRegistry(previous={("form-1", "502628318720"): [("sub-draft", "DRAFT", None, planning)]})
+    registry = FakeRegistry(previous={("form-1", "FR-9610506580"): [("sub-draft", "DRAFT", None, planning)]})
     done, submitted, _ = run(loader, registry)
     assert submitted[0] == ("draft", "sub-draft") and done["drafts completed"] == 1
 
@@ -549,7 +549,7 @@ def test_a_lost_decision_is_read_again_not_resent(loader, monkeypatch):
 @pytest.mark.parametrize("status", ["DRAFT", "PENDING"])
 def test_an_intake_somebody_else_entered_is_never_completed_or_approved(loader, status):
     draft, approval = ("DRAFT", None) if status == "DRAFT" else ("FINAL", "PENDING")
-    registry = FakeRegistry(previous={("form-1", "502628318720"): [("sub-tester", draft, approval, "a-testers-record")]})
+    registry = FakeRegistry(previous={("form-1", "FR-9610506580"): [("sub-tester", draft, approval, "a-testers-record")]})
     registry.pending = ["sub-tester"]
     done, submitted, _ = run(loader, registry)
     assert ("draft", "sub-tester") not in submitted and submitted[0][0] == "1"
@@ -616,7 +616,7 @@ def test_the_loaders_own_draft_is_found_before_its_crop_year_is_saved(loader):
     asked = []
     registry = loader.Registry.__new__(loader.Registry)
     registry.rows = lambda sql, params=(): asked.append(params) or [("sub-1", "DRAFT", None, "root-1")]
-    assert registry.stage_intakes("form-1", "502628318720", 2028, "root-1") == [("sub-1", "DRAFT", None, "root-1")]
+    assert registry.stage_intakes("form-1", "FR-9610506580", 2028, "root-1") == [("sub-1", "DRAFT", None, "root-1")]
     assert "root-1" in asked[0]  # matched by the root record id, which the first (lookup) section already saves
 
 
@@ -753,10 +753,10 @@ def test_after_the_first_slow_ingest_no_further_farmer_starts(loader):
 
 
 def test_a_rerun_skips_an_approved_intake_still_pending_but_reports_one_whose_ingest_failed(loader):
-    registry = FakeRegistry(previous={("form-1", "502628318720"): [("sub-old", "FINAL", "APPROVED", "root-old")]})
+    registry = FakeRegistry(previous={("form-1", "FR-9610506580"): [("sub-old", "FINAL", "APPROVED", "root-old")]})
     done, submitted, _ = run(loader, registry)
     assert done["intakes already approved"] == 1 and done["intakes approved, ingest failed"] == 0
-    registry = FakeRegistry(previous={("form-1", "502628318720"): [("sub-old", "FINAL", "APPROVED", "root-old")]})
+    registry = FakeRegistry(previous={("form-1", "FR-9610506580"): [("sub-old", "FINAL", "APPROVED", "root-old")]})
     registry.failures["sub-old"] = ("status ERROR, attempts 5, error 'boom'", 5)
     done, submitted, _ = run(loader, registry)
     assert done["intakes approved, ingest failed"] == 1 and done["intakes already approved"] == 0
@@ -774,7 +774,7 @@ def test_the_job_start_comes_from_the_environment_or_pid_1_and_ignores_nonsense(
 
 
 def test_a_rerun_does_not_submit_the_next_stage_while_an_approved_one_is_not_ingested(loader):
-    registry = FakeRegistry(previous={("form-1", "502628318720"): [("sub-old", "FINAL", "APPROVED", "root-old")]})
+    registry = FakeRegistry(previous={("form-1", "FR-9610506580"): [("sub-old", "FINAL", "APPROVED", "root-old")]})
     registry.unprocessed.add("sub-old")
     done, submitted, _ = run(loader, registry)
     assert submitted == [] and done["intakes approved, ingest pending"] == 1

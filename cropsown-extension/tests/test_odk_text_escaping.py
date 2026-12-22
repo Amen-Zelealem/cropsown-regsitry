@@ -15,7 +15,7 @@ TEMPLATE = ROOT / 'templates' / 'odk_to_crop_intake.j2'
 
 pytestmark = pytest.mark.skipif('cropsown' not in PACKAGE, reason='crop transform')
 
-IDENTITY = {'farmer_identity': {'farmer_id': 'FR-0000000001', 'fayda_id': '001234567890'},
+IDENTITY = {'farmer_identity': {'farmer_id': 'FR-0000000001', 'fayda_id': '0000123456789012'},
             'production_season_info': {'crop_year': '2026', 'production_season': 'SEASON_MEHER'},
             '__system': {'submissionDate': '2026-11-11T08:00:00Z'}}
 

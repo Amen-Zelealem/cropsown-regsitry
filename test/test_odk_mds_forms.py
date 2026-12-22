@@ -74,8 +74,10 @@ def check_identity(survey, form_id):
     inside = first_group(survey)
     asked = questions(inside)
     assert [r["name"] for r in asked] == ["farmer_id", "fayda_id_entered"], form_id
-    assert all(r["required"] == "yes" for r in asked), form_id
     farmer, fayda = asked
+    # either one is enough: each is required while the other is empty
+    assert farmer["required"] == "${fayda_id_entered} = ''" and fayda["required"] == "${farmer_id} = ''", form_id
+    assert fayda["label"] == "Fayda Alias Number (FAN)" and "FIN" not in str(asked), form_id
     constraint = re.fullmatch(r"regex\(\., '([^']+)'\)", farmer["constraint"])
     assert constraint, form_id
     valid_farmer_id = re.compile(constraint.group(1)).fullmatch
@@ -83,7 +85,7 @@ def check_identity(survey, form_id):
     for bad in ("FR-" + "1" * 9, "FR-" + "1" * 11, "FR-" + "1" * 12,
                 "FR-" + "\uff11" * 10, "fr-" + "1" * 10, "1" * 10):
         assert not valid_farmer_id(bad), (form_id, bad)
-    assert fayda["constraint"] == "regex(translate(., ' ', ''), '^([0-9]{12}|[0-9]{16})$')"
+    assert fayda["constraint"] == "regex(translate(., ' ', ''), '^[0-9]{16}$')"
     calculates = [r for r in inside if r["type"] == "calculate"]
     # the transform reads fayda_id: the typed value without its spaces
     assert [(r["name"], r["calculation"]) for r in calculates] == [("fayda_id", "translate(${fayda_id_entered}, ' ', '')")]

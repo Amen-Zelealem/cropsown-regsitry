@@ -1,4 +1,4 @@
-"""Crop Sown register list: show Fayda FAN ID only; Fayda FIN must not appear in search results."""
+"""Crop Sown register list: show the Fayda Alias Number only; the FIN must not appear in search results."""
 import json
 
 from seed_rows import rows
@@ -12,7 +12,7 @@ def test_the_crop_sown_list_shows_fan_and_excludes_fin():
     names = [c["field_name"] for c in columns]
     assert "fayda_fan_id" in names
     assert "fayda_fin" not in names
-    assert columns[names.index("fayda_fan_id")]["display_label"] == "Fayda FAN ID"
+    assert columns[names.index("fayda_fan_id")]["display_label"] == "Fayda Alias Number (FAN)"
 
 
 def test_every_language_has_a_header_for_the_fan_column():

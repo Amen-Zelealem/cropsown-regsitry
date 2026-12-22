@@ -62,7 +62,7 @@ class G2PSchemaCropSown:
             try:
                 return normalize_uid(v)
             except FarmerReferenceError as error:
-                raise ValueError("Fayda FAN ID: enter exactly 16 digits, optionally spaced in four groups. Use the Fayda FIN field for a 12-digit number") from error
+                raise ValueError("Fayda Alias Number (FAN): enter exactly 16 digits, optionally spaced in four groups") from error
         return v
 
     @field_validator("land_id")

@@ -13,7 +13,6 @@ from datetime import date
 from ...farmer_reference.profile import (
     FarmerReferenceError,
     normalize_farmer_id,
-    normalize_fin,
     normalize_uid,
 )
 
@@ -105,9 +104,7 @@ _ETH_MOBILE_RE = re.compile(r"(?:\+251|0)[79]\d{8}")
 
 LABELS = {
     "farmer_id": "Farmer ID",
-    "fayda_fin": "Fayda FIN",
-    "fayda_fan_id": "Fayda FAN ID",
-    "fayda_id": "Fayda ID (FAN or FIN)",
+    "fayda_fan_id": "Fayda Alias Number (FAN)",
     "da_name": "Development agent name",
     "surveyor_name": "Development agent name",
     "supervisor_name": "Supervisor name",
@@ -127,14 +124,10 @@ MESSAGES = {
     "validation_rule_name_format": "{label}: use 1 to 100 letters, spaces, hyphens or apostrophes. Do not use digits or other symbols.",
     "validation_rule_amharic_name_format": "{label}: use 1 to 100 Ethiopic letters, spaces, hyphens or apostrophes. Do not use digits or other symbols.",
     "validation_rule_farmer_id_format": "{label}: enter FR- followed by exactly 10 digits, preserving leading zeroes.",
-    "validation_rule_fin_format": "{label}: enter exactly 12 digits. Use the Fayda FAN ID field for a 16-digit number.",
-    "validation_rule_fan_format": "{label}: enter exactly 16 digits, optionally separated by spaces. Use the Fayda FIN field for a 12-digit number.",
+    "validation_rule_fan_format": "{label}: enter exactly 16 digits, optionally separated by spaces.",
     "validation_rule_date_format": "{label}: enter a real date. In imported files, write dates as year-month-day in the Gregorian calendar, for example 2018-12-25.",
     "validation_rule_date_min": "{label}: the date is too early. Enter a date in 1900 or later.",
     "validation_rule_date_future": "{label}: the date is in the future. Enter today's date or an earlier date.",
-    "validation_rule_farmer_id_required": "{label}: enter the farmer's Farmer Registry ID (FR- followed by 10 digits).",
-    "validation_rule_fayda_one_of": "Fayda ID: enter the 16-digit FAN or the 12-digit FIN.",
-    "validation_rule_fayda_id_format": "{label}: enter the 16-digit FAN or the 12-digit FIN, digits only.",
     "validation_rule_numeric": "{label}: enter a number only — no letters, spaces or other symbols.",
     "validation_rule_non_negative": "{label}: enter a number that is 0 or greater. Negative values are not allowed.",
     "validation_rule_percentage": "{label}: enter a number between 0 and 100.",
@@ -197,7 +190,6 @@ def clean_records(records):
             continue
         if record.get("edit_action") == "DELETE":
             continue
-        problems.extend(split_fayda_id(record))
         for key, value in list(record.items()):
             field = key.rsplit(".", 1)[-1] if isinstance(key, str) else None
             if field in LAND_ID_FIELDS and isinstance(value, str) and value != "" and not value.strip():
@@ -208,6 +200,8 @@ def clean_records(records):
                 problems.append(Issue(field, "validation_rule_land_id_long"))
                 continue
             if value is None or isinstance(value, str) and not value.strip():
+                if field in {"farmer_id", "fayda_fan_id"}:
+                    record[key] = None  # a blank identity is nothing stored, not an empty text
                 continue
             if field in PERSON_NAMES:
                 problem = name_issue(value, field)
@@ -215,10 +209,9 @@ def clean_records(records):
                     problems.append(problem)
                 else:
                     record[key] = value.strip()
-            elif field in {"farmer_id", "fayda_fin", "fayda_fan_id"}:
+            elif field in {"farmer_id", "fayda_fan_id"}:
                 normalizer, error_key = {
                     "farmer_id": (normalize_farmer_id, "validation_rule_farmer_id_format"),
-                    "fayda_fin": (normalize_fin, "validation_rule_fin_format"),
                     "fayda_fan_id": (normalize_uid, "validation_rule_fan_format"),
                 }[field]
                 try:
@@ -265,67 +258,7 @@ def clean_records(records):
             elif field in MOBILE_FIELDS:
                 if not _ETH_MOBILE_RE.fullmatch(str(value).strip()):
                     problems.append(Issue(field, "validation_rule_mobile"))
-        problems.extend(identity_issues(record))
     return problems
-
-
-def split_fayda_id(record):
-    """Store the one typed Fayda ID of the Farmer lookup section as FAN or FIN.
-
-    The section asks for a single, optional Fayda ID. Sixteen digits are a FAN and
-    twelve digits are a FIN; the value is stored in the existing fayda_fan_id or
-    fayda_fin field and the other one is cleared, so the Farmer reference lookup,
-    dedup and stored data keep their two separate fields. A blank box clears both
-    (the Farmer ID alone identifies the farmer, and the lookup fills the Fayda ID
-    the Farmer Registry holds), so a wrong Fayda ID can be removed. A blank box
-    with no Farmer ID either is an error.
-    """
-    issues = []
-    for key in [k for k in record if isinstance(k, str) and k.rsplit(".", 1)[-1] == "fayda_id"]:
-        value = record.pop(key)
-        prefix = key[: -len("fayda_id")]
-        if value is None or isinstance(value, str) and not value.strip():
-            farmer_id = next((v for k, v in record.items() if isinstance(k, str) and k.rsplit(".", 1)[-1] == "farmer_id"), "")
-            if not (farmer_id.strip() if isinstance(farmer_id, str) else farmer_id):
-                # Fayda is optional when a Farmer ID identifies the record.
-                issues.append(Issue("farmer_id", "validation_rule_farmer_id_required"))
-                issues.append(Issue("fayda_id", "validation_rule_fayda_one_of"))
-            else:
-                record[prefix + "fayda_fan_id"] = record[prefix + "fayda_fin"] = None
-            continue
-        digits = "".join(value.split()) if isinstance(value, str) else ""
-        if digits.isascii() and digits.isdigit() and len(digits) in (12, 16):
-            record[prefix + "fayda_fan_id"] = digits if len(digits) == 16 else None
-            record[prefix + "fayda_fin"] = digits if len(digits) == 12 else None
-        else:
-            issues.append(Issue("fayda_id", "validation_rule_fayda_id_format"))
-    return issues
-
-
-def identity_issues(record):
-    """A farmer is identified by its Farmer ID; a Fayda ID (FIN or FAN) is optional.
-
-    Only a record with neither a Farmer ID nor a Fayda ID also gets the Fayda error.
-
-    Checked only on records that carry the identity fields (the intake's
-    Farmer Identity section), so other sections and child rows are untouched.
-    """
-    def value(field):
-        for key, item in record.items():
-            if isinstance(key, str) and key.rsplit(".", 1)[-1] == field:
-                return item.strip() if isinstance(item, str) else item
-        return None
-
-    fields = {key.rsplit(".", 1)[-1] for key in record if isinstance(key, str)}
-    if not {"farmer_id", "fayda_fin", "fayda_fan_id"} <= fields:
-        return []
-    issues = []
-    if not value("farmer_id"):
-        issues.append(Issue("farmer_id", "validation_rule_farmer_id_required"))
-        # Fayda is optional when a Farmer ID identifies the record.
-        if not value("fayda_fin") and not value("fayda_fan_id"):
-            issues.append(Issue("fayda_fin", "validation_rule_fayda_one_of"))
-    return issues
 
 
 async def _translations():

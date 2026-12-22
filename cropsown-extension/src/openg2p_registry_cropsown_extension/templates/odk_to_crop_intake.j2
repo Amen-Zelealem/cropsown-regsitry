@@ -169,12 +169,15 @@
 {% set production_season_info = d.get('production_season_info') or d.get('season_details') or {} %}
 {% set farmer_plot = d.get('farmer_plot') or {} %}
 {% set address_info = d.get('address') or {} %}
-{% set fayda_id = farmer_id.get('fayda_id') or farmer_plot.get('fayda_id') or farmer_id.get('fayda_fin') or farmer_plot.get('fayda_fin') or farmer_id.get('fayda_fan_id') or farmer_id.get('fyda_id') or farmer_plot.get('fayda_fan_id') or farmer_plot.get('fyda_id') or '' %}
+{% set fayda_id = farmer_id.get('fayda_id') or farmer_plot.get('fayda_id') or farmer_id.get('fayda_fan_id') or farmer_id.get('fyda_id') or farmer_plot.get('fayda_fan_id') or farmer_plot.get('fyda_id') or '' %}
 {% set farmer_id_val = farmer_id.get('farmer_id') or farmer_plot.get('farmer_id') or '' %}
 {#- A Farmer ID that is given must be FR- plus 10 digits; a submission without one is left to the later steps, as before. Fails the row with the message exactly as written, in the plain and in the chainable environment alike. -#}
 {% macro refuse(message) %}{{ unset.__class__(message)() }}{% endmacro %}
 {% set farmer_id_check = (farmer_id_val or '') | string | trim | upper %}
 {% if farmer_id_check and not (farmer_id_check.startswith('FR-') and farmer_id_check[3:].isdigit() and farmer_id_check.isascii() and farmer_id_check | length == 13) %}{{ refuse('Farmer ID must be FR- plus 10 digits') }}{% endif %}
+{% set fan_check = (fayda_id or '') | string | replace(' ', '') %}
+{% if fan_check and not (fan_check.isascii() and fan_check.isdigit() and fan_check | length == 16) %}{{ refuse('Fayda Alias Number (FAN) must be 16 digits') }}{% endif %}
+{% if not (farmer_id_check or fan_check) %}{{ refuse('Enter either the Farmer ID or the Fayda Alias Number (FAN)') }}{% endif %}
 {% set sub_date = d.get('__system', {}).get('submissionDate', '2026-01-01') %}
 {% set crop_year = production_season_info.get('crop_year') or farmer_id.get('crop_year') or farmer_plot.get('crop_year') or '' %}
 {% if not crop_year | string | trim %}{{ refuse('Crop year is required') }}{% endif %}
@@ -228,10 +231,9 @@
   {% endfor %}
   "crop_farmer_lookup": [
     {
-      "record_name": {{ (farmer_id_val) | trim | tojson }},
-      "farmer_id": {{ (farmer_id_val) | trim | tojson }},
-      "fayda_fin": {{ (fayda_id if fayda_id | length == 12 else none) | tojson }},
-      "fayda_fan_id": {{ (fayda_id if fayda_id and fayda_id | length != 12 else none) | tojson }},
+      "record_name": {{ ((farmer_id_val | trim) or fan_check) | tojson }},
+      "farmer_id": {{ ((farmer_id_val | trim) or none) | tojson }},
+      "fayda_fan_id": {{ (fan_check or none) | tojson }},
       "region": {{ (reg_val) | trim | tojson }},
       "region_name": {{ (reg_name) | trim | tojson }},
       "zone": {{ (zone_val) | trim | tojson }},
@@ -437,9 +439,8 @@
   {% endfor %}
   "crop_farmer_lookup": [
     {
-      "farmer_id": {{ farmer_id_val | tojson }},
-      "fayda_fin": {{ (fayda_id if fayda_id | length == 12 else none) | tojson }},
-      "fayda_fan_id": {{ (fayda_id if fayda_id and fayda_id | length != 12 else none) | tojson }},
+      "farmer_id": {{ (farmer_id_val or none) | tojson }},
+      "fayda_fan_id": {{ (fan_check or none) | tojson }},
       "region": {{ (reg_val) | trim | tojson }},
       "region_name": {{ (reg_name) | trim | tojson }},
       "zone": {{ (zone_val) | trim | tojson }},
@@ -639,9 +640,8 @@
   {% set inf_list = inf_raw if (inf_raw is iterable and inf_raw is not mapping and inf_raw is not string) else ([inf_raw] if inf_raw else []) %}
   "crop_farmer_lookup": [
     {
-      "farmer_id": {{ farmer_id_val | tojson }},
-      "fayda_fin": {{ (fayda_id if fayda_id | length == 12 else none) | tojson }},
-      "fayda_fan_id": {{ (fayda_id if fayda_id and fayda_id | length != 12 else none) | tojson }},
+      "farmer_id": {{ (farmer_id_val or none) | tojson }},
+      "fayda_fan_id": {{ (fan_check or none) | tojson }},
       "region": {{ (reg_val) | trim | tojson }},
       "region_name": {{ (reg_name) | trim | tojson }},
       "zone": {{ (zone_val) | trim | tojson }},
@@ -804,9 +804,8 @@
   {% set harvest_season = season_map.get(raw_s, raw_s | upper) %}
   "crop_farmer_lookup": [
     {
-      "farmer_id": {{ farmer_id_val | tojson }},
-      "fayda_fin": {{ (fayda_id if fayda_id | length == 12 else none) | tojson }},
-      "fayda_fan_id": {{ (fayda_id if fayda_id and fayda_id | length != 12 else none) | tojson }},
+      "farmer_id": {{ (farmer_id_val or none) | tojson }},
+      "fayda_fan_id": {{ (fan_check or none) | tojson }},
       "region": {{ (reg_val) | trim | tojson }},
       "region_name": {{ (reg_name) | trim | tojson }},
       "zone": {{ (zone_val) | trim | tojson }},

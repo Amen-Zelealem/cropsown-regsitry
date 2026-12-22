@@ -9,7 +9,7 @@ CropIntakeService adds to the platform's intake service:
 - the Farmer check: when the Farmer is not yet in this registry's Farmer register, Submit asks the Farmer
   Registry to send it (farmer_reference/request.py); the intake is submitted, and is not approved until it has
   arrived. The record keeps the IDs it was submitted with as its link;
-- the required-field, Fayda-ID and direct-approval guards.
+- the required-field and direct-approval guards; a FAN with no Farmer ID takes its Farmer ID at Submit.
 """
 from contextvars import ContextVar
 from pathlib import Path
@@ -23,10 +23,9 @@ from sqlalchemy import select
 
 from ...direct_approval import DirectApprovalClosed
 from ...farmer_reference import messages
-from ...farmer_reference.configuration import setting
+from ...farmer_reference.configuration import configured_lookup, setting
 from ...farmer_reference.profile import FarmerReferenceError, intake_identity
 from ...farmer_reference.request import farmer_gate, local_farmer, registry_identity_problem, request_farmer
-from ...fayda_id_view import FaydaIdMixin
 from ...required_intake import RequiredFieldsMixin
 
 # Set for the duration of a single section save; read by resolve_production_season.
@@ -79,7 +78,7 @@ async def service_bearer():
         _refuse("Your sign-in could not be used to start the approval. Sign in again and try again")
 
 
-class CropIntakeService(FaydaIdMixin, RequiredFieldsMixin, DirectApprovalClosed, G2PIntakeFormDataService):
+class CropIntakeService(RequiredFieldsMixin, DirectApprovalClosed, G2PIntakeFormDataService):
     async def save_intake_form_submission_with_session(self, submission_id, *args, **kwargs):
         session = kwargs.get("session", args[_SESSION_ARG] if len(args) > _SESSION_ARG else None)
         token = submission_ctx.set(submission_id)
@@ -145,7 +144,7 @@ class CropIntakeService(FaydaIdMixin, RequiredFieldsMixin, DirectApprovalClosed,
             return ROW_REQUIRED
         if row is None:
             return None
-        return await farmer_gate(session, row.farmer_id, row.fayda_fan_id, row.fayda_fin)
+        return await farmer_gate(session, row.farmer_id, row.fayda_fan_id)
 
     @staticmethod
     async def _fill_farmer_name(row, session):
@@ -180,12 +179,13 @@ class CropIntakeService(FaydaIdMixin, RequiredFieldsMixin, DirectApprovalClosed,
             _refuse(ROW_REQUIRED)
         if row is not None:
             try:
-                declared = intake_identity({key: getattr(row, key, None)
-                                            for key in ("farmer_id", "fayda_fin", "fayda_fan_id")})
+                if not (declared := intake_identity({key: getattr(row, key, None) for key in ("farmer_id", "fayda_fan_id")})).get("farmer_id"):  # a FAN alone: the local Farmer first, else the Farmer Registry
+                    from ..models import G2PRegisterFarmer as F
+                    ids = set((await session.execute(select(F.functional_record_id).where(F.fayda_fan_id == declared["fayda_fan_id"], F.record_status == "ACTIVE", F.functional_record_id.is_not(None)))).scalars())
+                    ids and len(ids) > 1 and _refuse(f"The FAN belongs to more than one active farmer here ({', '.join(sorted(ids))}); enter the Farmer ID")
+                    declared["farmer_id"] = ids.pop() if ids else (await configured_lookup().lookup(None, declared["fayda_fan_id"])).identity["farmer_id"]
             except FarmerReferenceError as error:
-                _refuse(messages.explain(str(error)))
-            if not declared.get("farmer_id"):
-                _refuse(messages.explain("FARMER_REFERENCE_FARMER_ID_REQUIRED"))
+                _refuse(messages.explain(str(error), {}, error.detail))  # no FAN: a worker logs this text
             for field, value in declared.items():
                 setattr(row, field, value)
             await self._fill_farmer_name(row, session)
@@ -193,15 +193,15 @@ class CropIntakeService(FaydaIdMixin, RequiredFieldsMixin, DirectApprovalClosed,
             if problem:
                 _refuse(problem[1])
             # A Farmer not here yet is asked for after checking the Farmer Registry and submitted; approval waits.
-            held = await farmer_gate(session, row.farmer_id, row.fayda_fan_id, row.fayda_fin, ask=False)
+            held = await farmer_gate(session, row.farmer_id, row.fayda_fan_id, ask=False)
             if held and await local_farmer(session, row.farmer_id) is not None:
                 _refuse(held)
             if held:
-                # The Farmer is not here yet, so status and Fayda ID are checked with the Farmer Registry now.
-                problem = await registry_identity_problem(row.farmer_id, row.fayda_fan_id, row.fayda_fin)
+                # The Farmer is not here yet, so status and FAN are checked with the Farmer Registry now.
+                problem = await registry_identity_problem(row.farmer_id, row.fayda_fan_id)
                 if problem:
                     _refuse(problem)
-                await request_farmer(row.farmer_id, row.fayda_fan_id, row.fayda_fin)
+                await request_farmer(row.farmer_id, row.fayda_fan_id)
             await session.flush()
         if not bearer_token:
             # Ingestion workers have no human bearer; a narrowly scoped service

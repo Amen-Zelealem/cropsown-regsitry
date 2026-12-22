@@ -151,8 +151,8 @@ def test_a_form_that_is_not_crop_sown_passes_without_a_farmer_check():
     assert result.is_valid
 
 
-def test_submit_without_a_farmer_id_is_refused_with_the_format_of_the_id():
-    row = SimpleNamespace(farmer_id=None, fayda_fin="001234567890", fayda_fan_id=None)
+def test_submit_without_a_farmer_id_or_a_fan_is_refused_with_the_format_of_the_id():
+    row = SimpleNamespace(farmer_id=None, fayda_fan_id=None)
     service = _crop_service(row)
     service.ensure_form_complete = AsyncMock()
     with patch.object(intake, "farmer_gate", AsyncMock()) as gate, pytest.raises(G2PRegistryException) as caught:

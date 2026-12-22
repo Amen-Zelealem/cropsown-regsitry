@@ -29,7 +29,7 @@ from ..services import G2PRegisterDomainServiceCropSown
 
 
 class G2PCropSown:
-    # Fayda FIN (12 digits), distinct from the 16-digit FAN.
+    # Retired: never written now; the column stays so records stored earlier still load.
     fayda_fin: Mapped[str] = mapped_column(String, nullable=True)
 
 

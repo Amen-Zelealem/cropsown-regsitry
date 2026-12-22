@@ -1,14 +1,14 @@
 # Farmer lookup: the first intake section
 
 Every intake form of the Crop Sown registry starts with one section, **Farmer lookup**
-(section id and mnemonic `crop_farmer_lookup`), on the four intake forms (Planning, Cultivation, Sowing, Harvesting). It holds exactly two fields:
+(section id and mnemonic `crop_farmer_lookup`), on the four intake forms (Planning, Cultivation, Sowing, Harvesting). It holds exactly two fields, and the section is titled "Enter either Farmer ID or FAN":
 
 | Field | Rule |
 | --- | --- |
-| Farmer ID | Required. FR- followed by 12 digits. |
-| Fayda ID (FAN or FIN) | Required. A 16-digit FAN (spaces allowed) or a 12-digit FIN. |
+| Farmer ID | FR- followed by 10 digits. Required while the FAN is empty. |
+| Fayda Alias Number (FAN) | Placeholder "16-digit FAN". 16 digits, spaces allowed. Required while the Farmer ID is empty. A 12-digit number is refused. |
 
-There is no FIN display, no Verify with Fayda button and no Farmer reference status on the
+There is no FIN anywhere on the form, no Verify with Fayda button and no Farmer reference status on the
 intake (decision of 2026-10-28: Crop Sown and Livestock do not use eSignet). Production Season stays the second section.
 
 ## How it works
@@ -21,14 +21,9 @@ intake (decision of 2026-10-28: Crop Sown and Livestock do not use eSignet). Pro
 - The old intake identity section (cropsown_intake_record_section_01 and cropsown_common_intake_record_section_01) stays in the database but is no longer bound to an
   intake tab. Its bindings are removed by their explicit ids each deploy, because the base
   binding file re-adds them.
-- The Fayda ID field writes the data key `fayda_id`, which is not a stored column. The domain
-  field rules (`register_domain/services/field_rules.py`, `split_fayda_id`) run before the row
-  is written and store it as `fayda_fan_id` (16 digits) or `fayda_fin` (12 digits), clearing
-  the other. Stored data, deduplication and the Farmer reference lookup keep the two fields.
+- The FAN field writes the stored column `fayda_fan_id` directly. Either one of the two fields is enough:
+  each is required while the other is empty (a `require` rule in the section metadata, checked on save and
+  submit by `required_fields.py`). A submission with a FAN and no Farmer
+  ID takes the Farmer ID from the Farmer Registry's answer when it is submitted (`CropIntakeService`), and
+  stores it as the link.
 - The ODK and DCI templates put the farmer identity block under `crop_farmer_lookup`.
-
-## Known limitation
-
-A saved draft reopens with the Fayda ID field empty, because the stored value lives in the
-FAN or FIN column. The stored value is kept; the field is required, so the officer types it
-again before moving on.

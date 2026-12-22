@@ -30,12 +30,14 @@ def validate(record):
     [
         {
             "farmer_id": "FR-0000000001",
-            "fayda_fin": "001234567890",
             "fayda_fan_id": None,
         },
         {
             "farmer_id": "FR-0000000001",
-            "fayda_fin": None,
+            "fayda_fan_id": "0012345678901234",
+        },
+        {
+            "farmer_id": "",
             "fayda_fan_id": "0012345678901234",
         },
     ],
@@ -62,11 +64,11 @@ def test_missing_season_values_name_the_owning_section(values, field):
     assert "Farmer Identity" not in error.value.message
 
 
-def test_identity_required_values_still_apply():
-    with pytest.raises(G2PRegistryException):
-        validate({"farmer_id": "", "fayda_fin": "001234567890", "fayda_fan_id": None})
-    # Fayda is optional: a Farmer ID alone identifies the farmer.
-    validate({"farmer_id": "FR-0000000001", "fayda_fin": None, "fayda_fan_id": None})
+def test_identity_takes_either_the_farmer_id_or_the_fan():
+    # Either one is enough: a Farmer ID alone, or a FAN alone, identifies the farmer. Saving a section
+    # with neither is allowed (a partial draft); the required widgets and the Submit check ask for one.
+    validate({"farmer_id": "FR-0000000001", "fayda_fan_id": None})
+    validate({"farmer_id": "", "fayda_fan_id": "0012345678901234"})
 
 
 def test_submit_validation_keeps_season_required_even_when_not_visited():

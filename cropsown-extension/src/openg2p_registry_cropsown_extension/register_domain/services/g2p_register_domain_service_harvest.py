@@ -176,9 +176,10 @@ class G2PRegisterDomainServiceHarvest(G2PRegisterDomainService):
         land_id = row_lands(record)[1] or row_lands(record)[0]  # a Clustered row: Land ID (cluster)
         submission_id = record.get("submission_id")
         link_internal_record_id = record.get("link_internal_record_id")
-        fayda_fan_id = record.get("fayda_fan_id")
 
         from sqlalchemy import text
+
+        from .cropsown_intake_validation_service import farmer_record_ids
 
         commodity = record.get("commodity")
 
@@ -239,15 +240,6 @@ class G2PRegisterDomainServiceHarvest(G2PRegisterDomainService):
 
         master_ids = set()
         if submission_id:
-            if not fayda_fan_id:
-                res_f = await session.execute(
-                    text("SELECT fayda_fan_id FROM g2p_intake_form_crop_sowns WHERE submission_id = :sub_id AND fayda_fan_id IS NOT NULL"),
-                    {"sub_id": submission_id}
-                )
-                f_row = res_f.fetchone()
-                if f_row and f_row[0]:
-                    fayda_fan_id = f_row[0]
-
             res_root = await session.execute(
                 text("SELECT internal_record_id::text FROM g2p_intake_form_crop_sowns WHERE submission_id = :sub_id AND internal_record_id IS NOT NULL"),
                 {"sub_id": submission_id}
@@ -275,35 +267,8 @@ class G2PRegisterDomainServiceHarvest(G2PRegisterDomainService):
                 if row_c and row_c[0]:
                     master_ids.add(str(row_c[0]))
 
-        crop_year = record.get("crop_year")
-        prod_season = record.get("production_season")
-        if submission_id and (not fayda_fan_id or not crop_year or not prod_season):
-            res_f = await session.execute(
-                text("SELECT fayda_fan_id, crop_year, production_season FROM g2p_intake_form_crop_sowns WHERE submission_id = :sub_id"),
-                {"sub_id": submission_id}
-            )
-            f_row = res_f.fetchone()
-            if f_row:
-                fayda_fan_id = fayda_fan_id or f_row[0]
-                crop_year = crop_year or f_row[1]
-                prod_season = prod_season or f_row[2]
-
-        if not prior_stage and fayda_fan_id:
-            query_m = "SELECT internal_record_id::text, crop_year, production_season FROM g2p_register_crop_sowns WHERE fayda_fan_id = :fayda AND record_status = 'ACTIVE'"
-            params_m = {"fayda": str(fayda_fan_id).strip()}
-            if crop_year:
-                query_m += " AND crop_year = :c_year"
-                params_m["c_year"] = str(crop_year).strip()
-            res_m = await session.execute(text(query_m), params_m)
-            for r in res_m.fetchall():
-                r_id, r_year, r_season = r[0], r[1], r[2]
-                if prod_season and r_season:
-                    p_clean = str(prod_season).replace("CROP_SEASON_", "").strip().upper()
-                    r_clean = str(r_season).replace("CROP_SEASON_", "").strip().upper()
-                    if p_clean == r_clean:
-                        master_ids.add(str(r_id))
-                else:
-                    master_ids.add(str(r_id))
+        if not prior_stage:
+            master_ids.update(await farmer_record_ids(session, record))
 
         season_vars = get_attribute_variants(record.get("season"), "CROP_SEASON")
 
@@ -363,9 +328,10 @@ class G2PRegisterDomainServiceHarvest(G2PRegisterDomainService):
         land_id = str(record.get("cluster_land_id") or record.get("land_id") or "").strip()
         submission_id = record.get("submission_id")
         link_internal_record_id = record.get("link_internal_record_id")
-        fayda_fan_id = record.get("fayda_fan_id")
 
         from sqlalchemy import text
+
+        from .cropsown_intake_validation_service import farmer_record_ids
 
         if submission_id:
             for tbl in ("g2p_intake_form_cultivation_clusters", "g2p_intake_form_clusters"):
@@ -382,14 +348,7 @@ class G2PRegisterDomainServiceHarvest(G2PRegisterDomainService):
         master_ids = set()
         if link_internal_record_id:
             master_ids.add(str(link_internal_record_id))
-        if fayda_fan_id:
-            res_m = await session.execute(
-                text("SELECT internal_record_id::text FROM g2p_register_crop_sowns WHERE fayda_fan_id = :fayda AND record_status = 'ACTIVE'"),
-                {"fayda": fayda_fan_id}
-            )
-            for r in res_m.fetchall():
-                if r[0]:
-                    master_ids.add(str(r[0]))
+        master_ids.update(await farmer_record_ids(session, record, any_season=True))
 
         if master_ids:
             for tbl in ("g2p_register_cultivation_clusters", "g2p_register_clusters"):

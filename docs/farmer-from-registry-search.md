@@ -36,7 +36,7 @@ Submit (Crop)            Farmer Registry                 Crop connector / pipeli
   `REGISTRY_FARMER_REFERENCE_ASYNC_SEARCH_URL` set, Submit asks the Farmer Registry for the Farmer
   (`farmer_reference/request.py`, `farmer_gate`). The approval is refused until the answer has added the Farmer: the
   decision call is stopped before the workflow engine records it (`awe_proxy.py`), and each attempt asks again.
-  Rejecting never waits. With the setting unset, such a record can be submitted but not approved. A Fayda ID that
+  Rejecting never waits. With the setting unset, such a record can be submitted but not approved. A Fayda Alias Number that
   is not the Farmer's own is refused at Submit, or at approval when the Farmer arrives later. A Farmer ID the
   Farmer Registry does not know never arrives, so the approver rejects it.
 * **Intake auto-approve (accepted tradeoff).** The pipeline-only Farmer intake form is bound to a policy that
@@ -94,5 +94,5 @@ Consent: the Crop partner's Consent Manager policy must allow the subject type `
 `farmer_reference/validate.py` (the synchronous "does this Farmer exist" check) and the Fayda-to-Farmer-ID
 resolver (`controllers/farmer_resolve.py`, `farmer_reference/resolve.py`, `POST /oan/farmer-reference/resolve`).
 The iFarm integration now holds an event that has no Farmer ID until one is supplied (it no longer fills it from
-the Fayda ID), and the sample-data loader reads the Farmer ID from this registry's Farmer register (a person
+the Fayda Alias Number), and the sample-data loader reads the Farmer ID from this registry's Farmer register (a person
 not there yet waits for the next run). Kept: `farmer_reference/lookup.py`, which the reactivation check uses.

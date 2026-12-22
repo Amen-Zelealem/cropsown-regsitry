@@ -75,7 +75,7 @@ INSERT INTO "public"."g2p_register_schemas" ("register_id","deduplicate_schema",
  {"weight": 0.25, "field_name": "production_season", "match_type": "exact"}
 ]','[
  {"order": 1, "field_name": "farmer_id", "display_label": "Farmer ID"},
- {"order": 2, "field_name": "fayda_fan_id", "display_label": "Fayda FAN ID"},
+ {"order": 2, "field_name": "fayda_fan_id", "display_label": "Fayda Alias Number (FAN)"},
  {"order": 3, "field_name": "region_name", "display_label": "Region"},
  {"order": 4, "field_name": "zone_name", "display_label": "Zone"},
  {"order": 5, "field_name": "woreda_name", "display_label": "Woreda"},
@@ -169,7 +169,7 @@ INSERT INTO "public"."g2p_register_schemas" ("register_id","deduplicate_schema",
   "order": 9,
   "field_name": "fayda_fan_id",
   "filter_type": "text",
-  "display_label": "Fayda FAN ID",
+  "display_label": "Fayda Alias Number (FAN)",
   "allowed_operators": ["eq"]
  }
 ]'),
@@ -321,7 +321,7 @@ INSERT INTO "public"."g2p_register_schemas" ("register_id","deduplicate_schema",
   "order": 7,
   "field_name": "fayda_fan_id",
   "filter_type": "text",
-  "display_label": "Fayda FAN ID",
+  "display_label": "Fayda Alias Number (FAN)",
   "allowed_operators": ["eq"]
  }
 ]')

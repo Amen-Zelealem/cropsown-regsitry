@@ -23,9 +23,10 @@
 {% if unexpected %}{{ refuse('This file is not made for the Sowing import. Unexpected columns: ' ~ unexpected[:5] | join(', ') ~ (' and ' ~ (unexpected | length - 5) ~ ' more' if unexpected | length > 5 else '') ~ '. Use the Sowing sample file (Download sample file in Import from file): a file made for another form cannot be imported here.') }}{% endif %}
 
 {% set farmer_id = cell.get('farmer_id', '') | upper %}
-{% if not (farmer_id.startswith('FR-') and farmer_id.isascii() and farmer_id[3:].isdigit() and farmer_id | length == 13) %}{{ refuse('Farmer ID must be FR- plus 10 digits') }}{% endif %}
+{% if farmer_id and not (farmer_id.startswith('FR-') and farmer_id.isascii() and farmer_id[3:].isdigit() and farmer_id | length == 13) %}{{ refuse('Farmer ID must be FR- plus 10 digits') }}{% endif %}
 {% set fayda_id = cell.get('fayda_id', '') | replace(' ', '') %}
-{% if not (fayda_id.isdigit() and fayda_id | length in [12, 16]) %}{{ refuse('column fayda_id must be a 16-digit FAN or a 12-digit FIN, got ' ~ fayda_id) }}{% endif %}
+{% if fayda_id and not (fayda_id.isascii() and fayda_id.isdigit() and fayda_id | length == 16) %}{{ refuse('Fayda Alias Number (FAN) must be 16 digits') }}{% endif %}
+{% if not (farmer_id or fayda_id) %}{{ refuse('Enter either the Farmer ID or the Fayda Alias Number (FAN)') }}{% endif %}
 {% set crop_year = cell.get('crop_year', '') %}
 {% if not (crop_year.isdigit() and crop_year | length == 4) %}{{ refuse('Crop year must be a four-digit year. Received ' ~ crop_year) }}{% endif %}
 {% set production_season = cell.get('production_season', '') %}
@@ -99,7 +100,7 @@
   {% for key in ['cluster_region', 'cluster_zone', 'cluster_woreda', 'cluster_kebele', 'cluster_sub_kebele', 'cluster_latitude', 'cluster_longitude'] %}{% set _ = record.pop(key, none) %}{% endfor %}
 {% endif %}
 
-{% set lookup = {'farmer_id': farmer_id, 'fayda_fin': fayda_id if fayda_id | length == 12 else none, 'fayda_fan_id': fayda_id if fayda_id | length == 16 else none, 'status': 'DRAFT', 'lifecycle_stage': 'SOWING'} %}
+{% set lookup = {'farmer_id': farmer_id or none, 'fayda_fan_id': fayda_id or none, 'status': 'DRAFT', 'lifecycle_stage': 'SOWING'} %}
 {% set sections = {'crop_farmer_lookup': [lookup], 'cs_common_intake_season': [{'crop_year': crop_year, 'production_season': production_season}], 'cs_sowing_details': [record]} %}
 
 {#- Child rows: up to 3 infestation (Infestation details) in the same intake, from the infestation_<n>_* columns (n = 1 to 3).

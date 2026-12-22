@@ -1,5 +1,5 @@
 """A Farmer ID is FR- followed by exactly 10 digits. Nothing else passes: not 9, 11 or 12 digits, not other
-prefixes or digit scripts. The Fayda FIN stays exactly 12 digits."""
+prefixes or digit scripts. The FAN stays exactly 16 digits."""
 
 import importlib
 import importlib.util
@@ -36,11 +36,7 @@ def test_normalize_rejects_near_misses(value):
     assert str(caught.value) == "FARMER_REFERENCE_INVALID_FARMER_ID"
 
 
-def test_the_fayda_ids_are_unchanged():
-    assert profile.normalize_fin("001234567890") == "001234567890"
-    for bad in ("0012345678", "FR-1234567890", "0012345678901"):
-        with pytest.raises(FarmerReferenceError):
-            profile.normalize_fin(bad)
+def test_the_fan_is_unchanged():
     assert profile.normalize_uid("0012 3456 7890 1234") == "0012345678901234"
     with pytest.raises(FarmerReferenceError):
         profile.normalize_uid("0012345678")

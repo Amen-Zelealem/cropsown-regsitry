@@ -7,12 +7,12 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-_CHECK_IDS = "Check the Farmer ID and Fayda ID against the farmer's Farmer Registry record and submit again"
+_CHECK_IDS = "Check the Farmer ID and FAN against the farmer's Farmer Registry record and submit again"
 _REGISTER_FIRST = ("If the farmer is not registered yet, register them in the Farmer Registry first; "
                    "this intake can be submitted once that registration is approved")
 _TRY_AGAIN = "Nothing was submitted. Try again in a few minutes; if it keeps failing, tell the administrator"
-_FARMER_ID = "Farmer ID: enter the farmer's Farmer Registry ID (FR- followed by 10 digits)"
-_DIFFERENT_FARMERS = ("The Farmer ID and Fayda ID belong to different farmers in the Farmer Registry ({ids}). "
+_FARMER_ID = "Enter either the Farmer ID (FR- followed by 10 digits) or the 16-digit Fayda Alias Number (FAN)"
+_DIFFERENT_FARMERS = ("The Farmer ID and FAN belong to different farmers in the Farmer Registry ({ids}). "
                       + _CHECK_IDS)
 
 MESSAGES = {
@@ -20,7 +20,7 @@ MESSAGES = {
     "FARMER_REFERENCE_INVALID_FARMER_ID":
         "Farmer ID: enter FR- followed by exactly 10 digits, preserving leading zeroes",
     "FARMER_REFERENCE_INVALID_UID":
-        "Fayda FAN: enter exactly 16 digits, or enter the 12-digit FIN instead",
+        "Fayda Alias Number (FAN): enter exactly 16 digits",
     "FARMER_REFERENCE_NOT_FOUND":
         "No farmer with {ids} is in the Farmer Registry. " + _CHECK_IDS + ". " + _REGISTER_FIRST,
     "FARMER_REFERENCE_SOURCE_NOT_APPROVED":
@@ -54,9 +54,7 @@ def _ids(identity: Mapping | None) -> str:
     parts = []
     if identity.get("farmer_id"):
         parts.append(f"Farmer ID {identity['farmer_id']}")
-    if identity.get("fayda_fin"):
-        parts.append(f"FIN {identity['fayda_fin']}")
-    elif identity.get("fayda_fan_id"):
+    if identity.get("fayda_fan_id"):
         parts.append(f"FAN {identity['fayda_fan_id']}")
     return " and ".join(parts) or "these IDs"
 

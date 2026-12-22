@@ -14,7 +14,7 @@ from seed_rows import rows
 PACKAGE = Path(__file__).resolve().parents[1] / "src/openg2p_registry_cropsown_extension"
 
 REFERENCE = {
-    "farmer_id": "FR-8137503625", "fan": "0000202611240001", "fin": None, "first_name": "Abebe",
+    "farmer_id": "FR-8137503625", "fan": "0000202611240001", "first_name": "Abebe",
     "middle_name": "Kebede", "last_name": "Tadesse", "gender": "Female", "birth_date": "1985-03-15",
     "language_spoken": "Amharic", "first_name_amh": "አበበ", "marital_status": "SINGLE", "disabled": False,
     "income_sources": ["crop", "livestock"], "mobile_number": "912345678", "email": None,
@@ -108,7 +108,7 @@ def sender(monkeypatch):
     monkeypatch.setenv("REGISTRY_FARMER_REFERENCE_ASYNC_SEARCH_URL", "http://farmer/dci/async/search")
     lookup = SimpleNamespace(
         config=SimpleNamespace(timeout_seconds=1),
-        build_request=lambda farmer_id, uid, fin=None, statuses=None: {"farmer": farmer_id, "statuses": statuses},
+        build_request=lambda farmer_id, uid, statuses=None: {"farmer": farmer_id, "statuses": statuses},
     )
     monkeypatch.setattr(request, "configured_lookup", lambda: lookup)
     monkeypatch.setattr(request.httpx, "AsyncClient", FakeClient)
@@ -150,8 +150,8 @@ class _Gate:
         async def local_farmer(session, farmer_id):
             return local
 
-        async def request_farmer(farmer_id, fan=None, fin=None):
-            self.asked.append((farmer_id, fan, fin))
+        async def request_farmer(farmer_id, fan=None):
+            self.asked.append((farmer_id, fan))
             return True
         monkeypatch.setattr(request, "local_farmer", local_farmer)
         monkeypatch.setattr(request, "request_farmer", request_farmer)
@@ -161,26 +161,26 @@ class _Gate:
 
 def test_the_gate_asks_for_a_farmer_that_is_not_here_when_switched_on(sender, monkeypatch):
     gate = _Gate(sender, monkeypatch, None, True)
-    assert "is being added from the Farmer Registry" in gate.run("0012 3456 7890 1234", None)
-    assert gate.asked == [("FR-0123456789", "0012 3456 7890 1234", None)]
+    assert "is being added from the Farmer Registry" in gate.run("0012 3456 7890 1234")
+    assert gate.asked == [("FR-0123456789", "0012 3456 7890 1234")]
 
 
 def test_the_gate_refuses_a_farmer_that_is_not_here_when_switched_off(sender, monkeypatch):
     gate = _Gate(sender, monkeypatch, None, False)
-    assert "not switched on" in gate.run(None, None) and gate.asked == []
+    assert "not switched on" in gate.run(None) and gate.asked == []
 
 
 def test_the_gate_lets_a_farmer_through_whose_ids_agree_and_refuses_one_whose_ids_differ(sender, monkeypatch):
-    gate = _Gate(sender, monkeypatch, ("0012345678901234", None, "ACTIVE"), True)
-    assert gate.run("0012 3456 7890 1234", None) is None and gate.run(None, None) is None
-    assert "does not belong to farmer FR-0123456789" in gate.run("9999999999999999", None)
+    gate = _Gate(sender, monkeypatch, ("0012345678901234", "ACTIVE"), True)
+    assert gate.run("0012 3456 7890 1234") is None and gate.run(None) is None
+    assert "does not belong to farmer FR-0123456789" in gate.run("9999999999999999")
     assert gate.asked == []
 
 
 @pytest.mark.parametrize("enabled", [True, False])
 def test_the_gate_refuses_an_inactive_local_farmer_without_asking_the_farmer_registry(sender, monkeypatch, enabled):
-    gate = _Gate(sender, monkeypatch, ("0012345678901234", None, "INACTIVE"), enabled)
-    message = gate.run("0012 3456 7890 1234", None)
+    gate = _Gate(sender, monkeypatch, ("0012345678901234", "INACTIVE"), enabled)
+    message = gate.run("0012 3456 7890 1234")
     assert "FR-0123456789" in message and "inactive in the Farmer Registry" in message
     assert "being added" not in message and "not switched on" not in message
     assert gate.asked == []
@@ -190,7 +190,7 @@ class _Lookup:
     def __init__(self, outcome):
         self.outcome = outcome
 
-    async def lookup(self, farmer_id, uid=None, *, fin=None):
+    async def lookup(self, farmer_id, uid=None):
         if isinstance(self.outcome, Exception):
             raise self.outcome
         return self.outcome
@@ -205,15 +205,15 @@ def _identity_problem(monkeypatch, outcome, *ids):
 from openg2p_registry_cropsown_extension.farmer_reference.profile import FarmerReferenceError  # noqa: E402
 
 
-def test_a_fayda_id_the_farmer_registry_says_is_not_the_farmers_is_a_sentence_at_submit(monkeypatch):
+def test_a_fan_the_farmer_registry_says_is_not_the_farmers_is_a_sentence_at_submit(monkeypatch):
     mismatch = FarmerReferenceError("FARMER_REFERENCE_IDENTITY_MISMATCH")
-    text = _identity_problem(monkeypatch, mismatch, None, "123456789012")
+    text = _identity_problem(monkeypatch, mismatch, "1234567890123456")
     assert "belong to different farmers" in text and "FR-0123456789" in text
 
 
 def test_an_inactive_farmer_in_the_farmer_registry_stops_submit(monkeypatch):
     inactive = FarmerReferenceError("FARMER_REFERENCE_SOURCE_INACTIVE")
-    text = _identity_problem(monkeypatch, inactive, None, "123456789012")
+    text = _identity_problem(monkeypatch, inactive, "1234567890123456")
     assert "FR-0123456789" in text and "inactive in the Farmer Registry" in text
 
 
@@ -221,11 +221,11 @@ def test_an_inactive_farmer_in_the_farmer_registry_stops_submit(monkeypatch):
                                   "FARMER_REFERENCE_LOOKUP_UNAVAILABLE",
                                   "FARMER_REFERENCE_LOOKUP_CONFIGURATION_REQUIRED"])
 def test_a_farmer_the_registry_has_not_got_or_cannot_answer_for_is_left_to_the_approval_check(monkeypatch, code):
-    assert _identity_problem(monkeypatch, FarmerReferenceError(code), None, "123456789012") is None
+    assert _identity_problem(monkeypatch, FarmerReferenceError(code), "1234567890123456") is None
 
 
-def test_a_matching_fayda_id_passes_and_no_fayda_id_asks_nothing(monkeypatch):
-    assert _identity_problem(monkeypatch, object(), None, "123456789012") is None
+def test_a_matching_fan_passes_and_no_fan_asks_nothing(monkeypatch):
+    assert _identity_problem(monkeypatch, object(), "1234567890123456") is None
     from openg2p_registry_cropsown_extension.farmer_reference import request
-    monkeypatch.setattr(request, "configured_lookup", lambda: pytest.fail("asked without a Fayda ID"))
-    assert asyncio.run(request.registry_identity_problem("FR-0123456789", None, None)) is None
+    monkeypatch.setattr(request, "configured_lookup", lambda: pytest.fail("asked without a FAN"))
+    assert asyncio.run(request.registry_identity_problem("FR-0123456789", None)) is None

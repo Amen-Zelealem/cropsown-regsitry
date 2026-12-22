@@ -241,7 +241,7 @@ def plan(people: list[dict], crops: list[dict], year: int,
                 continue
             root = seed_record_id("cropsown-sample", who, SEED_KEYS[form], year)
             sections = {
-                LOOKUP: [{"internal_record_id": root, "fayda_id": person["national_id"]}],
+                LOOKUP: [{"internal_record_id": root}],  # the Farmer ID is added once the Farmer is found
                 season_section: [{"internal_record_id": root, "crop_year": str(year),
                                   "production_season": season}],
             }
@@ -411,7 +411,8 @@ class Registry:
             return cur.fetchall()
 
     def farmer_reference(self, fayda_id: str, *_ignored) -> dict:
-        """The active Farmer in the Farmer register with this Fayda number (FAN is 16 digits, FIN 12)."""
+        """The active Farmer in the Farmer register with this Fayda number (a 16-digit FAN, or the sample
+        person's 12-digit number, which only this lookup in the Farmer register uses)."""
         column = "fayda_fan_id" if len(fayda_id) == 16 else "fayda_fin"
         found = self.rows(f"SELECT functional_record_id FROM g2p_register_farmers WHERE {column} = %s"
                           " AND record_status = 'ACTIVE' AND functional_record_id IS NOT NULL", (fayda_id,))
@@ -443,14 +444,14 @@ class Registry:
                 raise RuntimeError(f"form {form} has no section {', '.join(missing)}")
         return forms
 
-    def stage_intakes(self, form_id: str, fin: str, year: int, root: str) -> list[tuple[str, str, str, str]]:
+    def stage_intakes(self, form_id: str, farmer_id: str, year: int, root: str) -> list[tuple[str, str, str, str]]:
         """Intakes on a stage form for this person and crop year, and the loader's own one by its root record
         id even before its season (crop year) is saved: (submission, draft, approval, root record)."""
         return [(str(sid), draft, approval, str(rid)) for sid, draft, approval, rid in self.rows(
             "SELECT s.submission_id, s.draft_status, s.approval_status, c.internal_record_id"
             " FROM g2p_intake_form_submissions s JOIN g2p_intake_form_crop_sowns c ON c.submission_id = s.submission_id"
-            " WHERE s.form_id = %s AND (c.internal_record_id = %s OR (c.fayda_fin = %s AND c.crop_year = %s))",
-            (form_id, root, fin, str(year)))]
+            " WHERE s.form_id = %s AND (c.internal_record_id = %s OR (c.farmer_id = %s AND c.crop_year = %s))",
+            (form_id, root, farmer_id, str(year)))]
 
     def approval_status(self, submission_id: str) -> str | None:
         found = self.rows("SELECT approval_status FROM g2p_intake_form_submissions WHERE submission_id = %s",
@@ -621,7 +622,7 @@ class Loader:
                         continue
                     form_id = self.forms[stage_def["form"]][0]
                     stage = self._with_farmer_id(stage_def, reference["farmer_id"])
-                    previous = self.registry.stage_intakes(form_id, person["foundational_id"], self.year,
+                    previous = self.registry.stage_intakes(form_id, reference["farmer_id"], self.year,
                                                            stage["root"])
                     approved = [sid for sid, _, approval, _ in previous if approval == "APPROVED"]
                     failed = [(sid, self.registry.ingest_failure(sid)) for sid in approved]

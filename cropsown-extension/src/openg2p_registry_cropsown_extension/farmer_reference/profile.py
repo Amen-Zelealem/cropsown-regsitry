@@ -1,7 +1,7 @@
-"""Farmer ID and Fayda ID rules for the Farmer link.
+"""Farmer ID and FAN rules for the Farmer link.
 
-The Farmer ID (FR- plus 10 digits) is the link key. The Fayda ID is optional:
-a FIN is 12 digits, a FAN is 16. No function here talks to the Farmer Registry.
+The Farmer ID (FR- plus 10 digits) is the link key. A record is identified by the Farmer ID or by the
+16-digit Fayda Alias Number (FAN); either is enough. No function here talks to the Farmer Registry.
 """
 from __future__ import annotations
 
@@ -41,13 +41,7 @@ def normalize_uid(value: object) -> str:
     return uid
 
 
-def normalize_fin(value: object) -> str:
-    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{12}", value.strip()):
-        raise FarmerReferenceError("FIN (Fayda ID): enter exactly 12 digits. Use the FAN field for a 16-digit FAN")
-    return value.strip()
-
-
-_NORMALIZERS = (("farmer_id", normalize_farmer_id), ("fayda_fan_id", normalize_uid), ("fayda_fin", normalize_fin))
+_NORMALIZERS = (("farmer_id", normalize_farmer_id), ("fayda_fan_id", normalize_uid))
 
 
 def intake_identity(record: Mapping, *, required=True) -> dict:
@@ -57,8 +51,8 @@ def intake_identity(record: Mapping, *, required=True) -> dict:
         value = record.get(field)
         if value is not None and (not isinstance(value, str) or value.strip()):
             result[field] = normalizer(value)
-    if required and not (result.get("fayda_fan_id") or result.get("fayda_fin") or result.get("farmer_id")):
-        raise FarmerReferenceError("Enter the Farmer ID, the 16-digit FAN or the 12-digit FIN")
+    if required and not (result.get("fayda_fan_id") or result.get("farmer_id")):
+        raise FarmerReferenceError("Enter either the Farmer ID (FR- followed by 10 digits) or the 16-digit FAN")
     return result
 
 

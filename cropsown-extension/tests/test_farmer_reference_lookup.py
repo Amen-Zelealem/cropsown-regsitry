@@ -15,7 +15,7 @@ from openg2p_registry_cropsown_extension.farmer_reference.lookup import (
     FarmerLookup, LookupConfig, canonical, detached_sign)
 from openg2p_registry_cropsown_extension.farmer_reference.profile import FarmerReferenceError
 
-FARMER, FIN, FAN = "FR-0123456789", "001234567890", "0012345678901234"
+FARMER, FAN = "FR-0123456789", "0012345678901234"
 
 
 def _pem(key):
@@ -40,7 +40,7 @@ def lookup():
 
 def record(**changes):
     """The Farmer Registry's record: its "farmer_reference" block, plus the personal-details block."""
-    block = {"source_record_id": "uuid-1", "farmer_id": FARMER, "fin": FIN, "fan": None,
+    block = {"source_record_id": "uuid-1", "farmer_id": FARMER, "fan": FAN,
              "approved_at": "2026-10-01T00:00:00Z", "record_status": "ACTIVE"}
     block.update(changes)
     return {"farmer_personal_details": {}, "farmer_reference": block}
@@ -59,11 +59,11 @@ def answer(request, records, *, status="succ", key=SOURCE_KEY, kid="farmer-kid",
     return {"signature": signature, "header": header, "message": message}
 
 
-def verify(farmer_id=FARMER, uid=None, fin=None, records=None, **kwargs):
+def verify(farmer_id=FARMER, uid=None, records=None, **kwargs):
     client = lookup()
-    request = client.build_request(farmer_id, uid, fin=fin)
+    request = client.build_request(farmer_id, uid)
     return client.verify_response(answer(request, [record()] if records is None else records, **kwargs),
-                                  request, farmer_id, uid, fin=fin)
+                                  request, farmer_id, uid)
 
 
 # --- the request -----------------------------------------------------------------
@@ -90,10 +90,9 @@ def test_an_active_only_request_filters_for_active_status():
         "functional_record_id": {"$eq": FARMER}, "record_status": {"$eq": "ACTIVE"}}}}}
 
 
-def test_a_fayda_id_entered_with_the_farmer_id_does_not_change_the_query():
+def test_a_fan_entered_with_the_farmer_id_does_not_change_the_query():
     plain = criteria(lookup().build_request(FARMER))["query"]
     assert criteria(lookup().build_request(FARMER, FAN))["query"] == plain
-    assert criteria(lookup().build_request(FARMER, fin=FIN))["query"] == plain
 
 
 def test_the_request_is_signed_with_the_crop_key_and_carries_a_signed_consent():
@@ -105,7 +104,7 @@ def test_the_request_is_signed_with_the_crop_key_and_carries_a_signed_consent():
     assert consent(request)["data_scopes"] == ["farmer.read"]
 
 
-def test_a_fayda_id_alone_is_an_expression_query_on_that_id():
+def test_a_fan_alone_is_an_expression_query_on_that_fan():
     request = lookup().build_request(None, FAN)
     assert criteria(request)["query_type"] == "expression"
     query = criteria(request)["query"]["value"]["expression"]["query"]
@@ -121,21 +120,24 @@ def test_no_id_at_all_builds_no_request():
 # --- the answer ------------------------------------------------------------------
 def test_a_signed_answer_for_the_farmer_id_is_accepted():
     found = verify()
-    assert found.identity["farmer_id"] == FARMER and found.identity["fayda_fin"] == FIN
+    assert found.identity["farmer_id"] == FARMER and found.identity["fayda_fan_id"] == FAN
     assert found.source_system == "farmer-registry" and found.source_record_id == "uuid-1"
 
 
-def test_a_fayda_id_entered_must_be_the_farmers():
-    assert verify(fin=FIN).identity["farmer_id"] == FARMER
+def test_a_fan_entered_must_be_the_farmers():
+    assert verify(uid=FAN).identity["farmer_id"] == FARMER
     with pytest.raises(FarmerReferenceError, match="IDENTITY_MISMATCH"):
-        verify(fin="009999999999")
+        verify(uid="9999999999999999")
 
 
-def test_a_fan_is_checked_too():
-    records = [record(fin=None, fan=FAN)]
-    assert verify(uid=FAN, records=records).identity["fayda_fan_id"] == FAN
-    with pytest.raises(FarmerReferenceError, match="IDENTITY_MISMATCH"):
-        verify(uid="9999999999999999", records=records)
+def test_a_fan_alone_finds_the_farmer_id():
+    found = verify(farmer_id=None, uid=FAN)
+    assert found.identity["farmer_id"] == FARMER and found.identity["fayda_fan_id"] == FAN
+
+
+def test_a_12_digit_number_is_not_looked_up():
+    with pytest.raises(FarmerReferenceError, match="INVALID_UID"):
+        lookup().build_request(None, "001234567890")
 
 
 def test_a_record_of_another_farmer_is_a_mismatch():
@@ -157,7 +159,7 @@ def test_an_inactive_farmer_is_reported_inactive():
     with pytest.raises(FarmerReferenceError, match="SOURCE_INACTIVE"):
         verify(records=[record(record_status="INACTIVE")])
     with pytest.raises(FarmerReferenceError, match="SOURCE_INACTIVE"):
-        verify(fin=FIN, records=[record(record_status="INACTIVE", fin=None, fan=None)])
+        verify(uid=FAN, records=[record(record_status="INACTIVE", fan=None)])
 
 
 def test_an_unapproved_farmer_is_not_approved():

@@ -26,8 +26,12 @@ def run(coro):
 
 
 class Rows:
-    def __init__(self, rows):
+    def __init__(self, rows, local_ids=()):
         self.rows = rows
+        self.local_ids = local_ids
+
+    def __iter__(self):
+        return iter(self.local_ids)
 
     def scalars(self):
         return self
@@ -39,18 +43,18 @@ class Rows:
         return "Abebe Kebede"
 
 
-def service(rows, mnemonic="CropSown"):
+def service(rows, mnemonic="CropSown", local_ids=()):
     svc = object.__new__(intake.CropIntakeService)
     svc._get_submission_or_error = AsyncMock(return_value=SimpleNamespace(register_id="r", form_id="f"))
     svc._get_register_definition = AsyncMock(return_value=SimpleNamespace(register_mnemonic=mnemonic))
     svc._get_form_sections = AsyncMock(return_value=[SimpleNamespace(section_mnemonic="cs_intake_season")])
     svc.ensure_form_complete = AsyncMock()
-    session = SimpleNamespace(execute=AsyncMock(return_value=Rows(rows)), flush=AsyncMock())
+    session = SimpleNamespace(execute=AsyncMock(return_value=Rows(rows, local_ids)), flush=AsyncMock())
     return svc, session
 
 
 def row(farmer_id=GOOD, **changes):
-    values = dict(farmer_id=farmer_id, farmer_name=None, fayda_fin=None, fayda_fan_id=None,
+    values = dict(farmer_id=farmer_id, farmer_name=None, fayda_fan_id=None,
                   crop_year=str(date.today().year), production_season="SEASON_MEHER")
     values.update(changes)
     return SimpleNamespace(**values)
@@ -94,6 +98,74 @@ def test_submit_refuses_a_blank_or_malformed_farmer_id(farmer_id):
     assert "Farmer ID" in caught.value.message and "_" not in caught.value.message.replace("Farmer_", "")
 
 
+FAN = "1234567890123456"
+
+
+def test_submit_with_only_a_fan_takes_the_farmer_id_from_the_farmer_registry():
+    submitted = row(None, fayda_fan_id=FAN)
+    svc, session = service([submitted])
+    lookup = AsyncMock(return_value=SimpleNamespace(identity={"farmer_id": GOOD, "fayda_fan_id": FAN}))
+    gate, local = farmer_is(None, here=True)
+    with gate, local, patch.object(intake, "configured_lookup", return_value=SimpleNamespace(lookup=lookup)):
+        result, _ = submit(svc, session)
+    assert result == "finalised"
+    lookup.assert_awaited_once_with(None, FAN)
+    assert submitted.farmer_id == GOOD and submitted.fayda_fan_id == FAN
+
+
+def test_submit_with_only_a_fan_prefers_the_local_farmer_over_the_farmer_registry():
+    submitted = row(None, fayda_fan_id=FAN)
+    svc, session = service([submitted], local_ids=[GOOD])
+    lookup = AsyncMock()
+    gate, local = farmer_is(None, here=True)
+    with gate, local, patch.object(intake, "configured_lookup", return_value=SimpleNamespace(lookup=lookup)):
+        result, _ = submit(svc, session)
+    assert result == "finalised"
+    lookup.assert_not_awaited()
+    assert submitted.farmer_id == GOOD
+
+
+def test_submit_with_a_fan_on_two_active_farmers_is_refused_and_names_them():
+    svc, session = service([row(None, fayda_fan_id=FAN)], local_ids=[GOOD, "FR-0000000002"])
+    lookup = AsyncMock()
+    with patch.object(intake, "configured_lookup", return_value=SimpleNamespace(lookup=lookup)), \
+            pytest.raises(G2PRegistryException) as caught:
+        submit(svc, session)
+    assert GOOD in caught.value.message and "FR-0000000002" in caught.value.message
+    lookup.assert_not_awaited()
+
+
+def test_the_local_farmer_is_looked_up_among_active_rows_only():
+    svc, session = service([row(None, fayda_fan_id=FAN)])
+    lookup = AsyncMock(return_value=SimpleNamespace(identity={"farmer_id": GOOD, "fayda_fan_id": FAN}))
+    gate, local = farmer_is(None, here=True)
+    with gate, local, patch.object(intake, "configured_lookup", return_value=SimpleNamespace(lookup=lookup)):
+        submit(svc, session)
+    query = str(session.execute.await_args_list[0].args[0])
+    assert "record_status" in query and "fayda_fan_id" in query
+
+
+def test_submit_with_a_fan_the_farmer_registry_does_not_know_is_refused_in_plain_words():
+    FarmerReferenceError = importlib.import_module(PACKAGE + ".farmer_reference.profile").FarmerReferenceError
+    svc, session = service([row(None, fayda_fan_id=FAN)])
+    lookup = AsyncMock(side_effect=FarmerReferenceError("FARMER_REFERENCE_NOT_FOUND"))
+    with patch.object(intake, "configured_lookup", return_value=SimpleNamespace(lookup=lookup)), \
+            pytest.raises(G2PRegistryException) as caught:
+        submit(svc, session)
+    message = caught.value.message  # the worker logs it, so it carries no FAN
+    assert "No farmer with these IDs" in message and FAN not in message and "FIN" not in message
+
+
+def test_submit_with_a_12_digit_number_is_refused_without_asking_the_farmer_registry():
+    svc, session = service([row(None, fayda_fan_id="123456789012")])
+    lookup = AsyncMock()
+    with patch.object(intake, "configured_lookup", return_value=SimpleNamespace(lookup=lookup)), \
+            pytest.raises(G2PRegistryException) as caught:
+        submit(svc, session)
+    assert "Fayda Alias Number (FAN)" in caught.value.message and "FIN" not in caught.value.message
+    lookup.assert_not_awaited()
+
+
 def farmer_is(held, here):
     return (patch.object(intake, "farmer_gate", AsyncMock(return_value=held)),
             patch.object(intake, "local_farmer", AsyncMock(return_value=("", "") if here else None)))
@@ -108,27 +180,27 @@ def test_submit_goes_through_while_the_farmer_is_still_to_be_added():
     asked.assert_awaited_once()
 
 
-def test_submit_stops_on_a_fayda_id_that_is_not_the_farmers():
+def test_submit_stops_on_a_fan_that_is_not_the_farmers():
     svc, session = service([row()])
-    gate, local = farmer_is("The Fayda ID entered does not belong", here=True)
+    gate, local = farmer_is("The FAN entered does not belong", here=True)
     with gate, local, pytest.raises(G2PRegistryException) as caught:
         submit(svc, session)
     assert "does not belong" in caught.value.message
 
 
-def test_submit_stops_on_a_fayda_id_the_farmer_registry_says_is_not_the_farmers_while_the_farmer_is_not_here():
-    svc, session = service([row(fayda_fin="123456789012")])
+def test_submit_stops_on_a_fan_the_farmer_registry_says_is_not_the_farmers_while_the_farmer_is_not_here():
+    svc, session = service([row(fayda_fan_id="1234567890123456")])
     gate, local = farmer_is("asked for", here=False)
-    mismatch = AsyncMock(return_value="The Farmer ID and Fayda ID belong to different farmers")
+    mismatch = AsyncMock(return_value="The Farmer ID and FAN belong to different farmers")
     with gate, local, patch.object(intake, "registry_identity_problem", mismatch), \
             pytest.raises(G2PRegistryException) as caught:
         submit(svc, session)
     assert "different farmers" in caught.value.message
-    mismatch.assert_awaited_once_with(GOOD, None, "123456789012")
+    mismatch.assert_awaited_once_with(GOOD, "1234567890123456")
 
 
-def test_submit_goes_through_when_the_farmer_registry_has_no_complaint_about_the_fayda_id():
-    svc, session = service([row(fayda_fin="123456789012")])
+def test_submit_goes_through_when_the_farmer_registry_has_no_complaint_about_the_fan():
+    svc, session = service([row(fayda_fan_id="1234567890123456")])
     gate, local = farmer_is("asked for", here=False)
     with gate, local, patch.object(intake, "registry_identity_problem", AsyncMock(return_value=None)):
         result, _ = submit(svc, session)
@@ -136,7 +208,7 @@ def test_submit_goes_through_when_the_farmer_registry_has_no_complaint_about_the
 
 
 def test_the_farmer_registry_is_not_asked_again_when_the_farmer_is_here_and_the_gate_is_open():
-    svc, session = service([row(fayda_fin="123456789012")])
+    svc, session = service([row(fayda_fan_id="1234567890123456")])
     ask = AsyncMock()
     with patch.object(intake, "farmer_gate", AsyncMock(return_value=None)), \
             patch.object(intake, "registry_identity_problem", ask):
@@ -226,7 +298,6 @@ def test_local_farmer_distinguishes_active_inactive_and_missing():
         internal_record_id: Mapped[str] = mapped_column(String, primary_key=True)
         functional_record_id: Mapped[str] = mapped_column(String, nullable=True)
         fayda_fan_id: Mapped[str] = mapped_column(String, nullable=True)
-        fayda_fin: Mapped[str] = mapped_column(String, nullable=True)
         record_status: Mapped[str] = mapped_column(String)
 
     async def exercise():
@@ -236,9 +307,9 @@ def test_local_farmer_distinguishes_active_inactive_and_missing():
         sessions = async_sessionmaker(engine, expire_on_commit=False)
         async with sessions.begin() as db:
             db.add_all([
-                Farmer(internal_record_id="1", functional_record_id="FR-0000000001", fayda_fan_id="fan1", fayda_fin=None, record_status="ACTIVE"),
-                Farmer(internal_record_id="2", functional_record_id="FR-0000000002", fayda_fan_id=None, fayda_fin="fin2", record_status="INACTIVE"),
-                Farmer(internal_record_id="3", functional_record_id="FR-0000000003", fayda_fan_id=None, fayda_fin=None, record_status="ARCHIVED"),
+                Farmer(internal_record_id="1", functional_record_id="FR-0000000001", fayda_fan_id="fan1", record_status="ACTIVE"),
+                Farmer(internal_record_id="2", functional_record_id="FR-0000000002", fayda_fan_id="fan2", record_status="INACTIVE"),
+                Farmer(internal_record_id="3", functional_record_id="FR-0000000003", fayda_fan_id=None, record_status="ARCHIVED"),
             ])
         with patch.object(models, "G2PRegisterFarmer", Farmer):
             async with sessions() as db:
@@ -250,15 +321,15 @@ def test_local_farmer_distinguishes_active_inactive_and_missing():
         return tuple(active), tuple(inactive), archived, missing
 
     active, inactive, archived, missing = run(exercise())
-    assert active == ("fan1", None, "ACTIVE")
-    assert inactive == (None, "fin2", "INACTIVE")
+    assert active == ("fan1", "ACTIVE")
+    assert inactive == ("fan2", "INACTIVE")
     assert archived is None and missing is None
 
 
 def test_submit_refuses_an_inactive_local_farmer_without_sending_async_search():
     request = importlib.import_module(PACKAGE + ".farmer_reference.request")
-    svc, session = service([row(fayda_fin="123456789012")])
-    local = AsyncMock(return_value=(None, "123456789012", "INACTIVE"))
+    svc, session = service([row(fayda_fan_id="1234567890123456")])
+    local = AsyncMock(return_value=("1234567890123456", "INACTIVE"))
     ask = AsyncMock()
     registry = AsyncMock()
     with patch.object(request, "local_farmer", local), \
@@ -277,7 +348,7 @@ def test_submit_refuses_an_inactive_local_farmer_without_sending_async_search():
 def test_submit_refuses_a_missing_farmer_who_is_inactive_in_farmer_registry_without_sending_async_search():
     request = importlib.import_module(PACKAGE + ".farmer_reference.request")
     FarmerReferenceError = importlib.import_module(PACKAGE + ".farmer_reference.profile").FarmerReferenceError
-    svc, session = service([row(fayda_fin="123456789012")])
+    svc, session = service([row(fayda_fan_id="1234567890123456")])
     local = AsyncMock(return_value=None)
     ask = AsyncMock()
     lookup_client = SimpleNamespace(lookup=AsyncMock(side_effect=FarmerReferenceError("FARMER_REFERENCE_SOURCE_INACTIVE")))
@@ -295,8 +366,8 @@ def test_submit_refuses_a_missing_farmer_who_is_inactive_in_farmer_registry_with
 
 def test_approval_refuses_an_inactive_local_farmer_with_clear_message_and_no_async_search():
     request = importlib.import_module(PACKAGE + ".farmer_reference.request")
-    svc, session = service([row(fayda_fin="123456789012")])
-    local = AsyncMock(return_value=(None, "123456789012", "INACTIVE"))
+    svc, session = service([row(fayda_fan_id="1234567890123456")])
+    local = AsyncMock(return_value=("1234567890123456", "INACTIVE"))
     ask = AsyncMock()
     with patch.object(request, "local_farmer", local), \
             patch.object(request, "request_farmer", ask), \
@@ -312,7 +383,7 @@ def test_approval_refuses_an_inactive_local_farmer_with_clear_message_and_no_asy
 
 def test_submit_asks_for_a_missing_farmer_when_registry_lookup_has_no_complaint():
     request = importlib.import_module(PACKAGE + ".farmer_reference.request")
-    svc, session = service([row(fayda_fin="123456789012")])
+    svc, session = service([row(fayda_fan_id="1234567890123456")])
     local = AsyncMock(return_value=None)
     ask = AsyncMock(return_value=True)
     lookup_client = SimpleNamespace(lookup=AsyncMock(return_value=object()))
@@ -324,4 +395,4 @@ def test_submit_asks_for_a_missing_farmer_when_registry_lookup_has_no_complaint(
             patch.object(request, "enabled", return_value=True):
         result, _ = submit(svc, session)
     assert result == "finalised"
-    ask.assert_awaited_once_with(GOOD, None, "123456789012")
+    ask.assert_awaited_once_with(GOOD, "1234567890123456")

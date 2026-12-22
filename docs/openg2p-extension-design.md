@@ -31,7 +31,7 @@ There is no hook on intake submit or approval.
 |---|---|---|
 | `CropIntakeService`: farmer check | Farmer ID must be a real farmer | Yes, to `validate_intake_parent_link` against the local Farmer register, once farmers arrive by notice |
 | `CropIntakeService`: submission and session for season checks | `validate_domain_attributes` has no session | Likely, by moving the checks to `validate_intake_parent_link`. Not tried |
-| `CropIntakeService`: required fields, single crop record, farmer name, direct approval block, Fayda ID view, service token | Enforced or filled on save, submit and approve | No hook on submit or approve. Stays |
+| `CropIntakeService`: required fields, single crop record, farmer name, direct approval block, FAN-only Farmer ID lookup, service token | Enforced or filled on save, submit and approve | No hook on submit or approve. Stays |
 | `CropChangeRequestService` | Approval only through the workflow | Stays |
 | `ScopedAweProxyControllerService` | Each registry sees its own approval tasks | Not checked whether approval configuration can scope tasks |
 | `ApprovalFactsAweIntegrationService` | Marks a change as signed by the Farmer Registry | Yes, with the farmer search |

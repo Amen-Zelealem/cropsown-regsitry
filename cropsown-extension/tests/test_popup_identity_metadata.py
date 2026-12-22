@@ -7,7 +7,7 @@ from copy import deepcopy
 from pathlib import Path
 
 PRODUCT = "cropsown"
-IDS = {"farmer_id", "fayda_fin", "fayda_fan_id"}
+IDS = {"farmer_id", "fayda_fan_id"}
 
 
 def widgets(node):
@@ -81,10 +81,8 @@ class PopupIdentityMetadataTests(unittest.IsolatedAsyncioTestCase):
             for section in intake | registered:
                 for w in widgets(current[section]):
                     path = w.get("widget-data-path")
-                    if w.get("widget-id") == "fayda_fin" or isinstance(path, str) and path.endswith(".fayda_fin"):
-                        self.assertEqual(w.get("widget"), "display")
-                        self.assertIs(w.get("widget-readonly"), True)
-                        self.assertIs(w.get("widget-required"), False)
+                    self.assertNotEqual(w.get("widget-id"), "fayda_fin")
+                    self.assertFalse(isinstance(path, str) and path.endswith(".fayda_fin"), path)
             record = PRODUCT+"_"+PRODUCT+"_record_section_01"
             self.assertIn(record, registered)
             counts = Counter(w.get("widget-id") for w in widgets(current[record]))

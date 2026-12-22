@@ -82,24 +82,23 @@ def test_all_domain_date_columns_are_checked_without_becoming_required():
     assert rules.clean_records([{}]) == []
 
 
-def test_fan_fin_and_farmer_ids_normalize_without_cross_kind_conversion():
+def test_fan_and_farmer_ids_normalize_and_a_12_digit_number_is_not_a_fan():
     row = {
         "farmer_id": " FR-0000000001 ",
-        "fayda_fin": " 001234567890 ",
         "fayda_fan_id": "0000 0000 0000 0001",
     }
     assert rules.clean_records([row]) == []
     assert row == {
         "farmer_id": "FR-0000000001",
-        "fayda_fin": "001234567890",
         "fayda_fan_id": "0000000000000001",
     }
     for field, value in (
         ("farmer_id", "fr-000000000001"),
-        ("fayda_fin", "0000000000000001"),
         ("fayda_fan_id", "001234567890"),
     ):
-        assert rules.clean_records([{field: value}])[0].field == field
+        problem = rules.clean_records([{field: value}])[0]
+        assert problem.field == field
+        assert "FIN" not in rules.explain(problem)
 
 
 def test_native_deleted_rows_do_not_revalidate_removed_values():
@@ -181,68 +180,15 @@ def test_table_field_errors_identify_the_row_without_repeating_personal_values()
     assert "Bad123" not in caught.value.message
 
 
-def test_identity_section_needs_the_farmer_id_and_one_fayda_id():
-    empty = {"farmer_id": " ", "fayda_fin": None, "fayda_fan_id": ""}
-    keys = sorted(problem.key for problem in rules.clean_records([empty]))
-    assert keys == ["validation_rule_farmer_id_required", "validation_rule_fayda_one_of"]
-    for problem in rules.clean_records([dict(empty)]):
-        assert rules.explain(problem).startswith(("Farmer ID:", "Fayda ID:"))
-    for fayda in ({"fayda_fin": "001234567890"}, {"fayda_fan_id": "0000000000000001"}):
-        record = {**empty, "farmer_id": "FR-0000000001", **fayda}
-        assert rules.identity_issues(record) == []
-
-
-def test_identity_rule_skips_records_without_the_identity_fields():
-    assert rules.identity_issues({"crop_name": "Teff"}) == []
-    assert rules.identity_issues({"farmer_id": ""}) == []
-
-
-@pytest.mark.parametrize(
-    "typed,fan,fin",
-    [
-        ("0000 1234 5678 9012", "0000123456789012", None),
-        ("0000123456789012", "0000123456789012", None),
-        (" 001234567890 ", None, "001234567890"),
-    ],
-)
-def test_farmer_lookup_stores_the_one_fayda_id_as_fan_or_fin_by_length(typed, fan, fin):
-    for prefix in ("", "register."):
-        record = {prefix + "farmer_id": "FR-0000000001", prefix + "fayda_id": typed}
-        assert rules.clean_records([record]) == []
-        assert prefix + "fayda_id" not in record
-        assert record[prefix + "fayda_fan_id"] == fan
-        assert record[prefix + "fayda_fin"] == fin
-
-
-@pytest.mark.parametrize("typed", ["12345", "00123456789012345", "FR-0000000001", "١٢٣٤٥٦٧٨٩٠١٢", 1234567890123456])
-def test_farmer_lookup_refuses_a_fayda_id_that_is_neither_fan_nor_fin(typed):
-    record = {"farmer_id": "FR-0000000001", "fayda_id": typed}
-    problems = rules.clean_records([record])
-    assert [problem.key for problem in problems] == ["validation_rule_fayda_id_format"]
-    message = rules.explain(problems[0])
-    assert message == "Fayda ID (FAN or FIN): enter the 16-digit FAN or the 12-digit FIN, digits only."
-    assert "fayda_fan_id" not in record and "fayda_fin" not in record
-
-
-@pytest.mark.parametrize("blank", ["", "  ", None])
-def test_a_blank_fayda_box_clears_the_stored_fan_and_fin(blank):
-    for prefix in ("", "register."):
-        record = {prefix + "farmer_id": "FR-0000000001", prefix + "fayda_id": blank}
-        assert rules.clean_records([record]) == []
-        assert record[prefix + "fayda_fan_id"] is None and record[prefix + "fayda_fin"] is None
-
-
-def test_farmer_lookup_needs_both_fields_and_says_so_in_plain_words():
-    problems = rules.clean_records([{"farmer_id": " ", "fayda_id": ""}])
-    assert sorted(problem.key for problem in problems) == ["validation_rule_farmer_id_required", "validation_rule_fayda_one_of"]
-    for problem in problems:
-        message = rules.explain(problem)
-        assert "_" not in message and "Verify" not in message
-
-
 @pytest.mark.parametrize(
     ("field", "label"),
     [("land_id", "Land ID"), ("farmer_id", "Farmer ID"), ("soil_type", "Soil type")],
 )
 def test_fallback_label_keeps_id_uppercase(field, label):
     assert rules.explain(rules.Issue(field, "validation_rule_name_format")).startswith(label + ":")
+
+
+def test_a_blank_farmer_id_or_fan_is_stored_as_nothing_not_empty_text():
+    record = {"farmer_id": "  ", "fayda_fan_id": "", "crop_year": ""}
+    assert rules.clean_records([record]) == []
+    assert record["farmer_id"] is None and record["fayda_fan_id"] is None and record["crop_year"] == ""

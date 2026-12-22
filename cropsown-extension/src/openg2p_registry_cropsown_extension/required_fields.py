@@ -26,12 +26,6 @@ This module has no database or framework imports, so it can be tested alone.
 SKIPPED = {"table", "dialog-table", "register-lookup", "parent-lookup", "display", "header-section"}
 TABLES = ("table", "dialog-table")
 
-# A widget whose typed value is stored in other columns: the Farmer lookup
-# section takes one Fayda ID and the field rules store it as the FIN or the FAN.
-# The stored row has no such column, so it counts as filled when one of the
-# columns it is stored in is.
-STORED_AS = {"fayda_id": ("fayda_fin", "fayda_fan_id")}
-
 MESSAGES = {
     "required_fill_in": "{section}: fill in {fields}",
     "required_fill_in_row": "{section}, row {row}: fill in {fields}",
@@ -191,15 +185,6 @@ def table_of(schema: dict):
     return None
 
 
-def with_stored_as(record: dict) -> dict:
-    """The record with the typed fields filled from the columns they are stored in."""
-    found = dict(record)
-    for field, columns in STORED_AS.items():
-        if field not in found:
-            found[field] = next((record[c] for c in columns if not is_blank(record.get(c))), None)
-    return found
-
-
 class _Words:
     """Section titles and field labels as the form shows them."""
 
@@ -283,7 +268,7 @@ def section_problems(schema, is_list, records, values, messages=None, saved_file
             if fill:
                 problems.append(words.text("required_fill_in_row", section=title, row=number, fields=", ".join(fill)))
         return problems
-    record = with_stored_as(records[0]) if records else {}
+    record = records[0] if records else {}
     fill, files = missing_in_record(list(widgets_of(schema)), record, values, words, saved_files)
     if fill:
         problems.append(words.text("required_fill_in", section=title, fields=", ".join(fill)))

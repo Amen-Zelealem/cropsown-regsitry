@@ -221,7 +221,7 @@ def test_blank_file_is_header_only_and_every_column_is_documented(form):
     for n in range(1, CHILD_GROUPS + 1):
         documented.update({c.replace('<n>', str(n)): r for c, r in rows.items() if '<n>' in c})
     assert list(documented) == columns
-    assert {c for c, required in documented.items() if required == 'Yes'} == IDENTITY | FORMS[form]['required']
+    assert {c for c, required in documented.items() if required == 'Yes'} == (IDENTITY - {'farmer_id', 'fayda_id'}) | FORMS[form]['required']
 
 
 @pytest.mark.parametrize('form', FORMS)
@@ -266,7 +266,7 @@ def test_minimal_rows_render_what_the_odk_template_renders_for_the_same_intake()
             '__system': {'submissionDate': '2026-12-31'}, **case}))
         actual = render(form, {**BASE, **rows[form]})
         assert set(actual) == set(expected) - CHILD_SECTIONS, form
-        for key in ('farmer_id', 'fayda_fin', 'fayda_fan_id', 'status', 'lifecycle_stage'):
+        for key in ('farmer_id', 'fayda_fan_id', 'status', 'lifecycle_stage'):
             assert actual['crop_farmer_lookup'][0][key] == expected['crop_farmer_lookup'][0][key], (form, key)
         assert actual[FORMS[form]['season']] == expected[FORMS[form]['season']]
         for key, value in actual[FORMS[form]['details']][0].items():
@@ -284,7 +284,6 @@ def test_planning_row_maps_columns_to_the_sections_of_the_form():
                                  'start_gc': '2026-06-01 00:00:00', 'region': 'et04', 'zone': 'ET0404',
                                  'latitude': '9.0', 'longitude': '38.7'})
     assert result['crop_farmer_lookup'][0]['fayda_fan_id'] == '0000123456789012'
-    assert result['crop_farmer_lookup'][0]['fayda_fin'] is None
     assert result['cs_planning_details'] == [{
         'land_id': 'L1', 'commodity': 'CROP_TEFF', 'land_area': 1.5, 'planned_labor': 4, 'is_plot_not_registered': False,
         'cropping_system': 'CSYS_PURE', 'start_gc': '2026-06-01', 'region': 'ET04', 'zone': 'ET0404',
@@ -297,13 +296,30 @@ def test_planning_row_maps_columns_to_the_sections_of_the_form():
     assert 'cs_cluster_details' not in result
 
 
-def test_cultivation_land_prep_methods_and_fin_identity():
-    result = render('cultivation', {**BASE, 'fayda_id': '123456789012', 'land_id': 'L1',
-                                    'land_prep_method': 'LPM_OXEN; lpm_manual'})
+def test_cultivation_land_prep_methods():
+    result = render('cultivation', {**BASE, 'land_id': 'L1', 'land_prep_method': 'LPM_OXEN; lpm_manual'})
     assert result['cs_cultivation_details'][0]['land_prep_method'] == \
         'LPM_OXEN,LPM_MANUAL'
-    assert result['crop_farmer_lookup'][0]['fayda_fin'] == '123456789012'
-    assert result['crop_farmer_lookup'][0]['fayda_fan_id'] is None
+
+
+@pytest.mark.parametrize('form', ['planning', 'cultivation', 'sowing', 'harvesting'])
+def test_either_the_farmer_id_or_the_fan_is_enough(form):
+    only_id = render(form, {**BASE, 'fayda_id': '', 'land_id': 'L1'})['crop_farmer_lookup'][0]
+    assert only_id['farmer_id'] == 'FR-0000000001' and only_id['fayda_fan_id'] is None
+    only_fan = render(form, {**BASE, 'farmer_id': '', 'land_id': 'L1'})['crop_farmer_lookup'][0]
+    assert only_fan['farmer_id'] is None and only_fan['fayda_fan_id'] == '0000123456789012'
+    assert 'fayda_fin' not in only_fan
+
+
+@pytest.mark.parametrize('form', ['planning', 'cultivation', 'sowing', 'harvesting'])
+@pytest.mark.parametrize('change,message', [
+    ({'fayda_id': '001234567890'}, 'Fayda Alias Number \\(FAN\\) must be 16 digits'),
+    ({'fayda_id': '', 'farmer_id': ''}, 'Enter either the Farmer ID or the Fayda Alias Number'),
+])
+def test_a_12_digit_number_or_no_id_at_all_is_refused_in_plain_words(form, change, message):
+    with pytest.raises(UndefinedError, match=message) as caught:
+        render(form, {**BASE, 'land_id': 'L1', **change})
+    assert 'FIN' not in str(caught.value)
 
 
 def test_infestation_disease_type_takes_several_codes():
@@ -321,7 +337,7 @@ def test_sowing_and_harvest_cluster_status_are_lists_and_headers_ignore_case():
 
 
 @pytest.mark.parametrize('form,change,message', [
-    ('planning', {'fayda_id': '12345'}, 'column fayda_id'),
+    ('planning', {'fayda_id': '12345'}, 'Fayda Alias Number .FAN. must be 16 digits'),
     ('planning', {'crop_year': '26'}, 'Crop year must be a four-digit year'),
     ('planning', {'production_season': ''}, 'column production_season'),
     ('planning', {'land_area': 'many'}, 'column land_area must be a number'),
@@ -533,7 +549,7 @@ def test_file_import_takes_a_ten_digit_farmer_id(form, farmer_id):
 
 @pytest.mark.parametrize('form', sorted(FORMS))
 @pytest.mark.parametrize('undefined', ENVIRONMENTS)
-@pytest.mark.parametrize('farmer_id', ['FR-123456789012', 'FR-123456789', ''])
+@pytest.mark.parametrize('farmer_id', ['FR-123456789012', 'FR-123456789'])
 def test_file_import_refuses_a_farmer_id_with_the_readable_message(form, farmer_id, undefined):
     with pytest.raises(UndefinedError) as refused:
         render(form, {**BASE, 'farmer_id': farmer_id, 'land_id': 'L1', 'commodity': 'CROP_TEFF'}, undefined)
@@ -542,9 +558,9 @@ def test_file_import_refuses_a_farmer_id_with_the_readable_message(form, farmer_
 
 @pytest.mark.parametrize('form', sorted(FORMS))
 @pytest.mark.parametrize('undefined', ENVIRONMENTS)
-def test_file_import_without_a_farmer_id_column_is_still_refused(form, undefined):
-    row = {key: value for key, value in BASE.items() if key != 'farmer_id'}
-    with pytest.raises(UndefinedError, match='^Farmer ID must be FR- plus 10 digits$'):
+def test_file_import_without_a_farmer_id_or_fan_column_is_refused(form, undefined):
+    row = {key: value for key, value in BASE.items() if key not in ('farmer_id', 'fayda_id')}
+    with pytest.raises(UndefinedError, match='^Enter either the Farmer ID or the Fayda Alias Number .FAN.$'):
         render(form, {**row, 'land_id': 'L1', 'commodity': 'CROP_TEFF'}, undefined)
 
 

@@ -71,7 +71,7 @@ def test_saving_the_same_values_is_allowed():
     ("production_season", "SEASON_MEHER", "Production season cannot be changed"),
     ("crop_year", "2025", "Crop year cannot be changed"),
     ("farmer_id", "FR-9999999999", "Farmer ID cannot be changed"),
-    ("fayda_fan_id", "9999999999999999", "Fayda FAN ID cannot be changed"),
+    ("fayda_fan_id", "9999999999999999", "Fayda Alias Number (FAN) cannot be changed"),
 ])
 def test_changing_an_established_value_fails_on_save(field, value, message):
     with pytest.raises(G2PRegistryException) as error:

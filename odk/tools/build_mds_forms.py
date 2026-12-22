@@ -9,11 +9,11 @@ never change). Their published workbooks are kept unchanged in odk/source/. This
 builder rewrites them:
 
 1. Identity. The first group of every form is "farmer_identity" and holds exactly two
-   required questions: Farmer ID (FR- and 10 digits) and Fayda ID (a 16 digit FAN or a
-   12 digit FIN, spaces allowed). The registry transform
-   (odk_to_crop_intake.j2) reads the fields farmer_id and fayda_id from that group and
-   tells a FIN from a FAN by length, so the typed Fayda ID (fayda_id_entered) is copied
-   into a hidden calculate named fayda_id with the spaces removed. Crop year and
+   questions: Farmer ID (FR- and 10 digits) and Fayda Alias Number (FAN, 16 digits, spaces
+   allowed). Either one is enough: each is required while the other is empty. The registry
+   transform (odk_to_crop_intake.j2) reads the fields farmer_id and fayda_id from that
+   group, so the typed FAN (fayda_id_entered) is copied into a hidden calculate named
+   fayda_id with the spaces removed. Crop year and
    production season move to the group production_season_info, which the transform also
    reads. The old fyda_id / fayda_fan_id, is_farmer_registered and farmer_name questions
    are dropped.
@@ -79,7 +79,7 @@ REPO = Path(__file__).resolve().parents[2]
 SOURCE = REPO / "odk/source"
 FORMS = REPO / "odk/forms"
 MEDIA = REPO / "odk/media/mds"
-VERSION = "2026.12.22.4"
+VERSION = "2026.12.22.5"
 FORM_IDS = ("crop_sown_registry_plan", "crop_sown_registry_prep", "crop_sown_registry_sown", "crop_sown_registry_harvest")
 LEVELS = ("region", "zone", "woreda", "kebele")
 
@@ -328,15 +328,15 @@ NOT_MASTER_DATA = {
 IDENTITY_ROWS = [
     {"type": "begin_group", "name": "farmer_identity", "label": "Farmer Identity", "appearance": "field-list"},
     {"type": "text", "name": "farmer_id", "label": "Farmer ID",
-     "hint": "FR- followed by 10 digits, for example FR-1234567890.", "required": "yes",
-     "required_message": "Enter the Farmer ID.",
+     "hint": "FR- followed by 10 digits, for example FR-1234567890.", "required": "${fayda_id_entered} = ''",
+     "required_message": "Enter either the Farmer ID or the Fayda Alias Number (FAN).",
      "constraint": "regex(., '^FR-[0-9]{10}$')",
      "constraint_message": "The Farmer ID must be FR- followed by 10 digits, for example FR-1234567890."},
-    {"type": "text", "name": "fayda_id_entered", "label": "Fayda ID",
-     "hint": "The 16 digit FAN or the 12 digit FIN. Spaces are allowed.", "required": "yes",
-     "required_message": "Enter the Fayda ID.",
-     "constraint": "regex(translate(., ' ', ''), '^([0-9]{12}|[0-9]{16})$')",
-     "constraint_message": "The Fayda ID must be a 16 digit FAN or a 12 digit FIN. Spaces are allowed."},
+    {"type": "text", "name": "fayda_id_entered", "label": "Fayda Alias Number (FAN)",
+     "hint": "16-digit FAN. Spaces are allowed.", "required": "${farmer_id} = ''",
+     "required_message": "Enter either the Farmer ID or the Fayda Alias Number (FAN).",
+     "constraint": "regex(translate(., ' ', ''), '^[0-9]{16}$')",
+     "constraint_message": "The Fayda Alias Number (FAN) must be 16 digits. Spaces are allowed."},
     {"type": "calculate", "name": "fayda_id", "calculation": "translate(${fayda_id_entered}, ' ', '')"},
     {"type": "end_group"},
 ]

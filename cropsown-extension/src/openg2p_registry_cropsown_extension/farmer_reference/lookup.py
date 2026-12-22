@@ -1,8 +1,8 @@
 """Signed, consent-enforced DCI lookup of one Farmer in the Farmer Registry.
 
 POST /dci/registry/sync/search. A Farmer ID is looked up by an idtype-value query
-of type FID; a Fayda ID entered with it is only checked against the signed answer.
-A lookup by Fayda ID alone (resolve.py) uses an expression query. The response
+of type FID; a FAN entered with it is only checked against the signed answer.
+A lookup by FAN alone uses an expression query. The response
 must be signed by the pinned source key and echo the request.
 """
 from __future__ import annotations
@@ -20,7 +20,7 @@ import jwt
 from jwt.utils import base64url_encode
 
 from .profile import (ACTIVE_STATUS, FarmerReferenceError, INACTIVE_STATUS, KNOWN_STATUSES,
-                      intake_identity, matches_declared_identity, normalize_farmer_id, normalize_fin, normalize_uid)
+                      intake_identity, matches_declared_identity, normalize_farmer_id, normalize_uid)
 
 MAX_RESPONSE_BYTES = 1024 * 1024
 
@@ -43,14 +43,12 @@ class RecordContract:
     source_id: str = "farmer_reference.source_record_id"
     farmer_id: str = "farmer_reference.farmer_id"
     uid: str = "farmer_reference.fan"
-    fin: str = "farmer_reference.fin"
     approved_at: str = "farmer_reference.approved_at"
     status: str = "farmer_reference.record_status"
     # Column names the Farmer Registry searches on (not paths in its answer).
     status_query_field: str = "record_status"
     farmer_id_query_field: str = "functional_record_id"
     uid_query_field: str = "foundational_id"
-    fin_query_field: str = "foundational_id"
 
 
 @dataclass(frozen=True)
@@ -123,9 +121,9 @@ class FarmerLookup:
     def __init__(self, config: LookupConfig, contract: RecordContract | None = None):
         self.config, self.contract = config, contract or RecordContract()
 
-    def build_request(self, farmer_id: str | None, uid: str | None = None, *, fin: str | None = None,
+    def build_request(self, farmer_id: str | None, uid: str | None = None, *,
                       now: datetime | None = None, statuses: tuple[str, ...] = KNOWN_STATUSES) -> dict:
-        declared = intake_identity({"farmer_id": farmer_id, "fayda_fan_id": uid, "fayda_fin": fin})
+        declared = intake_identity({"farmer_id": farmer_id, "fayda_fan_id": uid})
         cfg = self.config
         now = now or datetime.now(timezone.utc)
         timestamp = now.isoformat()
@@ -134,9 +132,8 @@ class FarmerLookup:
             # with the whole record (the ID-type search returns another shape).
             subject_type, query_field = "farmer_id", self.contract.farmer_id_query_field
         else:
-            # Fayda ID alone (resolving a Farmer ID): an expression on the Fayda ID.
-            subject_type = "fayda_fan_id" if declared.get("fayda_fan_id") else "fayda_fin"
-            query_field = self.contract.uid_query_field if subject_type == "fayda_fan_id" else self.contract.fin_query_field
+            # FAN alone (resolving a Farmer ID): an expression on the FAN.
+            subject_type, query_field = "fayda_fan_id", self.contract.uid_query_field
         subject = declared[subject_type]
         status_filter = {"$eq": statuses[0]} if len(statuses) == 1 else {"$in": list(statuses)}
         query_type = "expression"
@@ -164,9 +161,9 @@ class FarmerLookup:
         return {"signature": detached_sign(canonical({"header": header, "message": message}),
                     cfg.signing_key, cfg.algorithm, cfg.signing_kid), "header": header, "message": message}
 
-    async def lookup(self, farmer_id: str | None, uid: str | None = None, *, fin: str | None = None) -> VerifiedFarmer:
-        declared = intake_identity({"farmer_id": farmer_id, "fayda_fan_id": uid, "fayda_fin": fin})
-        request = self.build_request(declared.get("farmer_id"), declared.get("fayda_fan_id"), fin=declared.get("fayda_fin"))
+    async def lookup(self, farmer_id: str | None, uid: str | None = None) -> VerifiedFarmer:
+        declared = intake_identity({"farmer_id": farmer_id, "fayda_fan_id": uid})
+        request = self.build_request(declared.get("farmer_id"), declared.get("fayda_fan_id"))
         try:
             # Redirects may leak signed identity/consent to another endpoint.
             async with httpx.AsyncClient(timeout=self.config.timeout_seconds, follow_redirects=False) as client:
@@ -182,11 +179,10 @@ class FarmerLookup:
             status = getattr(getattr(error, "response", None), "status_code", None)
             raise FarmerReferenceError("FARMER_REFERENCE_LOOKUP_UNAVAILABLE",
                                        f"{type(error).__name__}" + (f" {status}" if status else "")) from None
-        return self.verify_response(body, request, declared.get("farmer_id"), declared.get("fayda_fan_id"),
-                                    fin=declared.get("fayda_fin"))
+        return self.verify_response(body, request, declared.get("farmer_id"), declared.get("fayda_fan_id"))
 
     def verify_response(self, body: object, request: dict, farmer_id: str | None, uid: str | None,
-                        *, fin: str | None = None, now: datetime | None = None) -> VerifiedFarmer:
+                        *, now: datetime | None = None) -> VerifiedFarmer:
         now = now or datetime.now(timezone.utc)
         cfg, contract = self.config, self.contract
         try:
@@ -257,20 +253,18 @@ class FarmerLookup:
         except (TypeError, KeyError, ValueError) as error:
             missing = f" (no {error.args[0]})" if isinstance(error, KeyError) and error.args else ""
             raise FarmerReferenceError("FARMER_REFERENCE_RESPONSE_REJECTED", check + missing) from None
-        declared = intake_identity({"farmer_id": farmer_id, "fayda_fan_id": uid, "fayda_fin": fin})
+        declared = intake_identity({"farmer_id": farmer_id, "fayda_fan_id": uid})
         actual = {"farmer_id": normalize_farmer_id(_at(record, contract.farmer_id))}
         if declared.get("farmer_id") and actual["farmer_id"] != declared["farmer_id"]:
             raise FarmerReferenceError("FARMER_REFERENCE_IDENTITY_MISMATCH")
         status = _at(record, contract.status)
         if status != INACTIVE_STATUS or not declared.get("farmer_id"):
-            # Both Fayda IDs are collected when the record has them; a declared one must be there.
-            for local_field, path, normalizer in (("fayda_fan_id", contract.uid, normalize_uid),
-                                                   ("fayda_fin", contract.fin, normalize_fin)):
-                try:
-                    actual[local_field] = normalizer(_at(record, path))
-                except FarmerReferenceError:
-                    if declared.get(local_field):
-                        raise
+            # The FAN is collected when the record has it; a declared one must be there.
+            try:
+                actual["fayda_fan_id"] = normalize_uid(_at(record, contract.uid))
+            except FarmerReferenceError:
+                if declared.get("fayda_fan_id"):
+                    raise
             if not matches_declared_identity(declared, actual):
                 raise FarmerReferenceError("FARMER_REFERENCE_IDENTITY_MISMATCH")
         if status == INACTIVE_STATUS:

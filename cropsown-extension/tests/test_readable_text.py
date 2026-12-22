@@ -33,7 +33,7 @@ TEXT_KEYS = {
 KEEP = {
     "ID", "FAN", "FIN", "GPS", "Fayda", "Kebele", "Woreda", "Zone", "Region", "Ethiopian", "Ethiopic", "Gregorian",
     "Amharic", "Farmer", "Registry", "Crop", "Sown", "Maresha", "Debo", "Jigi", "Shilshalo", "Meher", "Belg", "Bega",
-    "Kolla", "Dega", "Wurch", "Bereha", "Woina", "Timad", "Land", "Fayda", "Ethiopia",
+    "Kolla", "Dega", "Wurch", "Bereha", "Woina", "Timad", "Land", "Fayda", "Ethiopia", "Alias", "Number",
 }
 ALLOWED_CODES = {"GPS", "FAN", "FIN", "ID", "NGO", "DAP", "NPS", "NPSB", "MCPA", "TFM", "BH-660"}
 ABBREVIATION = re.compile(r"\b(GC|EC|DA|FPC|ha|Quintial|pct|qty)\b|\(ha\)")

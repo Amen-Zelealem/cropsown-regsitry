@@ -144,18 +144,16 @@ def test_the_build_check_compares_record_name_words_with_the_pack():
 
 def test_the_fayda_number_has_one_name():
     words = translations()
-    for key in ("fayda_fan_id", "Fayda ID (FAN)", "link_foundational_id"):
-        assert words[key] == "Fayda FAN ID"
-    assert words["validation_fayda_fan_id"].startswith("Fayda FAN ID: enter exactly 16 digits")
-    assert words["validation_fayda_fin"].startswith("Fayda FIN: enter exactly 12 digits")
-    assert field_rules.LABELS["fayda_fan_id"] == "Fayda FAN ID"
-    assert field_rules.LABELS["fayda_fin"] == "Fayda FIN"
-    assert field_rules.LABELS["fayda_id"] == "Fayda ID (FAN or FIN)"
-    for message in field_rules.MESSAGES.values():
-        assert "FAN field" not in message.replace("Fayda FAN ID field", "")
-        assert "FIN field" not in message.replace("Fayda FIN field", "")
+    for key in ("fayda_fan_id", "Fayda Alias Number (FAN)", "link_foundational_id"):
+        assert words[key] == "Fayda Alias Number (FAN)"
+    assert words["validation_fayda_fan_id"].startswith("Fayda Alias Number (FAN): enter exactly 16 digits")
+    assert field_rules.LABELS["fayda_fan_id"] == "Fayda Alias Number (FAN)"
+    for key in ("Fayda ID", "Fayda FAN ID", "Fayda ID (FAN)", "Fayda FIN", "Fayda ID (FAN or FIN)"):
+        assert key not in words, key
+    for key, message in {**words, **field_rules.MESSAGES}.items():
+        if isinstance(message, str) and key.startswith("validation_"):
+            assert "FIN" not in message and "Fayda ID" not in message, key
     assert words["validation_rule_fan_format"] == field_rules.MESSAGES["validation_rule_fan_format"]
-    assert words["validation_rule_fin_format"] == field_rules.MESSAGES["validation_rule_fin_format"]
 
 
 def test_the_register_name_is_sentence_case():
@@ -247,17 +245,17 @@ class ReadableListsReplayTests(unittest.IsolatedAsyncioTestCase):
         assert self.labels(sections, "water_source_method") == ["Water application method"]
         assert self.labels(sections, "water_source_frequency") == ["Watering frequency"]
         assert self.labels(sections, "reference") == ["Cluster reference"]
-        assert self.labels(sections, "fayda_fan_id") == ["Fayda FAN ID"]
-        assert self.labels(sections, "fayda_fin") == ["Fayda FIN"]
-        assert self.labels(sections, "fayda_id") == ["Fayda ID (FAN or FIN)"]
+        assert set(self.labels(sections, "fayda_fan_id")) == {"Fayda Alias Number (FAN)"}
+        assert self.labels(sections, "fayda_fin") == []
+        assert self.labels(sections, "fayda_id") == []
 
         every = {widget["widget-label"] for section in sections for widget in self.widgets(section)}
-        assert not every & {"Fayda FAN (16 digits)", "Fayda ID (FAN)", "Farmer reference", "Fayda FIN (from verification)"}
+        assert not every & {"Fayda FAN (16 digits)", "Fayda ID (FAN)", "Fayda FAN ID", "Fayda ID", "Farmer reference", "Fayda FIN (from verification)"}
         # The pipeline-only Farmer notice form is not one of the staff-facing crop intakes.
         assert {form.form_id: form.form_mnemonic for form in forms if not form.used_only_in_ingestion_pipeline} == INTAKE_FORMS
         assert {d.register_id: d.register_subject for d in definitions}[CROP] == "Crop sown registry"
         assert shown["FEMALE"] == "Female"
-        assert shown["fayda_fan_id"] == "Fayda FAN ID"
+        assert shown["fayda_fan_id"] == "Fayda Alias Number (FAN)"
         assert shown["cropsown_farmer_tab"] == "Farmer"  # the earlier overlays' keys survive the merge
 
 

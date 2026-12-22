@@ -1,10 +1,10 @@
-"""Every Crop Sown intake form starts with Farmer lookup: Farmer ID and one Fayda ID.
+"""Every Crop Sown intake form starts with Farmer lookup: Farmer ID and the Fayda Alias Number (FAN).
 
 The metadata replays (register metadata, then the overlays that run after it) must
 leave exactly two widgets on the first section of each of the four intake forms,
 retire the old Farmer Identity bindings, and stay identical on a second replay.
-Saving the section through the native intake service stores the typed Fayda ID in
-the FAN or FIN field by its length.
+Either one is enough: each is required while the other is empty. Saving the section
+through the native intake service stores them as typed.
 """
 
 import importlib
@@ -91,23 +91,27 @@ class FarmerLookupSectionTests(unittest.IsolatedAsyncioTestCase):
             section = await session.get(G2PRegisterSection, LOOKUP)
             self.assertEqual(section.section_mnemonic, LOOKUP)
             fields = [w for w in widgets(section.section_ui_schema)]
-            self.assertEqual([w["widget-id"] for w in fields], ["farmer_id", "fayda_id"])
+            self.assertEqual([w["widget-id"] for w in fields], ["farmer_id", "fayda_fan_id"])
             self.assertTrue(all(w["widget"] == "text" for w in fields))
-            # Farmer ID is required; Fayda ID is optional (Farmer-ID-only lookup).
-            self.assertEqual([w["widget-required"] for w in fields], [True, False])
-            self.assertEqual([w["widget-label"] for w in fields], ["Farmer ID", "Fayda ID (FAN or FIN)"])
+            # Neither is required on its own: each is required while the other is empty.
+            self.assertEqual([w["widget-required"] for w in fields], [False, False])
+            self.assertEqual([w["widget-data-options"]["actions"][0]["action"] for w in fields], ["require", "require"])
+            self.assertEqual([w["widget-label"] for w in fields], ["Farmer ID", "Fayda Alias Number (FAN)"])
+            self.assertEqual(fields[1]["widget-data-placeholder"], "16-digit FAN")
+            self.assertEqual(section.section_ui_schema["section-title"], "Enter either Farmer ID or FAN")
+            self.assertNotIn("FIN", str(section.section_ui_schema))
             self.assertNotIn("identity_verification", str(section.section_ui_schema))
 
             tab = await session.get(G2PIntakeFormUITab, "8bd9fe3b-bb8c-4d5d-9f57-f7b5542050b8")
-            for typed, fan, fin in (("001234567890", None, "001234567890"),
-                                    ("0012 3456 7890 1234", "0012345678901234", None)):
+            for farmer_id, typed, fan in (("FR-0000000001", "0012 3456 7890 1234", "0012345678901234"),
+                                          ("", "0012 3456 7890 1234", "0012345678901234"),
+                                          ("FR-0000000001", "", None)):
                 submission = await service.save_intake_form_submission_with_session(
-                    None, LOOKUP, [{"farmer_id": "FR-0000000001", "fayda_id": typed}],
+                    None, LOOKUP, [{"farmer_id": farmer_id, "fayda_fan_id": typed}],
                     section.section_register_id, tab.form_id, REGISTER, "synthetic-lookup-test", session)
                 submission.application_reference = "lookup-" + uuid4().hex
                 await session.flush()
                 row = (await session.execute(select(root).where(
                     root.submission_id == submission.submission_id))).scalar_one()
-                self.assertEqual(row.farmer_id, "FR-0000000001")
+                self.assertEqual(row.farmer_id or "", farmer_id)
                 self.assertEqual(row.fayda_fan_id, fan)
-                self.assertEqual(row.fayda_fin, fin)

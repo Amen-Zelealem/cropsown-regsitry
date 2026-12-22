@@ -181,17 +181,6 @@ def test_a_required_document_is_a_file_to_add():
     assert problems(schema, {}, files={"permit"}) == []
 
 
-def test_the_typed_fayda_id_counts_as_filled_when_the_fin_or_the_fan_is_stored():
-    lookup = section("Farmer lookup", widget("farmer_id", required=True, label="Farmer ID"),
-                     widget("fayda_id", required=True, label="Fayda ID (FAN or FIN)"))
-    assert problems(lookup, {"farmer_id": "FR-0000000001"}) == ["Farmer lookup: fill in Fayda ID (FAN or FIN)"]
-    assert problems(lookup, {"farmer_id": "FR-0000000001", "fayda_fin": "001234567890"}) == []
-    assert problems(lookup, {"farmer_id": "FR-0000000001", "fayda_fan_id": "1234567890123456"}) == []
-    # A typed value that was cleared is not rescued by the stored one.
-    assert problems(lookup, {"farmer_id": "FR-0000000001", "fayda_id": "", "fayda_fin": "001234567890"}) == [
-        "Farmer lookup: fill in Fayda ID (FAN or FIN)"]
-
-
 # ---------------------------------------------------- the real Crop Sown metadata --
 META = PACKAGE / "meta_data"
 
@@ -204,13 +193,12 @@ def _lookup_section():
     return sections()["crop_farmer_lookup"]
 
 
-def test_the_farmer_lookup_section_requires_the_farmer_id_and_an_optional_fayda_id():
+def test_the_farmer_lookup_section_requires_the_farmer_id_or_the_fan():
     lookup = _lookup_section()
-    assert problems(lookup, {}, messages={}) == ["Farmer lookup: fill in Farmer ID"]
+    assert problems(lookup, {}, messages={}) == ["Enter either Farmer ID or FAN: fill in Farmer ID, Fayda Alias Number (FAN)"]
     assert problems(lookup, {"farmer_id": "FR-0000000001"}, messages={}) == []
-    assert problems(lookup, {"farmer_id": "FR-0000000001", "fayda_id": "001234567890"}, messages={}) == []
-    stored = {"farmer_id": "FR-0000000001", "fayda_fin": "001234567890"}
-    assert problems(lookup, stored, messages={}) == []
+    assert problems(lookup, {"fayda_fan_id": "1234567890123456"}, messages={}) == []
+    assert problems(lookup, {"farmer_id": "FR-0000000001", "fayda_fan_id": "1234567890123456"}, messages={}) == []
 
 
 def test_the_farmer_reference_status_display_is_never_required():

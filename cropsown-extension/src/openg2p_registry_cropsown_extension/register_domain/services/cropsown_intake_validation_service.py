@@ -574,53 +574,60 @@ async def _earlier_land(session, tables, total_column, prefix, where, params, ne
     return first_with_land
 
 
+# A farmer's earlier crop records: those with the Farmer ID, and those saved with only a FAN that is this
+# farmer's. With no Farmer ID yet, the FAN gives one when it is one farmer's. A FAN of two farmers matches none.
+_FARMER_RECORDS = """
+WITH links AS (
+    SELECT functional_record_id AS farmer, REPLACE(fayda_fan_id, ' ', '') AS fan FROM g2p_register_farmers WHERE record_status = 'ACTIVE' AND functional_record_id <> '' AND fayda_fan_id <> ''
+    UNION SELECT farmer_id, REPLACE(fayda_fan_id, ' ', '') FROM g2p_register_crop_sowns WHERE record_status = 'ACTIVE' AND farmer_id <> '' AND fayda_fan_id <> ''
+), me AS (
+    SELECT COALESCE(NULLIF(CAST(:farmer AS text), ''), (SELECT MIN(farmer) FROM links
+                    WHERE fan = CAST(:fan AS text) HAVING COUNT(DISTINCT farmer) = 1)) AS farmer
+), fans AS (
+    SELECT f.fan FROM (SELECT CAST(:fan AS text) AS fan UNION SELECT l.fan FROM links l, me WHERE l.farmer = me.farmer) f
+     WHERE f.fan <> '' AND NOT EXISTS (SELECT 1 FROM links o, me WHERE o.fan = f.fan AND o.farmer IS DISTINCT FROM me.farmer)
+)
+SELECT c.internal_record_id, c.crop_year, c.production_season FROM g2p_register_crop_sowns c CROSS JOIN me
+ WHERE c.record_status = 'ACTIVE' AND (c.farmer_id = me.farmer
+       OR (COALESCE(c.farmer_id, '') = '' AND REPLACE(c.fayda_fan_id, ' ', '') IN (SELECT fan FROM fans)))
+ ORDER BY c.created_at
+"""
+
+
+async def farmer_records(session, farmer_id, fan, crop_year="", season="") -> list[str]:
+    """The farmer's active crop record IDs (_FARMER_RECORDS), oldest first, narrowed by a year or season."""
+    identity = {"farmer": str(farmer_id or "").strip(), "fan": str(fan or "").replace(" ", "")}
+    if not any(identity.values()):
+        return []
+    year, season = str(crop_year or "").strip(), clean_season(season or "")
+    rows = (await session.execute(text(_FARMER_RECORDS), identity)).fetchall()
+    return [str(row_id) for row_id, row_year, row_season in rows
+            if (not year or str(row_year or "").strip() == year)
+            and (not season or clean_season(row_season) == season)]
+
+
+async def farmer_record_ids(session, record: dict, any_season: bool = False) -> list[str]:
+    """farmer_records for a stage row: its identity, crop year and season, else those of its intake."""
+    values = [record.get(key) for key in ("farmer_id", "fayda_fan_id", "crop_year", "production_season")]
+    if record.get("submission_id") and not all(values):
+        header = await _intake_header(session, record["submission_id"])
+        values = [value or saved for value, saved in zip(values, header)] if header else values
+    return await farmer_records(session, *values[:2 if any_season else 4])
+
+
+async def _intake_header(session, submission_id):
+    return (await session.execute(
+        text("SELECT farmer_id, fayda_fan_id, crop_year, production_season "
+             "FROM g2p_intake_form_crop_sowns WHERE submission_id = :sid LIMIT 1"),
+        {"sid": str(submission_id)})).fetchone()
+
+
 async def get_master_records_for_submission(session, submission_id: str | None) -> tuple[list[str], str, str, str]:
-    """
-    Returns (matched_master_ids, fayda_id, crop_year, prod_season).
-    """
-    if not submission_id:
-        return [], "", "", ""
-
-    res_hdr = await session.execute(
-        # The farmer's FAN (16 digits) or, without one, FIN (12 digits).
-        text("SELECT COALESCE(NULLIF(TRIM(fayda_fan_id), ''), NULLIF(TRIM(fayda_fin), '')), crop_year, production_season, farmer_id "
-             "FROM g2p_intake_form_crop_sowns WHERE submission_id = :sid "
-             "AND COALESCE(NULLIF(TRIM(fayda_fan_id), ''), NULLIF(TRIM(fayda_fin), '')) IS NOT NULL LIMIT 1"),
-        {"sid": submission_id}
-    )
-    hdr_row = res_hdr.fetchone()
-    if not hdr_row or not hdr_row[0]:
-        return [], "", "", ""
-
-    fayda = str(hdr_row[0]).strip()
-    fayda_nospaces = fayda.replace(" ", "")
-    crop_year = str(hdr_row[1] or "").strip()
-    prod_season = str(hdr_row[2] or "").strip()
-    farmer_id = str(hdr_row[3] or "").strip()
-    season_clean = clean_season(prod_season)
-
-    # Parent key = 4 values (Farmer ID + Fayda ID + Crop Year + Production Season).
-    # A record is the same parent only when ALL four match; any one mismatch means
-    # a different parent (so a new one may be created downstream).
-    query_master = text("""
-        SELECT internal_record_id, crop_year, production_season, farmer_id
-        FROM g2p_register_crop_sowns
-        WHERE (REPLACE(COALESCE(fayda_fan_id, ''), ' ', '') = :fayda_nospaces
-               OR REPLACE(COALESCE(fayda_fin, ''), ' ', '') = :fayda_nospaces)
-          AND record_status = 'ACTIVE'
-    """)
-    res_m = await session.execute(query_master, {"fayda": fayda, "fayda_nospaces": fayda_nospaces})
-    master_rows = res_m.fetchall()
-
-    matched_master_ids = []
-    for r_id, r_year, r_season, r_farmer in master_rows:
-        farmer_matches = not farmer_id or str(r_farmer or "").strip() == farmer_id
-        year_matches = not crop_year or str(r_year or "").strip() == crop_year
-        season_matches = not season_clean or clean_season(r_season) == season_clean
-        if farmer_matches and year_matches and season_matches:
-            matched_master_ids.append(str(r_id))
-
-    return matched_master_ids, fayda, crop_year, prod_season
+    """Returns (matched_master_ids, fayda_id, crop_year, prod_season)."""
+    header = await _intake_header(session, submission_id) if submission_id else None
+    farmer_id, fayda, crop_year, prod_season = (str(value or "").strip() for value in header or [None] * 4)
+    return (await farmer_records(session, farmer_id, fayda, crop_year, prod_season),
+            fayda, crop_year, prod_season)
 
 
 _FARMER_ID_PATTERN = re.compile(r"^FR-[0-9]{10}$")
@@ -638,11 +645,6 @@ async def validate_sowing_against_cultivation(session, section_payload: list[dic
     # Sowing may be submitted WITHOUT a prior record (parent / cultivation). When a
     # matching previous-section record exists we still validate the date; when it does
     # not, we bypass instead of blocking.
-    # if not master_ids:
-    #     validation_error(
-    #         f"No active Crop Sown record found for Fayda ID '{fayda}'. Cannot add sowing details."
-    #     )
-
     # 1. Independent Cultivations
     res_ind = await session.execute(
         text("""
@@ -799,11 +801,6 @@ async def validate_harvest_against_sowing(session, section_payload: list[dict], 
 
     # Harvest may be submitted WITHOUT a prior record (parent / sowing). When a matching
     # Sowing exists we still validate the date; when it does not, we bypass.
-    # if not master_ids:
-    #     validation_error(
-    #         f"No active Crop Sown record found for Fayda ID '{fayda}'. Cannot add harvest details."
-    #     )
-
     sowings = []
     if master_ids:
         res_s = await session.execute(
