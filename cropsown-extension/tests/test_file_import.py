@@ -600,3 +600,19 @@ def test_import_refuses_a_coordinate_that_is_not_a_number(value):
 def test_other_numbers_still_refuse_a_minus_sign():
     with pytest.raises(UndefinedError, match='column land_area must be a number'):
         render('planning', {**BASE, 'land_id': 'L1', 'commodity': 'CROP_TEFF', 'land_area': '-1'})
+
+
+PAIRS = {
+    'planning': [('latitude', 'longitude'), ('crop_latitude', 'crop_longitude')],
+    'cultivation': [('latitude', 'longitude'), ('crop_latitude', 'crop_longitude')],
+    'sowing': [('latitude', 'longitude'), ('cluster_latitude', 'cluster_longitude')],
+    'harvesting': [('latitude', 'longitude'), ('cluster_latitude', 'cluster_longitude')],
+}
+
+
+@pytest.mark.parametrize('form,pair', [(form, pair) for form, pairs in PAIRS.items() for pair in pairs])
+def test_the_departments_coordinate_pair_is_kept_unchanged(form, pair):
+    # latitude -12.3456789, longitude -123.4567891: unchanged, as written, outside Ethiopia included
+    row = {**BASE, 'land_id': 'L1', 'commodity': 'CROP_TEFF', pair[0]: '-12.3456789', pair[1]: '-123.4567891'}
+    text = json.dumps(render(form, row))
+    assert '"-12.3456789"' in text and '"-123.4567891"' in text

@@ -750,7 +750,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
       "longitude": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.longitude"
      },
      "widget-data-format": {
-      "bounds": [[3.3, 32.9], [15.0, 48.1]],
+      "bounds": [[-90, -180], [90, 180]],
       "height": 420,
       "minZoom": 5,
       "boundaries": {
@@ -1625,7 +1625,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          },
          "widget-readonly": false,
          "widget-data-format": {
-          "bounds": [[3.3, 32.9], [15.0, 48.1]],
+          "bounds": [[-90, -180], [90, 180]],
           "height": 320,
           "minZoom": 5,
           "boundaries": {
@@ -1820,7 +1820,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Crop location",
          "oan-row-paths": {"latitude": "crop_latitude", "longitude": "crop_longitude"},
          "widget-readonly": false,
-         "widget-data-format": {"bounds": [[3.3, 32.9], [15.0, 48.1]], "height": 320, "minZoom": 5},
+         "widget-data-format": {"bounds": [[-90, -180], [90, 180]], "height": 320, "minZoom": 5},
          "column-visible-in-table": false
         },
         {
@@ -2569,7 +2569,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          },
          "widget-readonly": false,
          "widget-data-format": {
-          "bounds": [[3.3, 32.9], [15.0, 48.1]],
+          "bounds": [[-90, -180], [90, 180]],
           "height": 320,
           "minZoom": 5,
           "boundaries": {
@@ -3760,7 +3760,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          },
          "widget-readonly": false,
          "widget-data-format": {
-          "bounds": [[3.3, 32.9], [15.0, 48.1]],
+          "bounds": [[-90, -180], [90, 180]],
           "height": 320,
           "minZoom": 5,
           "boundaries": {
@@ -3957,7 +3957,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Crop location",
          "oan-row-paths": {"latitude": "crop_latitude", "longitude": "crop_longitude"},
          "widget-readonly": false,
-         "widget-data-format": {"bounds": [[3.3, 32.9], [15.0, 48.1]], "height": 320, "minZoom": 5},
+         "widget-data-format": {"bounds": [[-90, -180], [90, 180]], "height": 320, "minZoom": 5},
          "column-visible-in-table": false
         },
         {
@@ -4755,7 +4755,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          },
          "widget-readonly": false,
          "widget-data-format": {
-          "bounds": [[3.3, 32.9], [15.0, 48.1]],
+          "bounds": [[-90, -180], [90, 180]],
           "height": 320,
           "minZoom": 5,
           "boundaries": {

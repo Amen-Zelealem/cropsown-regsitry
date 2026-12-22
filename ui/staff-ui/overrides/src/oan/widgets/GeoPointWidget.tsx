@@ -164,7 +164,8 @@ async function elevationAt(urlTemplate: string, lat: number, lon: number): Promi
  * at the pin from "elevationUrl" (when configured). The three values can also
  * be typed.
  *
- * With "bounds" the map stays inside the country. With "boundaries" the pin
+ * With "bounds" the map and the pin stay inside that box (Crop sets the whole world,
+ * -90..90 and -180..180, so any place a device reports can be kept). With "boundaries" the pin
  * also fills the location hierarchy: "url" serves one level's polygons (Master
  * Data's, seeded from the country pack), the polygon under the pin gives a
  * unit id (a woreda, or where no woreda is drawn its zone or region, from the
