@@ -20,7 +20,9 @@ def test_the_planning_table_takes_its_position_from_the_map():
     for key in ("map_location", "latitude", "longitude", "crop_latitude", "crop_longitude"):
         assert key in columns, key
     assert columns["map_location"]["widget"] == "oan-geo-point"
-    assert not columns["latitude"].get("widget-readonly") and not columns["longitude"].get("widget-readonly")
+    # the map fills them; they are never typed into
+    for key in ("latitude", "longitude", "crop_latitude", "crop_longitude"):
+        assert columns[key]["widget-readonly"] is True, key
     for other in ("cropsown_cluster_details_section_01", "cropsown_cultivation_cluster_details_section_01"):
         assert "oan-row-paths" not in str(sections()[other]), other
 
@@ -55,3 +57,24 @@ def test_the_map_has_a_table_row_mode():
     cascade = (WIDGETS / "CascadingSelectWidget.tsx").read_text(encoding="utf-8")
     # a level set together with its parent (by the map) is kept
     assert "before.own === ownValue" in cascade
+
+
+def test_the_map_fills_the_coordinates_from_the_device_only_and_keeps_them_whole():
+    widget = (WIDGETS / "GeoPointWidget.tsx").read_text(encoding="utf-8")
+    # both fields are read-only and the map has no click-to-pin
+    assert '<input type="text" readOnly value={shown(paths[key])} />' in widget
+    assert "onChange" not in widget
+    assert "const onPointerUp = () => {" in widget and "void pin(unproject(" not in widget
+    # the device value is written whole, never rounded to seven places
+    assert "write({ latitude: point.lat, longitude: point.lon," in widget
+    assert "round(point.lat" not in widget and "round(point.lon" not in widget
+    # the button sits beside the fields, and a refusal says how to try again
+    assert "{!readonly && locateButton}" in widget
+    for key in ("oan_map_location_refused", "oan_map_location_timeout", "oan_map_no_location"):
+        assert "choose Use my location to try again" in widget.split(f"{key}:")[1].split("',")[0], key
+    assert "error.code === error.PERMISSION_DENIED" in widget
+
+
+def test_submissions_open_in_list_view():
+    page = (ROOT / "ui/staff-ui/overrides/src/app/[locale]/intake-form/[type]/page.tsx").read_text(encoding="utf-8")
+    assert 'defaultView="list"' in page and 'defaultView="card"' not in page

@@ -18,6 +18,7 @@ The Crop Sown registry takes intakes from a CSV or Excel file through the staff 
 - Dropdown columns take the Master Data **code**, never the label. Where a column takes several values, separate them with a semicolon.
 - A row with a value the register cannot take (for example a letter in a number column) fails on its own, with the column named in the error; the other rows of the file continue. Check the row errors of the upload when the count of imported rows is lower than the count in the file.
 - The farmer is named by the Farmer ID and one Fayda ID (FIN or FAN). Nothing else about the farmer is imported; the Farmer registry owns it.
+- Every latitude and longitude column (land, crop and cluster) takes decimal degrees, negative values included: latitude from -90 to 90, longitude from -180 to 180. The value is kept exactly as written. A value outside the range fails the row with, for example, `column latitude must be between -90 and 90 degrees, got 95`.
 
 ## Planning intake (`crop_planning_intake_import_template.csv`)
 

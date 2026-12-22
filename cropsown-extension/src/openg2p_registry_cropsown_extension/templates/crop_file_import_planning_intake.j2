@@ -9,6 +9,9 @@
 {% macro fail(message) %}{{ {}[message].invalid }}{% endmacro %}
 {#- Fails the row with the message exactly as written: calling an undefined value built with the message as its hint raises it unchanged, in the plain and in the chainable environment alike, so it lands readable in the transformation error. -#}
 {% macro refuse(message) %}{{ unset.__class__(message)() }}{% endmacro %}
+{#- A latitude or longitude: a decimal number, negative allowed, between -90 and 90 (latitude) or -180 and 180 (longitude). -#}
+{% set degrees = {'latitude': 90, 'longitude': 180, 'crop_latitude': 90, 'crop_longitude': 180, 'cluster_latitude': 90, 'cluster_longitude': 180} %}
+{% macro check_degrees(column, value, limit) %}{% if not (value[1:] if value.startswith('-') else value).replace('.', '', 1).isdigit() %}{{ fail('column ' ~ column ~ ' must be a number, got ' ~ value) }}{% elif (value | float) > limit or (value | float) < -limit %}{{ fail('column ' ~ column ~ ' must be between -' ~ limit ~ ' and ' ~ limit ~ ' degrees, got ' ~ value) }}{% endif %}{% endmacro %}
 {% set row = expanded if expanded is defined else {} %}
 {% set cell = {} %}
 {% for key, raw in row.items() %}{% set _ = cell.update({(key | string | trim | lower): ((raw if raw is not none else '') | string | trim)}) %}{% endfor %}
@@ -42,8 +45,8 @@
 {% set record = {} %}
 {% for key in text_columns %}{% if cell.get(key) %}{% set _ = record.update({key: cell[key]}) %}{% endif %}{% endfor %}
 {% for key in number_columns %}{% set value = cell.get(key, '') %}{% if value %}
-  {% if not value.replace('.', '', 1).isdigit() %}{{ fail('column ' ~ key ~ ' must be a number, got ' ~ value) }}{% endif %}
-  {% set _ = record.update({key: value | float}) %}
+  {% if key in degrees %}{{ check_degrees(key, value, degrees[key]) }}{% elif not value.replace('.', '', 1).isdigit() %}{{ fail('column ' ~ key ~ ' must be a number, got ' ~ value) }}{% endif %}
+  {% set _ = record.update({key: value if key in degrees else value | float}) %}
 {% endif %}{% endfor %}
 {% for key in integer_columns %}{% set value = cell.get(key, '') %}{% if value %}
   {% if not value.replace('.', '', 1).isdigit() %}{{ fail('column ' ~ key ~ ' must be a whole number, got ' ~ value) }}{% endif %}
@@ -119,7 +122,7 @@
       {% if kind == 'text' %}{% set _ = item.update({field: value}) %}
       {% elif kind == 'geo' %}{% set _ = item.update({field: geo_code(value) | trim}) %}
       {% elif kind in ['number', 'number_text'] %}
-        {% if not value.replace('.', '', 1).isdigit() %}{{ fail('column ' ~ column ~ ' must be a number, got ' ~ value) }}{% endif %}
+        {% if field in degrees %}{{ check_degrees(column, value, degrees[field]) }}{% elif not value.replace('.', '', 1).isdigit() %}{{ fail('column ' ~ column ~ ' must be a number, got ' ~ value) }}{% endif %}
         {% set _ = item.update({field: (value if kind == 'number_text' else value | float)}) %}
       {% elif kind == 'integer' %}
         {% if not value.replace('.', '', 1).isdigit() %}{{ fail('column ' ~ column ~ ' must be a whole number, got ' ~ value) }}{% endif %}

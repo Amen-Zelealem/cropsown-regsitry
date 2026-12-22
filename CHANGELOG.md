@@ -12,8 +12,14 @@ the git log and the pull requests.
 - The read-only Latitude and Longitude under Kebele in Crop location: the map's own Latitude and Longitude set the
   same values, so the section showed them twice.
 
+### Changed
+
+- Submissions open in List view for everyone (a view chosen earlier on the old setting is reset once).
+- Map location: Latitude and Longitude are read-only and filled only by Use my location, which sits beside them; clicking or dragging the map no longer moves the pin; the device's coordinates are kept whole instead of rounded to 7 places; a refused, timed-out or unavailable location says how to try again.
+
 ### Fixed
 
+- File import accepts negative latitude and longitude and refuses values outside -90..90 and -180..180 in plain words; it used to refuse every negative coordinate. Coordinates are kept exactly as written.
 - A Cultivation row that names its Planning row by Land ID now keeps what the Planning row fills in when the staff
   portal saves it (the fill was made on a copy of the row and lost): Season, Crop, Total land area, location and the
   crop's details. Season and Crop are asked for only when there is no Planning row to fill them. The crop's own

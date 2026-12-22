@@ -553,3 +553,50 @@ def test_file_import_without_a_farmer_id_column_is_still_refused(form, undefined
 def test_file_import_rejects_other_farmer_id_lengths(form, farmer_id):
     with pytest.raises(UndefinedError, match='^Farmer ID must be FR- plus 10 digits$'):
         render(form, {**BASE, 'farmer_id': farmer_id, 'land_id': 'L1', 'commodity': 'CROP_TEFF'})
+
+
+# Latitude and longitude: a negative decimal is a place too; 91 or -181 degrees is not.
+COORDINATE_COLUMNS = {
+    'planning': ['latitude', 'longitude', 'crop_latitude', 'crop_longitude', 'cluster_1_latitude', 'cluster_1_longitude'],
+    'cultivation': ['latitude', 'longitude', 'crop_latitude', 'crop_longitude', 'cluster_1_latitude', 'cluster_1_longitude'],
+    'sowing': ['latitude', 'longitude', 'cluster_latitude', 'cluster_longitude'],
+    'harvesting': ['latitude', 'longitude', 'cluster_latitude', 'cluster_longitude'],
+}
+COORDINATE_ROWS = [(form, column) for form, columns in COORDINATE_COLUMNS.items() for column in columns]
+
+
+def coordinate_row(form, column, value):
+    row = {**BASE, 'land_id': 'L1', 'commodity': 'CROP_TEFF', column: value}
+    if column in ('latitude', 'longitude'):  # the land's position is kept as a pair
+        row['longitude' if column == 'latitude' else 'latitude'] = '1'
+    if column.startswith('cluster_1_'):
+        row['cluster_1_land_id'] = 'L1'
+    return row
+
+
+@pytest.mark.parametrize('form,column', COORDINATE_ROWS)
+def test_import_accepts_negative_coordinates_and_keeps_them_exactly(form, column):
+    limit = 90 if column.endswith('latitude') else 180
+    for value in (f'-{limit}', '-12.3456789', '-123.4567891' if limit == 180 else '-12.3000', str(limit), '0', '9.0300'):
+        result = render(form, coordinate_row(form, column, value))
+        assert value in json.dumps(result), (form, column, value)
+
+
+@pytest.mark.parametrize('form,column', COORDINATE_ROWS)
+def test_import_refuses_coordinates_outside_their_range_in_plain_words(form, column):
+    limit = 90 if column.endswith('latitude') else 180
+    with pytest.raises(UndefinedError, match=f'column {column} must be between -{limit} and {limit} degrees, got {limit}.5'):
+        render(form, coordinate_row(form, column, f'{limit}.5'))
+    with pytest.raises(UndefinedError, match=f'column {column} must be between -{limit} and {limit} degrees, got -{limit + 1}'):
+        render(form, coordinate_row(form, column, f'-{limit + 1}'))
+
+
+@pytest.mark.parametrize('value', ['north', '--5', '5-', '-', '1.2.3', '9,5'])
+def test_import_refuses_a_coordinate_that_is_not_a_number(value):
+    with pytest.raises(UndefinedError, match='column latitude must be a number'):
+        render('planning', coordinate_row('planning', 'latitude', value))
+
+
+def test_other_numbers_still_refuse_a_minus_sign():
+    with pytest.raises(UndefinedError, match='column land_area must be a number'):
+        render('planning', {**BASE, 'land_id': 'L1', 'commodity': 'CROP_TEFF', 'land_area': '-1'})
