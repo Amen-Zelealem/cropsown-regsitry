@@ -19,8 +19,8 @@ from seed_rows import sections, widgets
 
 REPO = Path(__file__).resolve().parents[2]
 FORMS = ("plan", "prep", "sown", "harvest")
-OPEN_YEARS = {"2025", "2026", "2027"}
-YEAR_LABELS = {"2025": "2018 E.C.", "2026": "2019 E.C.", "2027": "2020 E.C."}
+OPEN_YEARS = {"2026", "2027"}
+YEAR_LABELS = {"2026": "2019 Ethiopian calendar (2026)", "2027": "2020 Ethiopian calendar (2027)"}
 SEASON_SECTIONS = ("cropsown_intake_season_section_01", "cropsown_common_intake_season_section_01",
                    "cropsown_cropsown_record_section_01")
 
@@ -85,7 +85,7 @@ def test_a_year_that_is_not_on_the_list_is_refused_and_2026_is_taken():
                              AsyncMock(return_value={"CROP_YEAR": OPEN_YEARS, "CROP_SEASON": {"SEASON_MEHER"}})):
             asyncio.run(validator.validate_records(
                 [{"crop_year": "2026", "production_season": "SEASON_MEHER"}], field_map=field_map))
-            for year in ("2024", "2028", "20x6"):
+            for year in ("2024", "2025", "2028", "20x6"):
                 with pytest.raises(G2PRegistryException) as error:
                     asyncio.run(validator.validate_records([{"crop_year": year}], field_map=field_map))
                 assert f"crop_year='{year}' is not a value of CROP_YEAR" in error.value.message
@@ -141,7 +141,7 @@ def registered_attribute_messages():
 @pytest.mark.parametrize("channel", ["file", "odk"])
 @pytest.mark.parametrize("stage", ["planning", "cultivation", "sowing", "harvesting"])
 @pytest.mark.parametrize("clustered", [False, True], ids=["independent", "clustered"])
-@pytest.mark.parametrize("year", ["2026", "2024", "2029"])
+@pytest.mark.parametrize("year", ["2026", "2025", "2024", "2029"])
 def test_worker_validates_crop_year_from_each_intake_transform(
     channel, stage, clustered, year, monkeypatch, registered_attribute_messages,
 ):
@@ -228,5 +228,5 @@ def test_worker_validates_crop_year_from_each_intake_transform(
     else:
         with pytest.raises(G2PRegistryException) as caught:
             asyncio.run(save)
-        assert caught.value.message == f"Crop year {year} is not allowed. Choose 2025, 2026 or 2027."
+        assert caught.value.message == f"Crop year {year} is not allowed. Choose 2026 or 2027."
         service._upsert_intake_rows.assert_not_awaited()

@@ -48,9 +48,8 @@ def test_the_crop_year_filter_shows_ethiopian_years_for_gregorian_values():
     year = next(e for e in schemas()["CropSown"] if e["field_name"] == "crop_year")
     assert year["filter_type"] == "dropdown"
     assert {o["value"]: o["label"] for o in year["options_source"]} == {
-        "2025": "2018 E.C.",
-        "2026": "2019 E.C.",
-        "2027": "2020 E.C.",
+        "2026": "2019 Ethiopian calendar (2026)",
+        "2027": "2020 Ethiopian calendar (2027)",
     }
 
 

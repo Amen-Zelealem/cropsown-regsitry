@@ -17,7 +17,7 @@ COPY docker/db-seed/reporting_views.sql /seed/reporting_views.sql
 # their crop records (samples/individuals.json, samples/crop_sown.json) for
 # LOAD_SAMPLE_DATA=true.
 ARG OPENG2P_DATA_REPO=https://github.com/Centre-for-Open-Societal-Systems/openg2p-data.git
-ARG OPENG2P_DATA_REF=22bdfd892067433f76c84a5ec590676bc333998a
+ARG OPENG2P_DATA_REF=8d95af6a532aab7a33e87afb59cba5cf0c7f8a76
 RUN rm -rf /openg2p-data && mkdir -p /openg2p-data /seed/meta_data/registry-configurations && cd /openg2p-data \
     && git init -q && git remote add origin ${OPENG2P_DATA_REPO} \
     && git fetch -q --depth 1 origin ${OPENG2P_DATA_REF} && git checkout -q FETCH_HEAD \
