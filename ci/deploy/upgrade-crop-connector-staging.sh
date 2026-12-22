@@ -53,18 +53,18 @@ for secret in "$NAMESPACE/cropsown-connector" "$NAMESPACE/cropsown-ecr" "$NAMESP
   kubectl get secret -n "${secret%%/*}" "${secret#*/}" -o name > /dev/null || { echo "Secret $secret is missing." >&2; exit 1; }
 done
 
-# Hand-made Secrets the definitions Job reads (its optional: true refs). Plain text: no PyYAML on the agents.
+# Hand-made Secrets and keys the definitions Job reads (its optional: true refs). Plain text: no PyYAML on the agents.
 definition_secrets() {
   python3 - "$1" <<'PY'
 import sys
 lines = open(sys.argv[1], encoding="utf-8").read().splitlines()
-names = set()
+refs = set()
 for at, line in enumerate(lines):
     if line.strip() == "secretKeyRef:":
-        ref = dict(part.strip().partition(":")[::2] for part in lines[at + 1:at + 4])
-        if ref.get("optional", "").strip() == "true" and ref.get("name", "").strip():
-            names.add(ref["name"].strip())
-print("\n".join(sorted(names)))
+        ref = {k.strip(): v.strip() for k, _, v in (part.partition(":") for part in lines[at + 1:at + 4])}
+        if ref.get("optional") == "true" and ref.get("name") and ref.get("key"):
+            refs.add(f"{ref['name']} {ref['key']}")
+print("\n".join(sorted(refs)))
 PY
 }
 
@@ -144,10 +144,11 @@ helm template "$RELEASE" "$CHART" -n "$NAMESPACE" -f "$VALUES" -f "$STATE/overri
 # A missing one fails the definitions hook (even for enabled: false) and --atomic rolls everything back.
 helm template "$RELEASE" "$CHART" -n "$NAMESPACE" -f "$VALUES" -f "$STATE/override.values.json" -f "$DEFINITIONS" \
   --show-only templates/definitions-job.yaml > "$STATE/definitions-job.yaml"
-for secret in $(definition_secrets "$STATE/definitions-job.yaml"); do
-  kubectl get secret -n "$NAMESPACE" "$secret" -o name > /dev/null \
-    || { echo "Secret $NAMESPACE/$secret, read by a connector definition, is missing. Create it first." >&2; exit 1; }
-done
+while read -r secret key; do
+  [ -n "$secret" ] || continue
+  kubectl get secret -n "$NAMESPACE" "$secret" -o go-template="{{with index .data \"$key\"}}x{{end}}" 2> /dev/null | grep -q x \
+    || { echo "Secret $NAMESPACE/$secret, read by a connector definition, has no '$key' (or is missing). Create it first." >&2; exit 1; }
+done < <(definition_secrets "$STATE/definitions-job.yaml")
 echo "=== manifest diff (running release -> git chart + values + image build $BUILD_TAG) ==="
 diff -u "$STATE/current.yaml" "$STATE/target.yaml" || true
 echo "=== end of diff ==="
