@@ -18,5 +18,6 @@ INSERT INTO "public"."g2p_register_ui_tab_sections" ("tab_section_id","register_
 ('324d838e-04c2-5dd5-835b-836419857c25','fa120001-0000-4000-8000-000000000001','cropsown_farmer_tab','cropsown_farmer_personal_section_01',12),
 ('b63fb643-ea23-5fc2-8b65-a5d20de1100b','fa120001-0000-4000-8000-000000000001','cropsown_farmer_tab','cropsown_farmer_socio_economic_section_01',14),
 ('b5ed7210-c748-57a1-b91c-5ad48e1de904','fa120001-0000-4000-8000-000000000001','cropsown_farmer_tab','cropsown_farmer_contact_section_01',16),
-('984897ff-cc36-5c77-9694-e60fee385532','fa120001-0000-4000-8000-000000000001','cropsown_farmer_tab','cropsown_farmer_location_section_02',20)
+('984897ff-cc36-5c77-9694-e60fee385532','fa120001-0000-4000-8000-000000000001','cropsown_farmer_tab','cropsown_farmer_location_section_02',20),
+('aca2bf5c-9d8e-555f-9442-985c0b824cbf','fa120001-0000-4000-8000-000000000001','cropsown_farmer_crop_records_tab','cropsown_farmer_crop_records_section_01',10)
 ON CONFLICT ("tab_section_id") DO UPDATE SET "register_id" = EXCLUDED."register_id", "tab_id" = EXCLUDED."tab_id", "section_id" = EXCLUDED."section_id", "section_order" = EXCLUDED."section_order";

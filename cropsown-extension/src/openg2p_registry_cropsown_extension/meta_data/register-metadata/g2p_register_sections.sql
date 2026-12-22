@@ -5595,5 +5595,94 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
  "section-id": "cropsown_farmer_location_section_02",
  "section-title": "Farmer location",
  "section-editable": true
+}',FALSE,FALSE,FALSE,FALSE),
+('fa120001-0000-4000-8000-000000000001','cropsown_farmer_crop_records_section_01','6b06a95a-9a6c-5a33-a33d-c1625716c59c',FALSE,'cs_farmer_crop_records','Crop records',FALSE,0,TRUE,0,'{
+ "panels": [
+  {
+   "panels": [
+    {
+     "widgets": [
+      {
+       "widget": "dialog-table",
+       "widget-id": "farmer_crop_records_table",
+       "widget-type": "dialog-table",
+       "widget-label": "Crop records",
+       "widget-readonly": true,
+       "widget-data-path": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.records",
+       "widget-data-columns": [
+        {
+         "widget": "select",
+         "column-key": "crop_year",
+         "widget-type": "input",
+         "widget-label": "Crop year",
+         "widget-readonly": true,
+         "widget-data-path": "crop_year",
+         "widget-data-source": {
+          "type": "api",
+          "method": "POST",
+          "params": {"page_size": 50, "attribute_id": "CROP_YEAR"},
+          "service": "attributes",
+          "endpoint": "values",
+          "labelKey": "value_display",
+          "valueKey": "value_code"
+         }
+        },
+        {
+         "widget": "select",
+         "column-key": "production_season",
+         "widget-type": "input",
+         "widget-label": "Production season",
+         "widget-readonly": true,
+         "widget-data-path": "production_season",
+         "widget-data-source": {
+          "type": "api",
+          "method": "POST",
+          "params": {"page_size": 50, "attribute_id": "CROP_SEASON"},
+          "service": "attributes",
+          "endpoint": "values",
+          "labelKey": "value_display",
+          "valueKey": "value_code"
+         }
+        },
+        {
+         "widget": "text",
+         "column-key": "functional_record_id",
+         "widget-type": "input",
+         "widget-label": "Record number",
+         "widget-readonly": true,
+         "widget-data-path": "functional_record_id"
+        },
+        {
+         "widget": "select",
+         "column-key": "record_status",
+         "widget-type": "input",
+         "widget-label": "Record status",
+         "widget-readonly": true,
+         "widget-data-path": "record_status",
+         "widget-data-source": {
+          "type": "static",
+          "options": [
+           {"label": "Active", "value": "ACTIVE"},
+           {"label": "Inactive", "value": "INACTIVE"},
+           {"label": "Archived", "value": "ARCHIVED"}
+          ]
+         }
+        }
+       ],
+       "widget-data-operations": {"add": false, "edit": false, "remove": false}
+      }
+     ],
+     "panel-id": "vertical_panel_cs_farmer_crop_records",
+     "panel-column-span": 3,
+     "panel-orientation": "vertical"
+    }
+   ],
+   "panel-id": "horizontal_panel_cs_farmer_crop_records",
+   "panel-orientation": "horizontal"
+  }
+ ],
+ "section-id": "cropsown_farmer_crop_records_section_01",
+ "section-title": "Crop records",
+ "section-editable": false
 }',FALSE,FALSE,FALSE,FALSE)
 ON CONFLICT ("section_id") DO UPDATE SET "register_id" = EXCLUDED."register_id", "section_register_id" = EXCLUDED."section_register_id", "is_core_section" = EXCLUDED."is_core_section", "section_mnemonic" = EXCLUDED."section_mnemonic", "section_description" = EXCLUDED."section_description", "documents_required" = EXCLUDED."documents_required", "no_of_verifications_required" = EXCLUDED."no_of_verifications_required", "is_list" = EXCLUDED."is_list", "section_weightage" = EXCLUDED."section_weightage", "section_ui_schema" = EXCLUDED."section_ui_schema", "cr_auto_approve_for_bene_portal" = EXCLUDED."cr_auto_approve_for_bene_portal", "cr_auto_approve_for_agent_portal" = EXCLUDED."cr_auto_approve_for_agent_portal", "cr_auto_approve_for_staff_portal" = EXCLUDED."cr_auto_approve_for_staff_portal", "cr_auto_approve_for_partner" = EXCLUDED."cr_auto_approve_for_partner";

@@ -2256,5 +2256,10 @@
   "ANNUAL": "Annual weed",
   "BIENNIAL": "Biennial weed",
   "Kharif / summer": "Kharif / summer",
-  "Rabi / winter": "Rabi / winter"
+  "Rabi / winter": "Rabi / winter",
+  "cropsown_farmer_crop_records_tab": "Crop records",
+  "cs_farmer_crop_records": "Crop records",
+  "Crop records": "Crop records",
+  "Record status": "Record status",
+  "Record number": "Record number"
 }

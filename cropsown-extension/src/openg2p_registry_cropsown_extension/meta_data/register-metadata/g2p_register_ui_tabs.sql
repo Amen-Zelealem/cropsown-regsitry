@@ -18,5 +18,6 @@ INSERT INTO "public"."g2p_register_ui_tabs" ("tab_id","register_id","tab_label",
 ('cropsown_planning_tab','6b06a95a-9a6c-5a33-a33d-c1625716c59c','cropsown_planning_tab',10,TRUE,TRUE,0,FALSE),
 ('cropsown_production_tab','6b06a95a-9a6c-5a33-a33d-c1625716c59c','cropsown_production_tab',50,TRUE,TRUE,0,FALSE),
 ('cropsown_sowing_tab','6b06a95a-9a6c-5a33-a33d-c1625716c59c','cropsown_sowing_tab',30,TRUE,TRUE,0,FALSE),
-('cropsown_farmer_tab','fa120001-0000-4000-8000-000000000001','cropsown_farmer_tab',10,TRUE,TRUE,0,FALSE)
+('cropsown_farmer_tab','fa120001-0000-4000-8000-000000000001','cropsown_farmer_tab',10,TRUE,TRUE,0,FALSE),
+('cropsown_farmer_crop_records_tab','fa120001-0000-4000-8000-000000000001','cropsown_farmer_crop_records_tab',20,TRUE,FALSE,0,FALSE)
 ON CONFLICT ("tab_id") DO UPDATE SET "register_id" = EXCLUDED."register_id", "tab_label" = EXCLUDED."tab_label", "tab_order" = EXCLUDED."tab_order", "is_active" = EXCLUDED."is_active", "used_for_new_intake_form" = EXCLUDED."used_for_new_intake_form", "no_of_verifications_required" = EXCLUDED."no_of_verifications_required", "intake_form_auto_approve" = EXCLUDED."intake_form_auto_approve";
