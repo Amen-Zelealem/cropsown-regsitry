@@ -2,4 +2,4 @@
 # Builds add -<branch>.<BUILD_NUMBER>: develop 1.0.0-develop.57, staging 1.0.0-staging.12 (the same digests).
 # The OpenG2P platform version is not here: it is appVersion of helm/openg2p-cropsown-registry/Chart.yaml, equal to
 # the ARG RP_VERSION default of every platform Dockerfile (test/test_image_names.py checks they agree).
-version: 1.0.16
+version: 1.0.17
