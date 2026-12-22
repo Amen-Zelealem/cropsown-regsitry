@@ -1,9 +1,0 @@
-{
-  "repository": "https://github.com/Centre-for-Open-Societal-Systems/cropsown-regsitry",
-  "revision": "6d54496255452fa11a5e90459aa80b015bd1d48f",
-  "serviceSubtree": "openg2p-connector-service",
-  "uiSubtree": "openg2p-connector-ui",
-  "delivery": "Existing independent connector workload/owner retained; no registry-driven replacement",
-  "imageDigest": "REQUIRED_FROM_CURRENT_RELEASE_BEFORE_PROMOTION",
-  "checkpointPolicy": "Retain native connector database, queues, subscriptions and checkpoints"
-}
