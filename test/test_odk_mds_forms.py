@@ -1,6 +1,7 @@
 """The Crop Sown ODK forms start with the two identity questions and take their lists from Master Data
 (odk/tools/build_mds_forms.py)."""
 import csv
+import graphlib
 import importlib.util
 import json
 import re
@@ -75,8 +76,12 @@ def check_identity(survey, form_id):
     asked = questions(inside)
     assert [r["name"] for r in asked] == ["farmer_id", "fayda_id_entered"], form_id
     farmer, fayda = asked
-    # either one is enough: each is required while the other is empty
-    assert farmer["required"] == "${fayda_id_entered} = ''" and fayda["required"] == "${farmer_id} = ''", form_id
+    # either one is enough: only the FAN is required, and only while the Farmer ID is empty. The Farmer ID
+    # carries no rule of its own, so it can be left empty on the way to the FAN on the same screen, and the
+    # two never require each other, which ODK Central refuses as a loop
+    assert not farmer["required"] and not farmer["required_message"], form_id
+    assert fayda["required"] == "${farmer_id} = ''", form_id
+    assert survey[0]["appearance"] == "field-list", form_id
     assert fayda["label"] == "Fayda Alias Number (FAN)" and "FIN" not in str(asked), form_id
     constraint = re.fullmatch(r"regex\(\., '([^']+)'\)", farmer["constraint"])
     assert constraint, form_id
@@ -89,9 +94,10 @@ def check_identity(survey, form_id):
     calculates = [r for r in inside if r["type"] == "calculate"]
     # the transform reads fayda_id: the typed value without its spaces
     assert [(r["name"], r["calculation"]) for r in calculates] == [("fayda_id", "translate(${fayda_id_entered}, ' ', '')")]
-    for r in (farmer, fayda):
-        for text in (r["label"], r["hint"], r["required_message"], r["constraint_message"]):
-            assert text and "_" not in text, (form_id, text)
+    for text in (farmer["label"], farmer["hint"], farmer["constraint_message"], fayda["label"], fayda["hint"],
+                 fayda["required_message"], fayda["constraint_message"]):
+        assert text and "_" not in text, (form_id, text)
+    assert fayda["required_message"] == "Enter either the Farmer ID or the Fayda Alias Number (FAN).", form_id
 
 
 def check_lists(survey, choices, files_dir, form_id):
@@ -372,3 +378,44 @@ def test_planning_and_cultivation_ask_the_crop_category_before_the_crop(pack, tm
     assert category["type"] == "select_one crop_category" and category["required"] == "yes"
     assert crop["choice_filter"] == "category=${crop_category_id}"
     assert "crop_category_name" not in names and "note_crop_category" not in names
+
+
+# The columns whose ${...} references Collect and ODK Central's validator follow.
+LOGIC_COLUMNS = ("relevant", "calculation", "required", "readonly", "read_only", "choice_filter", "repeat_count")
+
+
+def dependencies(survey):
+    """Question or group name -> the names its logic reads, with what its groups read."""
+    graph, groups = {}, []
+    for r in survey:
+        kind = (r["type"] or "").split(" ")[0]
+        if kind in ("end_group", "end_repeat"):
+            groups.pop()
+            continue
+        reads = {name for column in LOGIC_COLUMNS for name in re.findall(r"\$\{([^}]+)\}", str(r.get(column) or ""))}
+        if r["name"]:
+            graph.setdefault(r["name"], set()).update(reads, *groups)
+        if kind in ("begin_group", "begin_repeat"):
+            groups.append(reads)
+    return graph
+
+
+def check_no_loop(path):
+    """ODK Central refuses a form in which a question's logic leads back to itself."""
+    graph = dependencies(sheet(openpyxl.load_workbook(path), "survey"))
+    assert set().union(*graph.values()) <= set(graph), path.name
+    try:
+        graphlib.TopologicalSorter(graph).prepare()
+    except graphlib.CycleError as error:
+        pytest.fail(f"{path.name}: loop in the form logic: {' -> '.join(error.args[1])}")
+
+
+@pytest.mark.parametrize("form_id", builder.FORM_IDS)
+def test_the_committed_form_logic_has_no_loop(form_id):
+    check_no_loop(builder.FORMS / f"{form_id}.xlsx")
+
+
+def test_the_built_form_logic_has_no_loop(pack, tmp_path):
+    builder.build(pack, None, "test-version", builder.SOURCE, tmp_path / "forms", tmp_path / "media")
+    for form_id in builder.FORM_IDS:
+        check_no_loop(tmp_path / "forms" / f"{form_id}.xlsx")

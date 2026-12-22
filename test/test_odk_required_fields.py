@@ -37,6 +37,7 @@ COMMON = {("cs_common_intake_season", "crop_year"): "crop_year",
           ("cs_intake_season", "production_season"): "production_season",
           ("crop_farmer_lookup", "farmer_id"): "farmer_id",
           ("crop_farmer_lookup", "fayda_fan_id"): "fayda_id_entered"}
+LOOKUP = (("crop_farmer_lookup", "farmer_id"), ("crop_farmer_lookup", "fayda_fan_id"))
 # (section, registry field) -> the question that fills it
 QUESTIONS = {
     "crop_sown_registry_plan": {
@@ -145,8 +146,13 @@ def test_every_required_registry_field_is_a_required_question(registry, form_id)
     for key in wanted:
         assert key in questions, f"{form_id}: no ODK question recorded for the required registry field {key}"
         asked = [r for r in rows if r["name"] == questions[key]]
-        # A field required only when another is empty (Farmer ID or FAN) is asked with that condition.
-        assert asked and all(r["required"] == "yes" or (key in either_or and r["required"].startswith("${")) for r in asked), (form_id, key, questions[key])
+        # Farmer ID or FAN is checked below; any other conditionally required field carries its condition.
+        assert asked and (key in LOOKUP or all(
+            r["required"] == "yes" or (key in either_or and r["required"].startswith("${")) for r in asked)), (form_id, key, questions[key])
+    # Farmer ID or FAN: one condition, at the FAN, covers both; two that name each other are a loop
+    assert set(LOOKUP) <= either_or, form_id
+    assert {r["name"]: r["required"] for r in rows if r["name"] in ("farmer_id", "fayda_id_entered")} == {
+        "farmer_id": None, "fayda_id_entered": "${farmer_id} = ''"}, form_id
     for row in rows:
         if row["required"] == "yes":
             assert row["required_message"], (form_id, row["name"])
