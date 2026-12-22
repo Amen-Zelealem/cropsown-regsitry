@@ -153,7 +153,7 @@ ANSWERS = {
     "farmer_id": "FR-1234567890", "fayda_id_entered": "123456789012", "crop_year": "2026",
     "production_season": "SEASON_MEHER", "season_id": "SEASON_MEHER", "cluster_season_id": "SEASON_MEHER",
     "cluster_status_ids": "clustered independent", "land_info_id": "LAND-1", "cluster_land_info_id": "LAND-2",
-    "infestation_land_info_id": "LAND-1", "crop_name_id": "teff", "actual_crop_name": "teff",
+    "infestation_land_info_id": "LAND-1", "crop_category_id": "cereals", "crop_name_id": "teff", "actual_crop_name": "teff",
     "water_resource_id": "rainfall", "cluster_water_resource_id": "rainfall",
     "start_gc": "2026-06-01", "end_gc": "2026-11-30", "collected_gc": "2026-06-15",
     "cluster_start_gc": "2026-06-01", "cluster_end_gc": "2026-11-30",

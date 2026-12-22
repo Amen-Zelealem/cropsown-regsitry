@@ -357,3 +357,16 @@ def test_estimated_damage_accepts_only_a_percentage_number(pack, tmp_path):
 
 def test_the_committed_sowing_form_accepts_only_a_percentage_number():
     check_damage_question(builder.FORMS / "crop_sown_registry_sown.xlsx")
+
+
+@pytest.mark.parametrize("form_id", ["crop_sown_registry_plan", "crop_sown_registry_prep"])
+def test_planning_and_cultivation_ask_the_crop_category_before_the_crop(pack, tmp_path, form_id):
+    builder.build(pack, None, "test-version", builder.SOURCE, tmp_path / "forms", tmp_path / "media")
+    survey = sheet(openpyxl.load_workbook(tmp_path / "forms" / f"{form_id}.xlsx"), "survey")
+    names = [r["name"] for r in survey if r.get("name")]
+    assert names.index("crop_category_id") < names.index("crop_name_id")
+    category = next(r for r in survey if r["name"] == "crop_category_id")
+    crop = next(r for r in survey if r["name"] == "crop_name_id")
+    assert category["type"] == "select_one crop_category" and category["required"] == "yes"
+    assert crop["choice_filter"] == "category=${crop_category_id}"
+    assert "crop_category_name" not in names and "note_crop_category" not in names

@@ -2,7 +2,7 @@
 
 The Cultivation row names a Planning row by its Land ID. The details Planning already holds are
 filled in where the row has none, instead of being entered again: the land and its location, the
-Season, the Crop and the crop's own details. Values the user typed are never replaced (Cultivation
+Season, the Crop, the crop's location and the crop's own details. Values the user typed are never replaced (Cultivation
 may differ from Planning, so a fill is only a default), and the actual, as opposed to planned,
 quantities, dates and areas are left for the user.
 """
@@ -21,7 +21,7 @@ LAND_DETAILS = (
 CROP_DETAILS = (
     "crop_variety", "crop_category", "local_name", "scientific_name", "cropping_system",
     "seed_variety", "water_source", "water_source_method", "water_source_frequency",
-    "start_gc", "end_gc",
+    "start_gc", "end_gc", "crop_latitude", "crop_longitude",
 )
 PLANNING_PREFILL = ("commodity", *LAND_DETAILS, *CROP_DETAILS)
 

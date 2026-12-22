@@ -79,7 +79,7 @@ REPO = Path(__file__).resolve().parents[2]
 SOURCE = REPO / "odk/source"
 FORMS = REPO / "odk/forms"
 MEDIA = REPO / "odk/media/mds"
-VERSION = "2026.12.22.2"
+VERSION = "2026.12.22.3"
 FORM_IDS = ("crop_sown_registry_plan", "crop_sown_registry_prep", "crop_sown_registry_sown", "crop_sown_registry_harvest")
 LEVELS = ("region", "zone", "woreda", "kebele")
 
@@ -92,6 +92,7 @@ INLINE_LISTS = {
     "ownership": "LAND_OWNERSHIP_TYPE",
     "soil_fertility": "SOIL_FERTILITY",
     "cropping_sys": "CROPPING_SYSTEM",
+    "crop_category": "CROP_CATEGORY",
     "seed_class": "SEED_TYPE",
     "seed_source": "SEED_SOURCE",
     "fertilizer_type": "FERTILIZER_TYPE",
@@ -275,6 +276,7 @@ REQUIRED_MESSAGES = {
     "crop_year": "Select the crop year.",
     "production_season": "Select the production season.",
     "season_id": "Select the season.",
+    "crop_category_id": "Select the crop category.",
     "cluster_season_id": "Select the season of the cluster.",
     "cluster_status_ids": "Select Cluster, Non cluster or both.",
     "land_info_id": "Enter the Land ID.",
@@ -504,8 +506,6 @@ def use_master_data(survey: list[dict], form_id: str) -> set[str]:
                 if row.get("choice_filter"):
                     row["choice_filter"] = re.sub(r"^\s*(region|zone|woreda)\s*=", "parent=", row["choice_filter"])
             files_used.add(parts[1])
-        if row.get("name") == "crop_category_id":
-            row["calculation"] = "instance('crop_name')/root/item[name=${crop_name_id}]/category"
     for row in survey:
         if row.get("name") == "seed_variety":
             row["label"] = VARIETY_LABEL
@@ -524,17 +524,29 @@ def use_master_data(survey: list[dict], form_id: str) -> set[str]:
             row["appearance"] = DATE_APPEARANCE
             if row.get("label"):
                 row["label"] = GREGORIAN_SUFFIX.sub("", row["label"])
+    survey[:] = crop_category_first(survey)
+    return files_used
+
+
+def crop_category_first(survey: list[dict]) -> list[dict]:
+    """Ask the Crop category before the Crop, and offer only the crops of that category.
+
+    The published forms looked the category up from the chosen crop; here the category is a question
+    of its own (crop_category_id, the same name the registry transform reads), and the Crop list is
+    filtered by it, as the web form orders them. The note that echoed the looked-up category goes."""
+    names = {row.get("name") for row in survey}
+    if "crop_category_id" not in names:
+        return survey
+    category = {"type": "select_one crop_category", "name": "crop_category_id", "label": "Crop Category", "required": "yes"}
     out = []
     for row in survey:
+        if row.get("name") in ("crop_category_id", "crop_category_name", "note_crop_category"):
+            continue
+        if row.get("name") == "crop_name_id":
+            out.append(dict(category))
+            row["choice_filter"] = "category=${crop_category_id}"
         out.append(row)
-        if row.get("name") == "crop_category_id":
-            out.append({"type": "calculate", "name": "crop_category_name",
-                        "calculation": "instance('crop_name')/root/item[name=${crop_name_id}]/category_label"})
-    for row in out:
-        if row.get("name") == "note_crop_category":
-            row["label"] = "Crop Category: ${crop_category_name}"
-    survey[:] = out
-    return files_used
+    return out
 
 
 def without_groups(survey: list[dict], names: set[str]) -> list[dict]:

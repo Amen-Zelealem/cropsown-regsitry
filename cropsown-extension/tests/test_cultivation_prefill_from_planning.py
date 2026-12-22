@@ -152,3 +152,31 @@ def test_season_and_crop_are_asked_on_the_form_only_when_there_is_no_planning_ro
         rule = columns[key]["widget-data-options"]
         assert rule["action"] == "require"
         assert rule["condition"] == {"field": "is_planning_record_created", "value": False, "operator": "equals"}
+
+
+def test_the_crop_location_comes_from_the_plan_of_the_same_crop():
+    plan = planning_row(crop_latitude="9.0123456", crop_longitude="38.7654321")
+    record = fill(web_row(), [plan])
+    assert (record["crop_latitude"], record["crop_longitude"]) == ("9.0123456", "38.7654321")
+    # only what the row leaves empty is filled
+    record = fill(web_row(crop_latitude="8.1", crop_longitude="39.2"), [plan])
+    assert (record["crop_latitude"], record["crop_longitude"]) == ("8.1", "39.2")
+
+
+def test_a_different_crop_keeps_its_own_crop_and_takes_no_crop_location():
+    plan = planning_row(crop_latitude="9.0123456", crop_longitude="38.7654321")
+    record = fill(web_row(commodity="CROP_TEFF"), [plan])
+    assert record["commodity"] == "CROP_TEFF"
+    assert "crop_latitude" not in record and "crop_longitude" not in record
+
+
+def test_with_no_plan_the_crop_location_is_left_as_entered():
+    record = fill({"is_planning_record_created": False, "land_id": "999", "crop_latitude": "8.1"},
+                  [planning_row(crop_latitude="9.0", crop_longitude="38.0")])
+    assert record == {"is_planning_record_created": False, "land_id": "999", "crop_latitude": "8.1"}
+
+
+def test_planning_and_cultivation_ask_the_crop_category_before_the_crop_on_the_form():
+    for section in ("cropsown_planning_details_section_01", "cropsown_cultivation_details_section_01"):
+        keys = [c["column-key"] for w in widgets(sections()[section]) for c in w.get("widget-data-columns", [])]
+        assert keys.index("crop_category") < keys.index("commodity"), section
