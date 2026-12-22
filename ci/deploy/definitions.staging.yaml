@@ -146,3 +146,35 @@ connectorDefinitions:
         sign_registry_payload: true
         target_url: http://cropsown-registry-partner-api.crop.svc.cluster.local/partner/ingest_data
         target_headers: {partner-id: crop-partner, Content-Type: application/json}
+    # iFarm's crop activities (ifarm.datashare.farm-management.v1) read straight from iFarm's Kafka. iFarm
+    # publishes each activity as it is planned, started and completed: accept_when passes on only the finished
+    # one (planned for planning, completed for the rest), and the registry's iFarm enricher finds the farmer.
+    # While the registry cannot be reached the consumer waits and reads the same message again
+    # (hold_while_registry_unreachable), so an outage is not dead-lettered. The message ID is iFarm's
+    # event_id and the sender is the Crop partner, as for ifarm-datashare, the backup, which sends as the same
+    # partner, so the registry takes an event once whichever of the two delivers it.
+    # Switch on together with consumer.enabled: the consumer reads its connectors once, at start.
+    # Secrets: the Kafka password and iFarm's CA are the ones ifarm-datashare uses.
+    - name: iFarm farm management v1
+      platform: ifarm
+      transport_type: kafka_consumer
+      enabled: false
+      data_model_mnemonic: IFARM_TO_CROP_INTAKE
+      g2p_sender_id: Crop_sown_partner_internal
+      g2p_register_mnemonic: CropSown
+      auth_type: none
+      auth_values:
+        security_protocol: SASL_SSL
+        sasl_mechanism: SCRAM-SHA-512
+        username: partner-crpswnreg
+      auth_secret_from:
+        password: {secret: ifarm-datashare-secrets, key: IFARM_DATASHARE_PASSWORD}
+        ssl_ca_pem: {secret: ifarm-datashare-kafka-ca, key: ifarm-ca.pem}
+      source_config:
+        bootstrap_servers: ifarm-staging-datashare.ati.gov.et:9094
+        topic: datashare.crpswnreg.farm-management.v1
+        consumer_group: datashare.crpswnreg.registry-connector
+        idempotency_key_path: event_id
+        accept_when: "(share_id == 'planning' && moment == 'planned') || (share_id != 'planning' && moment == 'completed')"
+        hold_while_registry_unreachable: true
+        sign_registry_payload: true

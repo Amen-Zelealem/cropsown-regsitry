@@ -13,6 +13,9 @@ Secrets arrive only as environment variables filled from Kubernetes Secrets:
   CD_<index>_WEBHOOK_SECRET      the row's webhook_secret
   CD_<index>_AUTH_<FIELD>        one field of auth_secret_json (EMAIL, PASSWORD, ...)
 
+Fields of auth_secret_json that are not secret (a Kafka username or SASL mechanism) can be
+given as plain `auth_values`; they are sent with the secret fields, never on their own.
+
 A secret that is declared but empty never overwrites the stored value: an existing
 row keeps what it has (a warning is logged), a new row that needs it is an error.
 No secret value is ever printed.
@@ -82,7 +85,7 @@ def desired_body(definition: dict, index: int, environ: dict) -> tuple[dict, dic
     if auth_from:
         fields = {f: environ.get(env_name(index, "AUTH", f), "") for f in auth_from}
         if all(fields.values()):
-            body["auth_secret_json"] = json.dumps(fields)
+            body["auth_secret_json"] = json.dumps({**(definition.get("auth_values") or {}), **fields})
         else:
             notes["missing_secrets"].append("auth_secret_json")
     return body, notes

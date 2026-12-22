@@ -127,7 +127,7 @@ python3 - "$STATE/override.values.json" "$CONNECTOR_IMAGE_REPOSITORY" "$CONNECTO
 import json, sys
 path, repository, digest, ui_repository, ui_digest = sys.argv[1:6]
 image = {"repository": repository, "tag": "", "digest": digest}
-override = {name: {"image": dict(image)} for name in ("api", "worker", "beat")}
+override = {name: {"image": dict(image)} for name in ("api", "worker", "beat", "consumer")}
 override["ui"] = {"image": {"repository": ui_repository, "tag": "", "digest": ui_digest}}
 json.dump(override, open(path, "w"), indent=2)
 PY
@@ -272,6 +272,12 @@ done
 if [[ "$UI_ENABLED" != false ]]; then
   got=$(kubectl get deployment -n "$NAMESPACE" "$RELEASE-ui" -o jsonpath='{.spec.template.spec.containers[0].image}')
   test "$got" = "$UI_IMAGE" || { echo "$RELEASE-ui runs $got, expected $UI_IMAGE" >&2; exit 1; }
+fi
+# The Kafka consumer exists only where consumer.enabled is true.
+if kubectl get deployment -n "$NAMESPACE" "$RELEASE-consumer" > /dev/null 2>&1; then
+  kubectl rollout status -n "$NAMESPACE" "deployment/$RELEASE-consumer" --timeout=300s
+  got=$(kubectl get deployment -n "$NAMESPACE" "$RELEASE-consumer" -o jsonpath='{.spec.template.spec.containers[0].image}')
+  test "$got" = "$IMAGE" || { echo "$RELEASE-consumer runs $got, expected $IMAGE" >&2; exit 1; }
 fi
 API_POD=$(kubectl get pod -n "$NAMESPACE" -l "app.kubernetes.io/instance=$RELEASE,app.kubernetes.io/component=api" --field-selector=status.phase=Running -o name | head -n 1)
 kubectl exec -n "$NAMESPACE" "${API_POD#pod/}" -- python -c 'import urllib.request; print(urllib.request.urlopen("http://127.0.0.1:8050/health", timeout=10).status)'

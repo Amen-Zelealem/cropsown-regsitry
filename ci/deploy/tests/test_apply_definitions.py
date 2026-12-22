@@ -88,6 +88,18 @@ class PlanTests(unittest.TestCase):
         body, _ = ad.desired_body(odk, 2, {"CD_2_AUTH_EMAIL": "e", "CD_2_AUTH_PASSWORD": "p"})
         self.assertEqual(json.loads(body["auth_secret_json"]), {"email": "e", "password": "p"})
 
+    def test_plain_auth_values_go_with_the_secret_fields(self):
+        kafka = {"name": "iFarm", "platform": "ifarm", "transport_type": "kafka_consumer",
+                 "g2p_sender_id": "L", "g2p_register_mnemonic": "L",
+                 "auth_values": {"username": "u", "sasl_mechanism": "SCRAM-SHA-512"},
+                 "auth_secret_from": {"password": {}}}
+        body, notes = ad.desired_body(kafka, 3, {})
+        self.assertNotIn("auth_secret_json", body)
+        self.assertEqual(notes["missing_secrets"], ["auth_secret_json"])
+        body, _ = ad.desired_body(kafka, 3, {"CD_3_AUTH_PASSWORD": "p"})
+        self.assertEqual(json.loads(body["auth_secret_json"]),
+                         {"username": "u", "sasl_mechanism": "SCRAM-SHA-512", "password": "p"})
+
     def test_subscription_rules(self):
         self.assertTrue(ad.wants_subscription(RECEIVER))
         self.assertFalse(ad.wants_subscription(dict(RECEIVER, subscribe=False)))
@@ -188,6 +200,24 @@ class DeclaredDataModelTests(unittest.TestCase):
             odk = [d for d in definitions if d["platform"] == "odk_central"]
             self.assertEqual(len(odk), 4, env)
             self.assertEqual({d["data_model_mnemonic"] for d in odk}, {"ODK_TO_CROP_INTAKE"}, env)
+
+    def test_ifarm_activities_come_from_kafka_once_each_and_finished_only(self):
+        import jmespath
+        import yaml
+        values = yaml.safe_load((ROOT / "definitions.staging.yaml").read_text(encoding="utf-8"))
+        ifarm = next(d for d in values["connectorDefinitions"]["definitions"] if d["platform"] == "ifarm")
+        cfg = ifarm["source_config"]
+        self.assertEqual((ifarm["transport_type"], ifarm["data_model_mnemonic"]), ("kafka_consumer", "IFARM_TO_CROP_INTAKE"))
+        self.assertEqual(ifarm["g2p_sender_id"], "Crop_sown_partner_internal")
+        self.assertIs(cfg["sign_registry_payload"], True)
+        self.assertIs(cfg["hold_while_registry_unreachable"], True)
+        self.assertEqual(cfg["idempotency_key_path"], "event_id")
+        self.assertEqual(set(ifarm["auth_secret_from"]), {"password", "ssl_ca_pem"})
+        taken = {(share, moment) for share in ("planning", "sowing", "cultivation", "harvesting")
+                 for moment in ("planned", "started", "completed", "deleted")
+                 if jmespath.search(cfg["accept_when"], {"share_id": share, "moment": moment})}
+        self.assertEqual(taken, {("planning", "planned"), ("sowing", "completed"),
+                                 ("cultivation", "completed"), ("harvesting", "completed")})
 
     def test_odk_deliveries_are_signed_as_the_crop_partner(self):
         import yaml
