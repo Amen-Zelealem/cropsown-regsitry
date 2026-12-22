@@ -220,7 +220,7 @@ async def _handle_status_only_profile_update(ingest_id: str, session_maker, mark
             session.add(classified)
             await session.commit()
     except Exception as error:
-        _logger.error("Status-only profile update failed for ingest_id %s: %s", ingest_id, error)
+        _logger.error("Status-only profile update failed for ingest_id %s: %s", ingest_id, type(error).__name__)
         if callable(mark_failure):
             await mark_failure(ingest_id, str(error), session_maker)
         raise

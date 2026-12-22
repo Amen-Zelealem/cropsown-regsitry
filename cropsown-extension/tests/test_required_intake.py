@@ -268,6 +268,16 @@ def test_an_incomplete_partner_intake_is_refused_at_submit():
     assert _refused(service.finalize) == "Production Season: fill in Crop Year, Production Season"
 
 
+def test_unreadable_stored_rows_log_the_error_type_and_no_field_value(caplog):
+    class Unreadable(ri.RequiredFieldsMixin):
+        async def _get_submission_or_error(self, submission_id, session):
+            raise ValueError("Abebe FR-0000000001")
+
+    assert asyncio.run(Unreadable()._stored_records("sub-1", ROOT, None)) == {}
+    assert "sub-1 (ValueError)" in caplog.text
+    assert "Abebe" not in caplog.text and "FR-0000000001" not in caplog.text
+
+
 # ------------------------------------------------------- the real service --
 def test_the_installed_intake_service_checks_before_its_farmer_lookup():
     pytest.importorskip("openg2p_fastapi_common")

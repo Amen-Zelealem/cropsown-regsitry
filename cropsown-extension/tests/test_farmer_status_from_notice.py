@@ -565,6 +565,23 @@ class WorkerProfileStatusHookTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(classified.ingestion_latest_error_code, "workflow down")
             self.assertIsNotNone(classified.ingestion_date_time)
 
+    async def test_status_only_failure_logs_the_error_type_and_no_field_value(self):
+        from openg2p_registry_cropsown_extension import pipeline_change_request
+
+        farmer_row = Farmer(
+            internal_record_id="f-1", functional_record_id=FARMER, record_status="ACTIVE",
+            farmer_id=FARMER, first_name="Abebe",
+        )
+        transformed = {"functional_record_id": FARMER, "farmer_id": FARMER, "first_name": "Abebe"}
+        with self.assertLogs(pipeline_change_request._logger, level="ERROR") as logs:
+            await self._run_status_only_worker(
+                farmer_row, transformed, notice("INACTIVE"), workflow_error=RuntimeError(f"Abebe {FARMER}"),
+            )
+        text = "\n".join(logs.output)
+        self.assertIn("ing-99: RuntimeError", text)
+        self.assertNotIn("Abebe", text)
+        self.assertNotIn(FARMER, text)
+
     async def test_status_only_duplicate_pending_request_skips_create_and_notification(self):
         farmer_row = Farmer(
             internal_record_id="f-1", functional_record_id=FARMER, record_status="ACTIVE",

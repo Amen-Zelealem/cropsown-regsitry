@@ -148,7 +148,7 @@ class RequiredFieldsMixin:
             intake_class = await self._resolve_intake_form_class(section_register_id, session)
             rows = await self._get_intake_rows(intake_class, submission.submission_id, session)
         except Exception as error:  # noqa: BLE001 - an unknown submission is the platform's to report
-            _logger.warning("required fields: no stored rows for submission %s (%s)", submission_id, error)
+            _logger.warning("required fields: no stored rows for submission %s (%s)", submission_id, type(error).__name__)
             return {}
         return {str(k): self._serialize_model(v, _STORED_ONLY) for k, v in rows.items()}
 
