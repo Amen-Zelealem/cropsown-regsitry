@@ -28,7 +28,7 @@ _logger = logging.getLogger("cropsown-pipeline-change-request")
 FARMER_REGISTRY_PARTNER = "PARTNER_FARMER_REGISTRY"
 FARMER_REGISTRY_SOURCE = "farmer-registry"
 IDENTITY_SECTION_ID = "cropsown_farmer_identity_section_01"
-IGNORED_IDENTITY_KEYS = frozenset({"internal_record_id", "functional_record_id", "edit_action", "documents"})
+IGNORED_IDENTITY_KEYS = frozenset({"internal_record_id", "functional_record_id", "edit_action", "documents", "registration_date"})
 
 
 def drop_record_identifier(item) -> None:

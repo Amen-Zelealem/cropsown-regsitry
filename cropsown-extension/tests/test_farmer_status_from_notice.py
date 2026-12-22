@@ -519,6 +519,30 @@ class WorkerProfileStatusHookTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(classified.ingestion_number_of_attempts, 1)
         self.assertIsNone(classified.ingestion_latest_error_code)
 
+    async def test_status_change_with_different_registration_date_raises_only_status_request(self):
+        farmer_row = Farmer(
+            internal_record_id="f-1", functional_record_id=FARMER, record_status="ACTIVE",
+            farmer_id=FARMER, fayda_fan_id="1234567890123456", first_name="Abebe",
+            middle_name="Kebede", last_name="Tadesse", gender="Male",
+            date_of_birth=date(1985, 3, 15), mobile_number="912345678",
+            marital_status="MARRIED", registration_date=date(2026, 12, 17),
+        )
+        transformed = {
+            "functional_record_id": FARMER, "farmer_id": FARMER, "fayda_fan_id": "1234 5678 9012 3456",
+            "first_name": "Abebe", "middle_name": "Kebede", "last_name": "Tadesse", "gender": "MALE",
+            "date_of_birth": "1985-03-15", "mobile_number": "+251912345678", "marital_status": "MARRIED",
+            "registration_date": "2026-12-10",
+        }
+        orig_calls, awe_calls, notifications, follow_count, classified, crs, payloads, raised = \
+            await self._run_status_only_worker(farmer_row, transformed, notice("INACTIVE"))
+        self.assertIsNone(raised)
+        self.assertEqual(orig_calls, [])
+        self.assertEqual(follow_count, 0)
+        self.assertEqual([cr.section_id for cr in crs], ["cropsown_farmer_record_header"])
+        self.assertEqual(payloads[0].change_payload[0]["record_status"], "INACTIVE")
+        self.assertEqual(classified.change_request_id, "cr-status-1")
+        self.assertEqual(classified.ingestion_status, "PROCESSED")
+
     async def test_status_only_failure_marks_row_pending_then_failed(self):
         for attempts, expected_status, expected_attempts in ((0, "PENDING", 1), (2, "FAILED", 2)):
             farmer_row = Farmer(
@@ -613,7 +637,8 @@ class WorkerProfileStatusHookTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(_identity_changed({"gender": "FEMALE"}, farmer))
         self.assertFalse(_identity_changed({"fayda_fan_id": "1234 5678 9012 3456"}, farmer))
         self.assertFalse(_identity_changed({"registration_date": "2019-04-12"}, farmer))
-        self.assertTrue(_identity_changed({"registration_date": "2020-01-01"}, farmer))
+        self.assertFalse(_identity_changed({"registration_date": "2020-01-01"}, farmer))
+        self.assertTrue(_identity_changed({"registration_date": "2020-01-01", "gender": "FEMALE"}, farmer))
 
     def test_missing_worker_hook_target_logs_error_and_does_not_crash(self):
         from openg2p_registry_cropsown_extension import pipeline_change_request
