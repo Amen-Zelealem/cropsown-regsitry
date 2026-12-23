@@ -10,6 +10,9 @@
 {#- A latitude or longitude: a decimal number, negative allowed, between -90 and 90 (latitude) or -180 and 180 (longitude). -#}
 {% set degrees = {'latitude': 90, 'longitude': 180, 'crop_latitude': 90, 'crop_longitude': 180, 'cluster_latitude': 90, 'cluster_longitude': 180} %}
 {% macro check_degrees(column, value, limit) %}{% if not (value[1:] if value.startswith('-') else value).replace('.', '', 1).isdigit() %}{{ refuse('column ' ~ column ~ ' must be a number, got ' ~ value) }}{% elif (value | float) > limit or (value | float) < -limit %}{{ refuse('column ' ~ column ~ ' must be between -' ~ limit ~ ' and ' ~ limit ~ ' degrees, got ' ~ value) }}{% endif %}{% endmacro %}
+{#- A location column takes the Master Data code (ET04, 100106, 03113151299_pula_new), never the name: a name would be dropped unseen.
+    One woreda is coded with a single letter; one letter is no name, so it passes. -#}
+{% macro check_code(column, value) %}{% set digits = value | lower %}{% if digits.endswith('_pula_new') %}{% set digits = digits[:-9] %}{% endif %}{% if digits.startswith('et') %}{% set digits = digits[2:] %}{% endif %}{% if not (digits.isascii() and digits.isdigit()) and not (value | length == 1 and value.isascii() and value.isalpha()) %}{{ refuse((column.split('_')[-1] | capitalize) ~ ' needs the location code, not the name: column ' ~ column ~ ', got ' ~ value) }}{% endif %}{% endmacro %}
 {% set row = expanded if expanded is defined else {} %}
 {% set cell = {} %}
 {% for key, raw in row.items() %}{% set _ = cell.update({(key | string | trim | lower): ((raw if raw is not none else '') | string | trim)}) %}{% endfor %}
@@ -27,9 +30,10 @@
 {% if fayda_id and not (fayda_id.isascii() and fayda_id.isdigit() and fayda_id | length == 16) %}{{ refuse('Fayda Alias Number (FAN) must be 16 digits') }}{% endif %}
 {% if not (farmer_id or fayda_id) %}{{ refuse('Enter either the Farmer ID or the Fayda Alias Number (FAN)') }}{% endif %}
 {% set crop_year = cell.get('crop_year', '') %}
-{% if not (crop_year.isdigit() and crop_year | length == 4) %}{{ refuse('Crop year must be a four-digit year. Received ' ~ crop_year) }}{% endif %}
+{% if not crop_year %}{{ refuse('Crop year is required') }}{% endif %}
+{% if not (crop_year.isdigit() and crop_year | length == 4) %}{{ refuse('Crop year must be a four-digit year, got ' ~ crop_year) }}{% endif %}
 {% set production_season = cell.get('production_season', '') %}
-{% if not production_season %}{{ refuse('column production_season is required') }}{% endif %}
+{% if not production_season %}{{ refuse('Production season is required') }}{% endif %}
 
 {% set text_columns = ['land_id', 'commodity', 'cluster_name', 'da_name', 'da_mobile_number', 'supervisor_name', 'supervisor_mobile_number'] %}
 {% set number_columns = ['area_harvested', 'qty_harvested', 'post_harvest_loss_pct', 'qty_stored', 'qty_sold', 'cluster_area_harvested', 'cluster_qty_harvested', 'cluster_post_harvest_loss_pct', 'cluster_qty_stored', 'cluster_qty_sold'] %}
@@ -87,9 +91,19 @@
   {% if key in degrees %}{{ check_degrees(key, value, degrees[key]) }}{% elif not value.replace('.', '', 1).isdigit() %}{{ refuse('column ' ~ key ~ ' must be a number, got ' ~ value) }}{% endif %}
   {% set _ = record.update({key: (value | float) if key == 'land_area' else value}) %}
 {% endif %}{% endfor %}
-{% for key in ['region', 'zone', 'woreda', 'kebele', 'cluster_region', 'cluster_zone', 'cluster_woreda', 'cluster_kebele'] %}{% set code = cell.get(key, '') | upper %}{% if code %}{% set _ = record.update({key: code}) %}{% endif %}{% endfor %}
+{% for key in ['region', 'zone', 'woreda', 'kebele', 'cluster_region', 'cluster_zone', 'cluster_woreda', 'cluster_kebele'] %}{% if cell.get(key) %}{{ check_code(key, cell[key]) }}{% endif %}{% set code = cell.get(key, '') | upper %}{% if code %}{% set _ = record.update({key: code}) %}{% endif %}{% endfor %}
 {% set statuses = record.get('cluster_status') or [] %}
-{% if 'CLUSTERED' in statuses and not record.get('cluster_land_id') %}{{ refuse('column cluster_land_id is required for a Clustered row') }}{% endif %}
+{#- Required as on the web form, for the side the row is for. A row with no cluster_status is Independent;
+    a Clustered-only row has no Independent part. -#}
+{% if 'CLUSTERED' in statuses %}
+{% if not cell.get('cluster_land_id') %}{{ refuse('Land ID (cluster) is required') }}{% endif %}
+{% endif %}
+{% if 'CLUSTERED' not in statuses or 'INDEPENDENT' in statuses %}
+{% if not cell.get('land_id') %}{{ refuse('Land ID is required') }}{% endif %}
+{% if not cell.get('commodity') %}{{ refuse('Actual crop name is required') }}{% endif %}
+{% if not cell.get('harvest_date') %}{{ refuse('Harvest Date is required') }}{% endif %}
+{% if not cell.get('qty_harvested') %}{{ refuse('Quantity Harvested (quintal) is required') }}{% endif %}
+{% endif %}
 {% if record.get('is_land_recorded') is sameas true %}
   {% for key in ['is_plot_not_registered', 'plot_category', 'ownership_type', 'land_area', 'soil_fertility_type', 'region', 'zone', 'woreda', 'kebele', 'latitude', 'longitude'] %}{% set _ = record.pop(key, none) %}{% endfor %}
 {% endif %}

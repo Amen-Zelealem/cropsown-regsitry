@@ -11,6 +11,9 @@
 {#- A latitude or longitude: a decimal number, negative allowed, between -90 and 90 (latitude) or -180 and 180 (longitude). -#}
 {% set degrees = {'latitude': 90, 'longitude': 180, 'crop_latitude': 90, 'crop_longitude': 180, 'cluster_latitude': 90, 'cluster_longitude': 180} %}
 {% macro check_degrees(column, value, limit) %}{% if not (value[1:] if value.startswith('-') else value).replace('.', '', 1).isdigit() %}{{ refuse('column ' ~ column ~ ' must be a number, got ' ~ value) }}{% elif (value | float) > limit or (value | float) < -limit %}{{ refuse('column ' ~ column ~ ' must be between -' ~ limit ~ ' and ' ~ limit ~ ' degrees, got ' ~ value) }}{% endif %}{% endmacro %}
+{#- A location column takes the Master Data code (ET04, 100106, 03113151299_pula_new), never the name: a name would be dropped unseen.
+    One woreda is coded with a single letter; one letter is no name, so it passes. -#}
+{% macro check_code(column, value) %}{% set digits = value | lower %}{% if digits.endswith('_pula_new') %}{% set digits = digits[:-9] %}{% endif %}{% if digits.startswith('et') %}{% set digits = digits[2:] %}{% endif %}{% if not (digits.isascii() and digits.isdigit()) and not (value | length == 1 and value.isascii() and value.isalpha()) %}{{ refuse((column.split('_')[-1] | capitalize) ~ ' needs the location code, not the name: column ' ~ column ~ ', got ' ~ value) }}{% endif %}{% endmacro %}
 {% set row = expanded if expanded is defined else {} %}
 {% set cell = {} %}
 {% for key, raw in row.items() %}{% set _ = cell.update({(key | string | trim | lower): ((raw if raw is not none else '') | string | trim)}) %}{% endfor %}
@@ -28,9 +31,10 @@
 {% if fayda_id and not (fayda_id.isascii() and fayda_id.isdigit() and fayda_id | length == 16) %}{{ refuse('Fayda Alias Number (FAN) must be 16 digits') }}{% endif %}
 {% if not (farmer_id or fayda_id) %}{{ refuse('Enter either the Farmer ID or the Fayda Alias Number (FAN)') }}{% endif %}
 {% set crop_year = cell.get('crop_year', '') %}
-{% if not (crop_year.isdigit() and crop_year | length == 4) %}{{ refuse('Crop year must be a four-digit year. Received ' ~ crop_year) }}{% endif %}
+{% if not crop_year %}{{ refuse('Crop year is required') }}{% endif %}
+{% if not (crop_year.isdigit() and crop_year | length == 4) %}{{ refuse('Crop year must be a four-digit year, got ' ~ crop_year) }}{% endif %}
 {% set production_season = cell.get('production_season', '') %}
-{% if not production_season %}{{ refuse('column production_season is required') }}{% endif %}
+{% if not production_season %}{{ refuse('Production season is required') }}{% endif %}
 
 {% set text_columns = ['land_id', 'plot_category', 'ownership_type', 'soil_fertility_type', 'season', 'commodity', 'crop_category', 'local_name', 'scientific_name', 'cultivation_type', 'seed_variety', 'actual_fertilizer_type', 'water_source', 'water_source_method', 'water_source_frequency', 'da_name', 'da_mobile_number', 'supervisor_name', 'supervisor_mobile_number', 'cropping_system', 'actual_seed_class', 'actual_seed_source'] %}
 {% set number_columns = ['land_area', 'actual_crop_area', 'actual_yield', 'actual_seed_qty', 'actual_fertilizer_qty', 'latitude', 'longitude', 'crop_latitude', 'crop_longitude'] %}
@@ -74,8 +78,12 @@
 {% endif %}{% endfor %}
 {% if 'season' not in record %}{% set _ = record.update({'season': production_season}) %}{% endif %}
 {#- The land's Region, Zone, Woreda and Kebele are Master Data geo unit ids (P-codes); coordinates are stored as text. -#}
-{% for level in ['region', 'zone', 'woreda', 'kebele'] %}{% set code = cell.get(level, '') | upper %}{% if code %}{% set _ = record.update({level: code}) %}{% endif %}{% endfor %}
+{% for level in ['region', 'zone', 'woreda', 'kebele'] %}{% if cell.get(level) %}{{ check_code(level, cell[level]) }}{% endif %}{% set code = cell.get(level, '') | upper %}{% if code %}{% set _ = record.update({level: code}) %}{% endif %}{% endfor %}
 {% for key in ['latitude', 'longitude', 'crop_latitude', 'crop_longitude'] %}{% if key in record %}{% set _ = record.update({key: record[key] | string}) %}{% endif %}{% endfor %}
+{#- Required as on the web form. Crop only when "Is planning record created?" is No: otherwise it comes from the Planning row.
+    A blank Season is the production season, set above. -#}
+{% if not cell.get('land_id') %}{{ refuse('Land ID is required') }}{% endif %}
+{% if record.get('is_planning_record_created') is sameas false and not cell.get('commodity') %}{{ refuse('Crop is required') }}{% endif %}
 {#- "Is planning record created?" yes: the land is in Planning, so only Land ID and land area are kept, as on the web form. -#}
 {% if record.get('is_planning_record_created') is sameas true %}
   {% for key in ['is_plot_not_registered', 'plot_category', 'ownership_type', 'soil_fertility_type', 'region', 'zone', 'woreda', 'kebele', 'latitude', 'longitude'] %}{% set _ = record.pop(key, none) %}{% endfor %}
@@ -98,7 +106,7 @@
     {% if value %}
       {% set ns.given = true %}
       {% if kind == 'text' %}{% set _ = item.update({field: value}) %}
-      {% elif kind == 'geo' %}{% set _ = item.update({field: value | upper}) %}
+      {% elif kind == 'geo' %}{{ check_code(column, value) }}{% set _ = item.update({field: value | upper}) %}
       {% elif kind in ['number', 'number_text'] %}
         {% if field in degrees %}{{ check_degrees(column, value, degrees[field]) }}{% elif not value.replace('.', '', 1).isdigit() %}{{ refuse('column ' ~ column ~ ' must be a number, got ' ~ value) }}{% endif %}
         {% set _ = item.update({field: (value if kind == 'number_text' else value | float)}) %}
@@ -124,7 +132,7 @@
     {% endif %}
   {% endfor %}
   {% if ns.given %}
-    {% if not item.get('land_id') %}{{ refuse('column ' ~ child.prefix ~ n ~ '_land_id is required when the row has ' ~ child.label | lower ~ ' ' ~ n) }}{% endif %}
+    {% if not item.get('land_id') %}{{ refuse('Land ID is required for ' ~ (child.label | lower) ~ ' ' ~ n) }}{% endif %}
     {#- A cluster's season must be the production season (the registry refuses another one). -#}
     {% if child.season and 'season' not in item %}{% set _ = item.update({'season': production_season}) %}{% endif %}
     {% set _ = child_rows.append(item) %}

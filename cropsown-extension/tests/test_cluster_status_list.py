@@ -19,11 +19,14 @@ ODK_IDENTITY = {'farmer_identity': {'farmer_id': 'FR-0000000001', 'fayda_id': '0
                 'production_season_info': {'crop_year': '2026', 'production_season': 'SEASON_MEHER'},
                 '__system': {'submissionDate': '2026-11-11T08:00:00Z'}}
 DETAILS = {'sowing': 'cs_sowing_details', 'harvesting': 'cs_harvest_details'}
+# The other values a row of each form needs, on both sides.
+NEEDED = {'sowing': {'commodity': 'maize', 'area_sown': '1', 'sowing_date': '2026-07-01', 'cluster_season': 'SEASON_MEHER'},
+          'harvesting': {'commodity': 'maize', 'harvest_date': '2026-11-01', 'qty_harvested': '8'}}
 
 
 def file_import(form, row):
     template = (ROOT / 'templates' / f'crop_file_import_{form}_intake.j2').read_text(encoding='utf-8')
-    return json.loads(Environment().from_string(template).render(expanded={**BASE, **row}))[DETAILS[form]][0]
+    return json.loads(Environment().from_string(template).render(expanded={**BASE, **NEEDED[form], **row}))[DETAILS[form]][0]
 
 
 def odk(**data):

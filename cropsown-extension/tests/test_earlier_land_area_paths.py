@@ -66,7 +66,7 @@ FILE_FORMS = [
     ("sowing", SOWING, "cs_sowing_details",
      {"season": "SEASON_MEHER", "is_land_recorded": "no", "area_sown": "10", "sowing_date": "2026-10-10"}, CULTIVATED, "Cultivation"),
     ("harvesting", HARVEST, "cs_harvest_details",
-     {"is_land_recorded": "no", "area_harvested": "8", "harvest_date": "2026-10-18"}, SOWN, "Cultivation"),
+     {"is_land_recorded": "no", "area_harvested": "8", "qty_harvested": "8", "harvest_date": "2026-10-18"}, SOWN, "Cultivation"),
 ]
 
 

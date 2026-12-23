@@ -151,19 +151,19 @@ def test_worker_validates_crop_year_from_each_intake_transform(
     from openg2p_registry_core.services import intake_form_data_service as platform
     from pydantic_settings import SettingsConfigDict
 
-    from test_file_import import BASE, FORMS, render as render_file
+    from test_file_import import BASE, CLUSTER_NEEDED, FORMS, NEEDED, render as render_file
     from test_odk_cluster_rows import render as render_odk
 
     section = FORMS[stage]["season"]
     cluster_section = {"planning": "cs_cluster_details", "cultivation": "cs_cultivation_cluster_details"}.get(stage)
     if channel == "file":
-        data = {**BASE, "crop_year": year, "land_id": "L1"}
+        data = {**BASE, **NEEDED[stage], "crop_year": year, "land_id": "L1"}
         if cluster_section and clustered:
             data.update(cluster_1_land_id="C1", cluster_1_name="FPC")
         elif not cluster_section:
             data["cluster_status"] = "CLUSTERED" if clustered else "INDEPENDENT"
             if clustered:
-                data["cluster_land_id"] = "C1"
+                data.update(cluster_land_id="C1", **CLUSTER_NEEDED[stage])
         payload = render_file(stage, data)
     else:
         key = {"planning": "planning", "cultivation": "cult_land_prep",
