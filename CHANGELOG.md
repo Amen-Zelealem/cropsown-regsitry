@@ -14,12 +14,15 @@ the git log and the pull requests.
 
 ### Changed
 
+- Staff pick dates in the Gregorian calendar, in place of the Ethiopian one. Stored values do not change.
 - Crop maps take any place on Earth (latitude -90..90, longitude -180..180) instead of Ethiopia only.
 - Submissions open in List view for everyone (a view chosen earlier on the old setting is reset once).
 - Map location: Latitude and Longitude are read-only and filled only by Use my location, which sits beside them; clicking or dragging the map no longer moves the pin; the device's coordinates are kept whole instead of rounded to 7 places; a refused, timed-out or unavailable location says how to try again.
 
 ### Fixed
 
+- A harvest row saved from the staff portal now gets its Ethiopian harvest date when the change is approved. It was
+  left blank: the form does not carry the field, and the approval step that fills it ran only for Crop Sown changes.
 - Submissions ID column (G2R-913): a Planning file import row with only the FAN, and a DCI submission, now show the
   Farmer ID, or the FAN when there is no Farmer ID. They showed a blank ID and the farmer's name with the year.
 - File import accepts negative latitude and longitude and refuses values outside -90..90 and -180..180 in plain words; it used to refuse every negative coordinate. Coordinates are kept exactly as written.
