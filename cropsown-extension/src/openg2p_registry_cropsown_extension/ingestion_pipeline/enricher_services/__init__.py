@@ -1,1 +1,1 @@
-from .g2p_cropsown_enricher_services import G2PPassThroughEnricherService
+from .g2p_cropsown_enricher_services import G2PFarmerRegistryEnricherService, G2PPassThroughEnricherService

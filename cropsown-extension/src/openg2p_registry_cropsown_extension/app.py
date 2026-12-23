@@ -16,8 +16,6 @@ class Initializer(BaseInitializer):
     def initialize(self, **kwargs):
         super().initialize()
         CoreInitializer().initialize()
-        from .farmer_reference.ingest import install as install_farmer_ingest
-        install_farmer_ingest()
         for name in SERVICE_NAMES:
             getattr(services, name)()
         from .awe_proxy import install as install_scoped_awe_tasks
@@ -30,8 +28,9 @@ class Initializer(BaseInitializer):
         install_attribute_messages()
         from .register_domain.services.crop_intake_service import install as install_crop_intake
         install_crop_intake()
-        from .pipeline_change_request import protect_approval_facts
+        from .pipeline_change_request import install_farmer_ingest, protect_approval_facts
         protect_approval_facts()
+        install_farmer_ingest()
 
     def migrate_database(self, args):
         async def migrate():

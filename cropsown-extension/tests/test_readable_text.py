@@ -158,7 +158,7 @@ class ReadableTextTests(unittest.IsolatedAsyncioTestCase):
 
 
 def test_every_farmer_lookup_refusal_has_a_sentence():
-    messages = importlib.import_module(PACKAGE + ".farmer_reference.messages")
+    messages = importlib.import_module(PACKAGE + ".ingestion_pipeline.enricher_services.g2p_cropsown_enricher_services")
     raised = set()
     for path in SRC.rglob("*.py"):
         raised.update(re.findall(r'FarmerReferenceError\("(FARMER_REFERENCE_[A-Z_]+)"\)', path.read_text(encoding="utf-8")))

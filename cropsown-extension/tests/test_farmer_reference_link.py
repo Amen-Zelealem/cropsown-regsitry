@@ -1,11 +1,14 @@
 """A crop record is linked to the local Farmer (master register) only when exactly one active Farmer has its Farmer ID."""
 import unittest
+from unittest.mock import patch
 
 from sqlalchemy import String
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-from openg2p_registry_cropsown_extension.farmer_reference.link import link_local_farmer
+from openg2p_registry_cropsown_extension.register_domain import models
+from openg2p_registry_cropsown_extension.register_domain.services.g2p_register_domain_service_crop_sown import (
+    G2PRegisterDomainServiceCropSown)
 
 FARMER = "FR-0123456789"
 
@@ -40,7 +43,11 @@ class LinkTests(unittest.IsolatedAsyncioTestCase):
         async with self.sessions.begin() as session:
             session.add_all([Farmer(internal_record_id=i, functional_record_id=f, record_status=s) for i, f, s in farmers])
         async with self.sessions() as session:
-            return await link_local_farmer(session, Farmer, crop)
+            before = crop.link_internal_record_id
+            service = object.__new__(G2PRegisterDomainServiceCropSown)
+            with patch.object(models, "G2PRegisterFarmer", Farmer):
+                await service._link_local_farmer(crop, session)
+            return crop.link_internal_record_id != before
 
     async def test_the_one_active_farmer_becomes_the_parent(self):
         crop = Crop(FARMER)

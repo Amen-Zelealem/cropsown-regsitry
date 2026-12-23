@@ -9,7 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from openg2p_registry_core.models import G2PRegisterChangeRequest
 from openg2p_registry_core.services import G2PRegisterDomainService
 
-from ...farmer_reference.profile import FarmerReferenceError, normalize_uid
+from ...ingestion_pipeline.enricher_services.g2p_cropsown_enricher_services import (
+    UNAVAILABLE, FarmerReferenceError, G2PFarmerRegistryEnricherService, explain, normalize_uid)
 
 from .domain_validation_utils import as_float, as_int, validation_error, get_row_field
 
@@ -82,9 +83,11 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
 
     async def _link_local_farmer(self, crop, session) -> None:
         """Parent link to the local Farmer with this Farmer ID, when exactly one is active."""
-        from ...farmer_reference.link import link_local_farmer
-        from ..models import G2PRegisterFarmer
-        await link_local_farmer(session, G2PRegisterFarmer, crop)
+        from ..models import G2PRegisterFarmer as Farmer
+        local = (await session.execute(select(Farmer.internal_record_id).where(
+            Farmer.functional_record_id == crop.farmer_id, Farmer.record_status == "ACTIVE"))).scalars().all()
+        if crop.farmer_id and len(local) == 1:
+            crop.link_internal_record_id = local[0]
 
     async def _oan_reuse_existing_parent(self, register_row, session) -> bool:
         """Parent reuse. If an ACTIVE Crop Sown parent already exists for the same
@@ -544,14 +547,11 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
         await self._check_unique_farmer_per_year(change_request, session)
         # The Farmer Registry is the authority on whether the farmer is active; this registry's own Farmer
         # row can lag it, so ask it (signed, read only) rather than trust the local copy.
-        from ...farmer_reference import messages
-        from ...farmer_reference.configuration import configured_lookup
-        from ...farmer_reference.profile import FarmerReferenceError
         try:
-            await asyncio.wait_for(configured_lookup().lookup(record.farmer_id), 8.0)
+            await asyncio.wait_for(asyncio.to_thread(G2PFarmerRegistryEnricherService().search, record.farmer_id), 8.0)
         except FarmerReferenceError as error:
-            reason = messages.explain(str(error), {"farmer_id": record.farmer_id}, getattr(error, "detail", None))
-            prefix = ("This crop sown record cannot be reactivated: " if str(error) in messages.UNAVAILABLE else
+            reason = explain(str(error), {"farmer_id": record.farmer_id}, error.detail)
+            prefix = ("This crop sown record cannot be reactivated: " if str(error) in UNAVAILABLE else
                       "This crop sown record cannot be reactivated: its farmer is not active in the Farmer Registry. ")
             validation_error(prefix + reason)
         except Exception:  # noqa: BLE001 - signing, transport or timeout: refuse rather than reopen unchecked

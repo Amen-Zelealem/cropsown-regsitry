@@ -8,8 +8,6 @@ import logging
 from datetime import date
 
 from openg2p_registry_core.services import G2PRegisterDomainService
-from ...farmer_reference.profile import FarmerReferenceError, validate_identity_fields
-from .domain_validation_utils import validation_error
 
 _logger = logging.getLogger("g2p-register-domain-service-farmer")
 
@@ -26,10 +24,6 @@ class G2PRegisterDomainServiceFarmer(G2PRegisterDomainService):
         from .field_rules import validate_record_fields
         await validate_record_fields(records)
         for rec in records or []:
-            try:
-                validate_identity_fields(rec)
-            except FarmerReferenceError as error:
-                validation_error(str(error))
             self._fill_farmer_name(rec)
             if (not rec.get("registration_date")
                     and rec.get("edit_action") != "UPDATE"
@@ -40,7 +34,7 @@ class G2PRegisterDomainServiceFarmer(G2PRegisterDomainService):
     async def post_approve(self, change_request, session) -> None:
         """Reflect an approved Farmer status change on the farmer's active Crop Sown records."""
         from sqlalchemy import or_, select
-        from ...farmer_reference.status import INACTIVE_REASON, STATUS_SECTION_SUFFIX
+        from ...pipeline_change_request import INACTIVE_REASON, STATUS_SECTION_SUFFIX
         from ..models import G2PRegisterCropSown, G2PRegisterFarmer
 
         section_id = getattr(change_request, "section_id", None) or ""

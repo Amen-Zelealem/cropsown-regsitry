@@ -1,6 +1,7 @@
-"""Make a change request raised by the ingestion pipeline go through approval.
+"""Close the platform's gaps around what the ingestion pipeline does with a Farmer's messages.
 
-The platform's Celery worker (registry-platform 1.2.2-rc.625), when it turns an UPDATE from the pipeline into
+A repeated notice (same event ID) is stored once: the platform stores every delivery
+(install_farmer_ingest). And the platform's Celery worker (registry-platform 1.2.2-rc.625), when it turns an UPDATE from the pipeline into
 a change request, has two gaps that this module closes for the Celery worker only:
 
 * it never creates the section payload validator that creating the request calls, so every pipeline
@@ -13,11 +14,21 @@ a change request, has two gaps that this module closes for the Celery worker onl
   when the request came from the Farmer Registry's own signed message (source_partner_id).
 
 Remove it when the platform does both itself.
+
+A profile notice also carries the Farmer's status, which the identity section does not hold, and the platform
+turns a notice into a change request on one section only. So when the notice says ACTIVE or INACTIVE and the
+Farmer here says otherwise, one more change request is raised on the record status section. Remove that when
+the platform can carry one message to two sections.
 """
 import importlib
 import logging
+import re
+from collections.abc import Mapping
 from datetime import datetime
-from functools import partial
+
+from sqlalchemy import func, or_, select
+
+from .ingestion_pipeline.enricher_services.g2p_cropsown_enricher_services import KNOWN_STATUSES, explain
 
 _logger = logging.getLogger("cropsown-pipeline-change-request")
 
@@ -29,6 +40,12 @@ FARMER_REGISTRY_PARTNER = "PARTNER_FARMER_REGISTRY"
 FARMER_REGISTRY_SOURCE = "farmer-registry"
 IDENTITY_SECTION_ID = "cropsown_farmer_identity_section_01"
 IGNORED_IDENTITY_KEYS = frozenset({"internal_record_id", "functional_record_id", "edit_action", "documents", "registration_date"})
+STATUS_SECTION_SUFFIX = "farmer_record_header"
+INACTIVE_REASON = "Farmer inactive in the Farmer Registry"
+PROFILE_EVENT = "farmer-registry.farmer-profile.v1"
+# The notice with the Farmer's profile, and the one that names the Farmer only.
+PROFILE_MODEL = "FARMER_REGISTRY_FARMER_PROFILE_V1"
+CHANGED_MODEL = "FARMER_REGISTRY_FARMER_PROFILE_CHANGED_V1"
 
 
 def drop_record_identifier(item) -> None:
@@ -86,6 +103,151 @@ def _use_in_place_of(extension, base) -> None:
     first = next((index for index, item in enumerate(component_registry) if isinstance(item, base)),
                  len(component_registry))
     component_registry.insert(first, extension)
+
+
+def install_farmer_ingest() -> bool:
+    """The platform's ingest service, taking a repeated Farmer notice once. Every process that ingests."""
+    try:
+        from openg2p_registry_core.errors import G2PRegistryErrorCodes, G2PRegistryException
+        from openg2p_registry_core.models import DataModel, IncomingRawData, IncomingRawDataPayload
+        from openg2p_registry_core.services import G2PIngestService
+        from openg2p_registry_core.services.g2p_template_service import G2PTemplateService
+    except ImportError:
+        return False
+
+    def refuse(message):
+        raise G2PRegistryException(code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1], message=message)
+
+    class RepeatedDelivery(Exception):
+        def __init__(self, correlation_id, template_store_id):
+            self.result = correlation_id, template_store_id
+
+    class FarmerIngestService(G2PIngestService):
+        async def ingest_data(self, *args, **kwargs):
+            try:
+                return await super().ingest_data(*args, **kwargs)
+            except RepeatedDelivery as delivery:
+                return delivery.result
+
+        # Overrides a private platform method because the platform has no hook between receiving a
+        # message and storing it. Remove this when the platform ignores a repeated message ID itself.
+        async def _match_model_signature_pattern(self, data_model_id, ingest_data, session):
+            match = await super()._match_model_signature_pattern(data_model_id, ingest_data, session)
+            model = await session.get(DataModel, data_model_id)
+            if model.data_model_mnemonic not in (PROFILE_MODEL, CHANGED_MODEL):
+                return match
+            partner, _, notice, key_path = match
+            notice = notice if isinstance(notice, Mapping) else {}
+            farmer_ids = [notice.get("farmer_id")]
+            if model.data_model_mnemonic == PROFILE_MODEL:
+                reference = notice.get("farmer_reference")
+                farmer_ids.append(reference.get("farmer_id") if isinstance(reference, Mapping) else None)
+            if any(not isinstance(value, str) or not re.fullmatch(r"FR-[0-9]{10}", value) for value in farmer_ids):
+                refuse(explain("FARMER_REFERENCE_INVALID_FARMER_ID"))
+            message_id = self._match_message_id_pattern(ingest_data, key_path)
+            if len(set(farmer_ids)) != 1 or not isinstance(message_id, str) or not message_id.strip():
+                refuse("The Farmer notice must have an event ID and matching Farmer IDs.")
+
+            # The platform uses this same transaction to insert and commit the raw row.
+            # Concurrent deliveries wait here, then see the committed original.
+            lock_key = f"farmer-ingest:{partner.partner_id}:{data_model_id}:{message_id}"
+            await session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(lock_key, 0))))
+            earlier = await session.scalar(
+                select(IncomingRawData.ingest_correlation_id)
+                .join(IncomingRawDataPayload, IncomingRawDataPayload.ingest_id == IncomingRawData.ingest_id)
+                .where(
+                    IncomingRawData.partner_id == partner.partner_id,
+                    IncomingRawData.data_model_id == data_model_id,
+                    # Also recognizes deliveries stored before the key path used the event ID.
+                    or_(IncomingRawData.ingest_message_id == message_id,
+                        IncomingRawDataPayload.raw_data_json[("body", "message", "payload", "event_id")]
+                        .as_string() == message_id),
+                )
+                .order_by(IncomingRawData.receipt_date_time, IncomingRawData.ingest_id)
+                .limit(1)
+            )
+            if earlier is not None:
+                template_store_id = None
+                if model.response_template_document_id:
+                    template_store_id = await G2PTemplateService.get_component().resolve_template_store_id(
+                        session, model.response_template_document_id)
+                raise RepeatedDelivery(earlier, template_store_id)
+            return match
+
+    if type(G2PIngestService.get_component()).__name__ != FarmerIngestService.__name__:
+        _use_in_place_of(FarmerIngestService(), G2PIngestService)
+    return True
+
+
+def _farmer_model():
+    return importlib.import_module("openg2p_registry_extensions.register_domain.models").G2PRegisterFarmer
+
+
+async def follow_notice_status(session, notice, partner_id):
+    """Raise the status change request when the notice's status differs; its id, or None."""
+    reference = notice.get("farmer_reference") if isinstance(notice, dict) else None
+    status = reference.get("record_status") if isinstance(reference, dict) else None
+    if status not in KNOWN_STATUSES:
+        return None
+    farmer = (await session.execute(select(_farmer_model()).where(
+        _farmer_model().functional_record_id == reference.get("farmer_id"),
+        _farmer_model().record_status.in_(KNOWN_STATUSES)))).scalars().first()
+    if farmer is None or farmer.record_status == status:
+        return None
+    return await create_status_request(session, farmer.internal_record_id, status, source_partner_id=partner_id,
+                                       reason=reference.get("record_status_reason"))
+
+
+async def create_status_request(session, internal_record_id, status, *, source_partner_id, reason=None):
+    """The native change request on the record status section, started like a pipeline one so the
+    section's approval policy decides."""
+    from openg2p_registry_core.models import (ApprovalStatusEnum, ChangeRequestSourceEnum, G2PRegisterChangeRequest,
+                                             G2PRegisterChangeRequestPayload, G2PRegisterDefinition,
+                                             G2PRegisterSection, G2PRegisterUITabSection)
+    from openg2p_registry_core.schemas import ChangePayload, ChangeRequestRequestPayload
+    from openg2p_registry_core.services import G2PAweIntegrationService
+    from openg2p_registry_core.services.change_request_payload_utils import domain_fields_from_change_payload
+    from openg2p_registry_core.services.g2p_register_change_request_service import G2PRegisterChangeRequestService
+
+    definition = (await session.execute(select(G2PRegisterDefinition).where(
+        G2PRegisterDefinition.register_mnemonic == "Farmer"))).scalar_one()
+    bindings = (await session.execute(select(G2PRegisterSection, G2PRegisterUITabSection.tab_id).join(
+        G2PRegisterUITabSection, G2PRegisterUITabSection.section_id == G2PRegisterSection.section_id).where(
+            G2PRegisterSection.register_id == definition.register_id,
+            G2PRegisterSection.section_register_id == definition.register_id,
+            G2PRegisterSection.section_id.like("%" + STATUS_SECTION_SUFFIX)))).all()
+    if len(bindings) != 1:
+        raise RuntimeError("The Farmer record status section is not set up once")
+    section, tab_id = bindings[0]
+    pending = (await session.execute(select(G2PRegisterChangeRequestPayload.change_payload).join(
+        G2PRegisterChangeRequest,
+        G2PRegisterChangeRequest.change_request_id == G2PRegisterChangeRequestPayload.change_request_id).where(
+            G2PRegisterChangeRequest.internal_record_id == internal_record_id,
+            G2PRegisterChangeRequest.section_id == section.section_id,
+            G2PRegisterChangeRequest.approval_status == ApprovalStatusEnum.PENDING.value))).scalars().all()
+    if any(isinstance(item, dict) and item.get("record_status") == status
+           for payload in pending for item in (payload or [])):
+        _logger.info("Farmer %s: pending status change to %s already exists", internal_record_id, status)
+        return None
+    fields = {"record_status": status, "internal_record_id": internal_record_id, "edit_action": "UPDATE"}
+    if isinstance(reason, str) and reason.strip():
+        fields["record_status_reason"] = reason.strip()
+    change = ChangePayload(**fields)
+    request = ChangeRequestRequestPayload(
+        register_id=definition.register_id, register_mnemonic="Farmer", tab_id=tab_id,
+        section_id=section.section_id, section_register_id=definition.register_id,
+        internal_record_id=internal_record_id, change_payload=[change])
+    change_request = await G2PRegisterChangeRequestService.get_component().construct_change_request(
+        request, section, "Farmer", "Farmer", source_partner_id=source_partner_id, created_by="system",
+        change_request_source_override=ChangeRequestSourceEnum.INGESTION_PIPELINE.value, session=session)
+    session.add(change_request)
+    session.add(change_request._payload)
+    await session.flush()
+    await G2PAweIntegrationService.get_component().start_change_request_workflow(
+        session, change_request, [domain_fields_from_change_payload(change)],
+        bearer_token=None, requester="system", skip_awe_when_token_missing=True)
+    _logger.info("Farmer %s: status change to %s requested", internal_record_id, status)
+    return change_request.change_request_id
 
 
 def _extensions():
@@ -149,7 +311,6 @@ async def _follow_profile_status(ingest_id: str, session_maker) -> None:
     """After a profile notice's UPDATE change request is created in the Celery worker (where AWE is
     configured), raise the companion change request on the record status section if the status changed."""
     from openg2p_registry_core.models import IncomingClassifiedData, IncomingRawDataPayload, PipelineActionEnum
-    from .farmer_reference.status import PROFILE_EVENT, create_status_request, follow_notice_status
 
     try:
         async with session_maker() as session:
@@ -162,9 +323,7 @@ async def _follow_profile_status(ingest_id: str, session_maker) -> None:
             notice = ((body.get("body") or {}).get("message") or {}).get("payload")
             if not isinstance(notice, dict) or notice.get("event_type") != PROFILE_EVENT:
                 return
-            if await follow_notice_status(
-                session, notice, partial(create_status_request, source_partner_id=classified.partner_id)
-            ):
+            if await follow_notice_status(session, notice, classified.partner_id):
                 await session.commit()
     except Exception as error:
         _logger.error("Farmer status from the profile notice was not applied for ingest_id=%s: %s", ingest_id, type(error).__name__)
@@ -176,7 +335,6 @@ async def _handle_status_only_profile_update(ingest_id: str, session_maker, mark
     from openg2p_registry_core.models import (G2PRegisterSection, IncomingClassifiedData,
                                              IncomingEnrichedTransformedData, IncomingRawDataPayload,
                                              PipelineActionEnum, ProcessStatusEnum)
-    from .farmer_reference.status import PROFILE_EVENT, _farmer_model, create_status_request, follow_notice_status
 
     created_id = None
     try:
@@ -200,18 +358,8 @@ async def _handle_status_only_profile_update(ingest_id: str, session_maker, mark
             row = rows[0] if isinstance(rows, list) and rows and isinstance(rows[0], dict) else None
             if farmer is None or row is None or _identity_changed(row, farmer):
                 return False
-            created = []
-
-            async def create(sess, internal_record_id, new_status, reason=None):
-                cr_id = await create_status_request(
-                    sess, internal_record_id, new_status, source_partner_id=classified.partner_id, reason=reason
-                )
-                if cr_id:
-                    created.append(cr_id)
-
-            await follow_notice_status(session, notice, create)
-            if created:
-                created_id = created[0]
+            created_id = await follow_notice_status(session, notice, classified.partner_id)
+            if created_id:
                 classified.change_request_id = created_id
             classified.ingestion_number_of_attempts = (classified.ingestion_number_of_attempts or 0) + 1
             classified.ingestion_status = ProcessStatusEnum.PROCESSED.value
@@ -267,6 +415,7 @@ def install() -> bool:
     except ImportError:
         return False
     protect_approval_facts()
+    install_farmer_ingest()
     if G2PChangeRequestSectionPayloadService.get_component() is None:
         G2PChangeRequestSectionPayloadService()
     if type(base.get_component()).__name__ != extension.__name__:

@@ -42,8 +42,8 @@ There is no hook on intake submit or approval.
 
 ## The farmer search
 
-The extension searches the Farmer Registry at submit and asks it for farmers it does not
-hold (`farmer_reference/`). OpenG2P's own way is for the Farmer Registry to publish
+An enricher searches the Farmer Registry for a farmer this registry does not hold
+(`ingestion_pipeline/enricher_services`), and Submit checks the FAN and status with the same search. OpenG2P's own way is for the Farmer Registry to publish
 approved farmers and this registry to ingest them.
 
 Removing the search depends on, in this order:

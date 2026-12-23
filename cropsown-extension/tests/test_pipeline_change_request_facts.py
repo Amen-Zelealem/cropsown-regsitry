@@ -54,6 +54,8 @@ def installed(monkeypatch):
         "openg2p_registry_core.services.g2p_change_request_worker_service": _module(
             "openg2p_registry_core.services.g2p_change_request_worker_service", G2PChangeRequestWorkerService=Worker),
     }
+    # The module imports the enricher, which subclasses a platform interface: load it with the real package first.
+    importlib.import_module(PACKAGE + ".ingestion_pipeline.enricher_services.g2p_cropsown_enricher_services")
     for key, value in stubs.items():
         monkeypatch.setitem(sys.modules, key, value)
     module = importlib.import_module(PACKAGE + ".pipeline_change_request")

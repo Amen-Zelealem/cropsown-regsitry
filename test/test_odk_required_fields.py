@@ -109,6 +109,9 @@ def registry(monkeypatch):
     errors.G2PRegistryErrorCodes = errors.G2PRegistryException = Exception
     monkeypatch.setitem(sys.modules, "openg2p_registry_core", types.ModuleType("openg2p_registry_core"))
     monkeypatch.setitem(sys.modules, "openg2p_registry_core.errors", errors)
+    interfaces = types.ModuleType("openg2p_registry_core.interfaces")  # field_rules takes the ID rules beside the enricher
+    interfaces.G2PPayloadEnricherInterface = object
+    monkeypatch.setitem(sys.modules, "openg2p_registry_core.interfaces", interfaces)
     required = importlib.import_module("cropsown_under_test.required_fields")
     fields = importlib.import_module("cropsown_under_test.register_domain.services.field_rules")
     yield required, fields

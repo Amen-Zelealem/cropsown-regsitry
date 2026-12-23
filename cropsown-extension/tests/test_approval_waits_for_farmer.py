@@ -51,7 +51,7 @@ def test_rejecting_never_waits_for_the_farmer():
 
 
 def test_inactive_farmer_refuses_approval_so_the_approver_can_reject():
-    from openg2p_registry_cropsown_extension.farmer_reference.messages import explain
+    from openg2p_registry_cropsown_extension.ingestion_pipeline.enricher_services.g2p_cropsown_enricher_services import explain
 
     reason = explain("FARMER_REFERENCE_SOURCE_INACTIVE", {"farmer_id": "FR-0123456789"})
     outcome, platform = decide("approve", "registry.intake_form", reason)

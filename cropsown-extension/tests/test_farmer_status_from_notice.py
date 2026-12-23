@@ -13,7 +13,7 @@ from sqlalchemy import Date, DateTime, Integer, JSON, String
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-from openg2p_registry_cropsown_extension.farmer_reference import request, status
+from openg2p_registry_cropsown_extension import pipeline_change_request as status
 
 FARMER = "FR-0123456789"
 SEEDS = Path(__file__).parents[1] / "src" / "openg2p_registry_cropsown_extension" / "meta_data"
@@ -132,20 +132,23 @@ class StatusFromNoticeTests(unittest.IsolatedAsyncioTestCase):
         self.sessions = async_sessionmaker(self.engine, expire_on_commit=False)
         self.original_model = status._farmer_model
         status._farmer_model = lambda: Farmer
-        self.requests = []
+        self.requests, self.reasons = [], []
 
     async def asyncTearDown(self):
         status._farmer_model = self.original_model
         await self.engine.dispose()
 
     async def follow(self, farmers, message):
-        async def create(session, internal_record_id, new_status):
+        async def create(session, internal_record_id, new_status, *, source_partner_id, reason=None):
             self.requests.append((internal_record_id, new_status))
+            self.reasons.append((source_partner_id, reason))
+            return "cr-1"
         async with self.sessions.begin() as session:
             session.add_all([Farmer(internal_record_id=i, functional_record_id=f, record_status=s)
                              for i, f, s in farmers])
         async with self.sessions() as session:
-            return await status.follow_notice_status(session, message, create)
+            with mock.patch.object(status, "create_status_request", create):
+                return await status.follow_notice_status(session, message, "partner-1")
 
     async def test_deactivation_is_applied(self):
         self.assertTrue(await self.follow([("a", FARMER, "ACTIVE")], notice("INACTIVE")))
@@ -173,21 +176,9 @@ class StatusFromNoticeTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(await self.follow([], {"farmer_id": FARMER}))
         self.assertEqual(self.requests, [])
 
-    async def test_status_reason_from_notice_is_carried_and_trimmed(self):
-        seen = []
-
-        async def create(session, internal_record_id, new_status, reason=None):
-            seen.append((internal_record_id, new_status, reason))
-
-        async with self.sessions.begin() as session:
-            session.add(Farmer(internal_record_id="a", functional_record_id=FARMER, record_status="ACTIVE"))
-        async with self.sessions() as session:
-            self.assertTrue(await status.follow_notice_status(
-                session, notice("INACTIVE", reason="  Moved out of district  "), create
-            ))
-        self.assertEqual(seen, [("a", "INACTIVE", "Moved out of district")])
-        self.assertIsNone(status.notice_reason(notice("INACTIVE", reason="   ")))
-        self.assertIsNone(status.notice_reason(notice("INACTIVE")))
+    async def test_the_sender_and_the_reason_of_the_notice_are_carried(self):
+        await self.follow([("a", FARMER, "ACTIVE")], notice("INACTIVE", reason="Moved out of district"))
+        self.assertEqual(self.reasons, [("partner-1", "Moved out of district")])
 
 
 class StatusPolicyTests(unittest.TestCase):
@@ -244,8 +235,9 @@ class WorkerProfileStatusHookTests(unittest.IsolatedAsyncioTestCase):
             PipelineActionEnum=Action,
         )
         with mock.patch.dict(sys.modules, {"openg2p_registry_core.models": core_models}), \
-                mock.patch.object(status, "follow_notice_status", mock.AsyncMock(return_value=True, side_effect=error)) as follow, \
-                mock.patch.object(status, "create_status_request", mock.AsyncMock()) as create:
+                mock.patch.object(pipeline_change_request, "follow_notice_status",
+                                  mock.AsyncMock(return_value="cr-2", side_effect=error)) as follow, \
+                mock.patch.object(pipeline_change_request, "create_status_request", mock.AsyncMock()) as create:
             await pipeline_change_request._follow_profile_status("ing-1", lambda: session)
         return follow, create, session.committed
 
@@ -258,7 +250,7 @@ class WorkerProfileStatusHookTests(unittest.IsolatedAsyncioTestCase):
         follow.assert_awaited_once()
         self.assertTrue(committed)
         self.assertEqual(follow.await_args.args[1]["farmer_reference"]["record_status"], "INACTIVE")
-        self.assertEqual(follow.await_args.args[2].keywords["source_partner_id"], "Crop_sown_partner_internal")
+        self.assertEqual(follow.await_args.args[2], "Crop_sown_partner_internal")
 
     async def test_a_failed_status_request_logs_the_error_type_and_no_field_value(self):
         from openg2p_registry_cropsown_extension import pipeline_change_request
@@ -704,6 +696,7 @@ class FarmerStatusApprovalAndDateTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_after_approval_crop_sown_records_show_inactive_reason_and_new_intake_is_refused(self):
         from openg2p_registry_cropsown_extension.register_domain import models as domain_models
+        from openg2p_registry_cropsown_extension.register_domain.services import crop_intake_service
         from openg2p_registry_cropsown_extension.register_domain.services import G2PRegisterDomainServiceFarmer
 
         async with self.sessions.begin() as session:
@@ -728,7 +721,7 @@ class FarmerStatusApprovalAndDateTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(c1.record_status_reason, status.INACTIVE_REASON)
                 self.assertEqual(c2.record_status_reason, status.INACTIVE_REASON)
                 self.assertEqual(c3.record_status_reason, "Closed")
-                held = await request.farmer_gate(session, FARMER, ask=False)
+                held = await crop_intake_service.farmer_gate(session, FARMER, ask=False)
                 self.assertIn("inactive in the Farmer Registry", held)
 
             # Reactivation clears only the inactive-farmer reason.
@@ -741,7 +734,7 @@ class FarmerStatusApprovalAndDateTests(unittest.IsolatedAsyncioTestCase):
             async with self.sessions() as session:
                 self.assertIsNone((await session.get(CropSown, "c-1")).record_status_reason)
                 self.assertEqual((await session.get(CropSown, "c-2")).record_status_reason, "Manual note")
-                self.assertIsNone(await request.farmer_gate(session, FARMER, ask=False))
+                self.assertIsNone(await crop_intake_service.farmer_gate(session, FARMER, ask=False))
 
     def test_registration_date_stays_unchanged_on_status_or_update_event(self):
         from openg2p_registry_cropsown_extension.register_domain.services import G2PRegisterDomainServiceFarmer

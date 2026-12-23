@@ -10,7 +10,7 @@ import unicodedata
 from dataclasses import dataclass, replace
 from datetime import date
 
-from ...farmer_reference.profile import (
+from ...ingestion_pipeline.enricher_services.g2p_cropsown_enricher_services import (
     FarmerReferenceError,
     normalize_farmer_id,
     normalize_uid,
