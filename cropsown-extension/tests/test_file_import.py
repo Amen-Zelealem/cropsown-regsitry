@@ -317,6 +317,14 @@ def test_either_the_farmer_id_or_the_fan_is_enough(form):
     assert 'fayda_fin' not in only_fan
 
 
+def test_planning_submission_id_is_the_farmer_id_or_else_the_fan():
+    # The Submissions ID column shows the Farmer ID, or the FAN when there is no Farmer ID; never blank or a name.
+    only_id = render('planning', {**BASE, **NEEDED['planning'], 'fayda_id': '', 'land_id': 'L1'})['crop_farmer_lookup'][0]
+    assert only_id['record_name'] == 'FR-0000000001'
+    only_fan = render('planning', {**BASE, **NEEDED['planning'], 'farmer_id': '', 'land_id': 'L1'})['crop_farmer_lookup'][0]
+    assert only_fan['record_name'] == '0000123456789012'
+
+
 @pytest.mark.parametrize('form', ['planning', 'cultivation', 'sowing', 'harvesting'])
 @pytest.mark.parametrize('change,message', [
     ({'fayda_id': '001234567890'}, 'Fayda Alias Number \\(FAN\\) must be 16 digits'),

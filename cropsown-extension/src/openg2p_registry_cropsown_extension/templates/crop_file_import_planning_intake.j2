@@ -111,7 +111,8 @@
 {#- Crop location: stored as text, as on the web form. -#}
 {% for key in ['crop_latitude', 'crop_longitude'] %}{% if key in record %}{% set _ = record.update({key: record[key] | string}) %}{% endif %}{% endfor %}
 {#- The farmer's address comes from the Farmer Registry; the location stays on crop_farmer_lookup. -#}
-{% set _ = lookup.update({'record_name': farmer_id}) %}
+{#- The Submissions ID column shows the Farmer ID, or the FAN when the row has no Farmer ID; never a name. -#}
+{% set _ = lookup.update({'record_name': farmer_id or fayda_id}) %}
 
 
 {#- Child rows: up to 3 cluster (Cluster information details) in the same intake, from the cluster_<n>_* columns (n = 1 to 3).

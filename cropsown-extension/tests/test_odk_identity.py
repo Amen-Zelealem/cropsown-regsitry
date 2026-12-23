@@ -138,3 +138,16 @@ def test_odk_a_12_digit_number_or_no_id_is_refused_in_plain_words(identity,messa
     with pytest.raises(UndefinedError,match=message) as caught:
         _identity_only(identity)
     assert 'FIN' not in str(caught.value)
+
+
+@pytest.mark.skipif(not IS_CROP, reason='crop templates')
+def test_dci_record_name_is_the_farmer_id_or_the_fan_never_the_name():
+    source = (ROOT / 'templates' / 'dci_to_openg2p_cropsown.json.j2').read_text(encoding='utf-8')
+    def name(farmer_info):
+        expanded = {'crop_sown_details': {'production_year': '2026', 'farmer_info': farmer_info}}
+        return json.loads(Environment(undefined=Undefined).from_string(source).render(expanded=expanded))['cs_cropsown_record'][0]['record_name']
+    person = {'demographic_info': {'name': {'given_name': 'Abebe', 'surname': 'Kebede'},
+                                   'identifier': {'identifier_value': '0000123456789012'}}}
+    assert name({**person, 'farmer_id': 'FR-0000000001'}) == 'FR-0000000001'
+    assert name(person) == '0000123456789012'
+    assert 'Abebe' not in name(person) and '2026' not in name(person)

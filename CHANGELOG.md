@@ -20,6 +20,8 @@ the git log and the pull requests.
 
 ### Fixed
 
+- Submissions ID column (G2R-913): a Planning file import row with only the FAN, and a DCI submission, now show the
+  Farmer ID, or the FAN when there is no Farmer ID. They showed a blank ID and the farmer's name with the year.
 - File import accepts negative latitude and longitude and refuses values outside -90..90 and -180..180 in plain words; it used to refuse every negative coordinate. Coordinates are kept exactly as written.
 - A Cultivation row that names its Planning row by Land ID now keeps what the Planning row fills in when the staff
   portal saves it (the fill was made on a copy of the row and lost): Season, Crop, Total land area, location and the
