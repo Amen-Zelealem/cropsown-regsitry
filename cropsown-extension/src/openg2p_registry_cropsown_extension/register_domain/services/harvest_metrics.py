@@ -21,6 +21,7 @@ later correction to Planning or Cultivation shows up on the harvest.
 import logging
 
 from .cropsown_intake_validation_service import commodity_matches
+from .domain_compute_utils import compute_ec_date
 from .domain_validation_utils import as_float
 
 _logger = logging.getLogger("g2p-register-domain-service")
@@ -129,6 +130,10 @@ async def refresh_harvest_metrics(session, crop_record_id) -> int:
             if current != value:
                 setattr(harvest, field, value)
                 changed += 1
+        ec_before = getattr(harvest, "harvest_date_ec", None)
+        harvest.harvest_date_ec = None
+        compute_ec_date(harvest, "harvest_date", "harvest_date_ec")
+        changed += harvest.harvest_date_ec != ec_before
     return changed
 
 

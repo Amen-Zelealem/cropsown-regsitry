@@ -85,6 +85,18 @@ def test_refresh_sets_the_figures_on_every_active_harvest_row_of_the_record():
     assert changed == 10
 
 
+def test_refresh_fills_the_ethiopian_harvest_date_the_staff_portal_does_not_save():
+    picked = SimpleNamespace(**HARVEST, harvest_date="2026-09-12", harvest_date_ec=None)
+    changed_date = SimpleNamespace(**HARVEST, harvest_date="2023-09-11", harvest_date_ec="2016-01-01")
+    cleared = SimpleNamespace(**HARVEST, harvest_date=None, harvest_date_ec="2016-01-01")
+    session = SimpleNamespace(execute=AsyncMock(side_effect=[
+        Result([picked, changed_date, cleared]), Result([]), Result([])]))
+    asyncio.run(hm.refresh_harvest_metrics(session, "record-1"))
+    assert picked.harvest_date_ec == "2019-01-02"
+    assert changed_date.harvest_date_ec == "2015-13-06"
+    assert cleared.harvest_date_ec is None
+
+
 def test_harvest_planning_and_cultivation_recalculate_after_ingest_and_approval():
     from openg2p_registry_cropsown_extension.register_domain.services import (
         g2p_register_domain_service_cultivation as cultivation,
