@@ -7,6 +7,7 @@ INSERT INTO "public"."incoming_templates" ("template_id","register_id","data_mod
 ('file_import_to_crop_harvesting_intake_template','6b06a95a-9a6c-5a33-a33d-c1625716c59c','file_import_to_crop_harvesting_intake','file_import_to_crop_harvesting_intake_document',FALSE,now()),
 ('file_import_to_crop_planning_intake_template','6b06a95a-9a6c-5a33-a33d-c1625716c59c','file_import_to_crop_planning_intake','file_import_to_crop_planning_intake_document',FALSE,now()),
 ('file_import_to_crop_sowing_intake_template','6b06a95a-9a6c-5a33-a33d-c1625716c59c','file_import_to_crop_sowing_intake','file_import_to_crop_sowing_intake_document',FALSE,now()),
+('ifarm_to_crop_intake_template','6b06a95a-9a6c-5a33-a33d-c1625716c59c','ifarm_to_crop_intake','ifarm_to_crop_intake_document',FALSE,now()),
 ('odk_to_crop_intake_template','6b06a95a-9a6c-5a33-a33d-c1625716c59c','odk_to_crop_intake','odk_to_crop_intake_document',FALSE,now()),
 ('1c0ac4d4-d900-5ffb-99ff-4d8c9e6cd2fd','fa120001-0000-4000-8000-000000000001','609e3d74-6701-5051-915e-c4a9b3c65b5b','crop_farmer_search_response_intake_document',FALSE,now()),
 ('705e21fb-9cc1-5f2c-8641-6e7d80478dc5','fa120001-0000-4000-8000-000000000001','ff2f9803-5f2a-51e2-ab70-225cb58c01e6','crop_farmer_search_response_intake_document',FALSE,now()),

@@ -13,7 +13,7 @@ from openg2p_registry_core.errors import G2PRegistryException
 from openg2p_registry_core.services import G2PIngestService
 
 from openg2p_registry_cropsown_extension.pipeline_change_request import (
-    CHANGED_MODEL, PROFILE_MODEL, install_farmer_ingest)
+    CHANGED_MODEL, IFARM_MODEL, PROFILE_MODEL, install_farmer_ingest)
 
 
 def delivery(event_id, envelope_id="delivery-1", farmer_id="FR-0000000123"):
@@ -119,3 +119,15 @@ def test_profile_seed_extracts_the_published_event_id():
     rows = keypaths.read_text(encoding="utf-8").splitlines()
     profile, = [row for row in rows if "'$.body.message.payload',FALSE" in row and "ff2f9803-" in row]
     assert "'$.body.message.payload.event_id'" in profile
+
+
+def test_repeated_ifarm_message_returns_the_original_receipt(monkeypatch):
+    service, session, _ = service_and_session(monkeypatch, model=IFARM_MODEL, previous="original-correlation")
+    raw = {"body": {"header": {"message_id": "m2"}, "message": {"payload": {"event_id": "e1", "share_id": "sowing"}}}}
+
+    async def platform_ingest(self, *args):
+        await self._match_model_signature_pattern("ifarm-model", raw, session)
+        pytest.fail("A replay may not reach the platform insert")
+
+    monkeypatch.setattr(G2PIngestService, "ingest_data", platform_ingest)
+    assert asyncio.run(service.ingest_data(IFARM_MODEL, raw)) == ("original-correlation", None)
