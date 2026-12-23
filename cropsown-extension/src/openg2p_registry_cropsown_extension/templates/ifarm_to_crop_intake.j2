@@ -1,0 +1,267 @@
+{#- An iFarm activity (data model IFARM_TO_CROP_INTAKE) as the sections of one intake. iFarm sends the
+    register's own section and field names. The enricher has already filled in the Farmer ID and moved old
+    kebele codes to current ones; this template turns iFarm's values into Crop Sown codes and fills the
+    production season. Translating twice changes nothing: a Crop Sown code is not one of iFarm's values. -#}
+{% macro refuse(message) %}{{ unset.__class__(message)() }}{% endmacro %}
+{#- iFarm's values (lower case, trimmed) and the Crop Sown codes they become, per list. -#}
+{% set value_lists = {
+  "fertilizers": {
+    "agricultural lime": "FERT_LIME",
+    "bio-rhizobium": "FERT_BIO_RHIZO",
+    "compost": "FERT_COMPOST",
+    "dap": "FERT_DAP",
+    "dap (diammonium phosphate)": "FERT_DAP",
+    "manure": "FERT_MANURE",
+    "nps": "FERT_NPS",
+    "nps (nitrogen, phosphorus and sulphur)": "FERT_NPS",
+    "npsb": "FERT_NPSB",
+    "npsb (nitrogen, phosphorus, sulphur and boron)": "FERT_NPSB",
+    "npsznb": "FERT_NPSZNB",
+    "npsznb (nitrogen, phosphorus, sulphur, zinc and boron)": "FERT_NPSZNB",
+    "urea": "FERT_UREA",
+    "zinc and boron micronutrients": "FERT_ZINC_BORON"
+  },
+  "seasons": {
+    "belg": "SEASON_BELG",
+    "belg (short rains)": "SEASON_BELG",
+    "irrigation": "SEASON_IRRIGATION",
+    "irrigation (dry season)": "SEASON_IRRIGATION",
+    "meher": "SEASON_MEHER",
+    "meher (main rains)": "SEASON_MEHER"
+  },
+  "cluster_statuses": {
+    "approved": "CLUSTERED"
+  },
+  "crops": {
+    "adzuki bean": "CROP_ADZUKI_BEAN",
+    "african marigold": "CROP_AFRICAN_MARIGOLD",
+    "alfalfa": "CROP_ALFALFA",
+    "amaranth": "CROP_AMARANTH",
+    "anchote": "CROP_ANCHOTE",
+    "andropogon": "CROP_ANDROPOGON",
+    "avocado": "avocado",
+    "banana": "banana",
+    "basil": "CROP_BASIL",
+    "black cumin": "CROP_BLACK_CUMIN",
+    "black pepper": "black_pepper",
+    "brachiaria": "CROP_BRACHIARIA",
+    "bread wheat": "CROP_BREAD_WHEAT",
+    "broccoli": "CROP_BROCCOLI",
+    "buckwheat": "CROP_BUCKWHEAT",
+    "cabbage": "cabbage",
+    "cacao": "CROP_CACAO",
+    "camelina": "CROP_CAMELINA",
+    "cardamom": "cardamom",
+    "carrot": "carrot",
+    "cassava": "cassava",
+    "castor": "CROP_CASTOR",
+    "cauliflower": "CROP_CAULIFLOWER",
+    "chamomile": "CROP_CHAMOMILE",
+    "chickpea": "chickpea",
+    "citronella grass": "CROP_CITRONELLA_GRASS",
+    "coffee": "coffee",
+    "common bean": "CROP_COMMON_BEAN",
+    "coriander": "CROP_CORIANDER",
+    "cotton": "CROP_COTTON",
+    "cow pea": "CROP_COW_PEA_FORAGE",
+    "cowpea": "CROP_COWPEA",
+    "cucumber": "CROP_CUCUMBER",
+    "cumin": "cumin",
+    "date palm": "CROP_DATE_PALM",
+    "dekoko": "CROP_DEKOKO",
+    "desho grass": "CROP_DESHO_GRASS",
+    "dolicos lablab": "CROP_DOLICOS_LABLAB",
+    "durum wheat": "CROP_DURUM_WHEAT",
+    "eggplant": "CROP_EGGPLANT",
+    "elephant grass": "CROP_ELEPHANT_GRASS",
+    "emmer wheat": "CROP_EMMER_WHEAT",
+    "enset": "enset",
+    "ethiopian mustard": "CROP_ETHIOPIAN_MUSTARD",
+    "faba bean": "faba_bean",
+    "fenugreek": "fenugreek",
+    "field pea": "field_pea",
+    "fig": "CROP_FIG",
+    "fine bush bean": "CROP_FINE_BUSH_BEAN",
+    "finger millet": "finger_millet",
+    "food barley": "food_barley",
+    "food oat": "CROP_FOOD_OAT",
+    "forage soyabean": "CROP_FORAGE_SOYABEAN",
+    "foxtail millet": "CROP_FOXTAIL_MILLET",
+    "garlic": "garlic",
+    "geranium": "CROP_GERANIUM",
+    "ginger": "ginger",
+    "grass pea": "CROP_GRASS_PEA",
+    "green courgette": "CROP_GREEN_COURGETTE",
+    "groundnut": "CROP_GROUNDNUT",
+    "haricot bean": "haricot_bean",
+    "hibiscus": "CROP_HIBISCUS",
+    "japanese mint": "CROP_JAPANESE_MINT",
+    "kenaf": "CROP_KENAF",
+    "korerima": "korerima",
+    "lavender": "CROP_LAVENDER",
+    "lemon verbena": "CROP_LEMON_VERBENA",
+    "lemon-scented eucalyptus": "CROP_LEMON_SCENTED_EUCALYPTUS",
+    "lemongrass": "CROP_LEMONGRASS",
+    "lentil": "lentil",
+    "lettuce": "CROP_LETTUCE",
+    "lima bean": "CROP_LIMA_BEAN",
+    "linseed": "CROP_LINSEED",
+    "local forage legume": "CROP_LOCAL_FORAGE_LEGUME",
+    "lupin": "CROP_LUPIN",
+    "maize": "maize",
+    "maize (corn)": "maize",
+    "malt barley": "malt_barley",
+    "mango": "mango",
+    "marjoram / oregano": "CROP_MARJORAM_OREGANO",
+    "millet": "CROP_MILLET",
+    "mulberry": "CROP_MULBERRY",
+    "mung bean": "CROP_MUNG_BEAN",
+    "muskmelon": "CROP_MUSKMELON",
+    "napier grass": "CROP_NAPIER_GRASS",
+    "nug": "nug",
+    "oat": "CROP_OAT",
+    "okra": "CROP_OKRA",
+    "onion": "onion",
+    "other": "CROP_OTHER",
+    "pak choi": "CROP_PAK_CHOI",
+    "palmarosa": "CROP_PALMAROSA",
+    "panicum": "CROP_PANICUM",
+    "panicum maximum": "CROP_PANICUM_MAXIMUM",
+    "papaya": "papaya",
+    "peach": "CROP_PEACH",
+    "pearl millet": "CROP_PEARL_MILLET",
+    "pennisetum polystachion": "CROP_PENNISETUM_POLYSTACHION",
+    "pennisetum sphacelatum": "CROP_PENNISETUM_SPHACELATUM",
+    "pepper": "pepper",
+    "peppermint": "CROP_PEPPERMINT",
+    "perennial grass": "CROP_PERENNIAL_GRASS",
+    "phalaries": "CROP_PHALARIES",
+    "pigeon pea": "CROP_PIGEON_PEA",
+    "pineapple": "pineapple",
+    "potato": "potato",
+    "pyrethrum": "CROP_PYRETHRUM",
+    "quinoa": "CROP_QUINOA",
+    "rapeseed": "CROP_RAPESEED",
+    "red beet": "CROP_RED_BEET",
+    "rhode": "CROP_RHODE",
+    "rice": "rice",
+    "rose": "CROP_ROSE",
+    "rosemary": "CROP_ROSEMARY",
+    "safflower": "CROP_SAFFLOWER",
+    "sage": "CROP_SAGE",
+    "sesame": "sesame",
+    "sesbania": "CROP_SESBANIA",
+    "shallot": "shallot",
+    "snap bean": "CROP_SNAP_BEAN",
+    "snap pea": "CROP_SNAP_PEA",
+    "snow pea": "CROP_SNOW_PEA",
+    "sorghum": "sorghum",
+    "sorghum forage": "CROP_SORGHUM_FORAGE",
+    "soybean": "soybean",
+    "spanish mint": "CROP_SPANISH_MINT",
+    "spearmint": "CROP_SPEARMINT",
+    "stevia": "CROP_STEVIA",
+    "sugarcane": "CROP_SUGARCANE",
+    "summarsquash": "CROP_SUMMARSQUASH",
+    "summer squash": "CROP_SUMMER_SQUASH",
+    "sunflower": "sunflower",
+    "sweet annie": "CROP_SWEET_ANNIE",
+    "sweet corn": "CROP_SWEET_CORN",
+    "sweet potato": "sweet_potato",
+    "taro": "taro",
+    "tea": "tea",
+    "tef": "teff",
+    "teff": "teff",
+    "tobacco": "CROP_TOBACCO",
+    "tomato": "tomato",
+    "tree lucerne": "CROP_TREE_LUCERNE",
+    "trifolium": "CROP_TRIFOLIUM",
+    "triticale": "CROP_TRITICALE",
+    "turmeric": "turmeric",
+    "vanilla": "CROP_VANILLA",
+    "vernonia": "CROP_VERNONIA",
+    "vetch": "CROP_VETCH",
+    "watermelon": "CROP_WATERMELON",
+    "wheat": "wheat",
+    "white cumin": "CROP_WHITE_CUMIN",
+    "wine grape": "CROP_WINE_GRAPE",
+    "yam": "yam",
+    "yellow courgette": "CROP_YELLOW_COURGETTE",
+    "ziziphus": "CROP_ZIZIPHUS"
+  },
+  "ownership_types": {
+    "crop_sharing": "crop_share",
+    "rented": "tenant"
+  },
+  "water_sources": {
+    "rainfed": "rainfall"
+  }
+} %}
+{#- The field that carries a value -> its list. -#}
+{% set value_fields = {
+  "actual_fertilizer_type": "fertilizers",
+  "cluster_season": "seasons",
+  "cluster_status": "cluster_statuses",
+  "commodity": "crops",
+  "fertilizer_type": "fertilizers",
+  "ownership_type": "ownership_types",
+  "primary_commodity": "crops",
+  "production_season": "seasons",
+  "season": "seasons",
+  "secondary_commodity": "crops",
+  "water_source": "water_sources"
+} %}
+{% set forms = {
+  'planning': {'stage': 'PLANNING', 'sections': ['cs_intake_season', 'cs_planning_details', 'cs_cluster_details']},
+  'cultivation': {'stage': 'CULTIVATION', 'sections': ['cs_common_intake_season', 'cs_cultivation_details', 'cs_cultivation_cluster_details']},
+  'sowing': {'stage': 'SOWING', 'sections': ['cs_common_intake_season', 'cs_sowing_details', 'cs_infestation_details']},
+  'harvesting': {'stage': 'HARVESTING', 'sections': ['cs_common_intake_season', 'cs_harvest_details']},
+} %}
+{% set form = forms.get(expanded.share_id) %}
+{% if not form %}{{ refuse('Unknown iFarm share_id: ' ~ expanded.share_id) }}{% endif %}
+{% set sent = expanded.record or {} %}
+{#- The production season iFarm left empty is the activity's season: the first one any row names. -#}
+{% set found = namespace(season=none) %}
+{% for rows in sent.values() if rows is sequence and rows is not string %}{% for row in rows if row is mapping %}{% for field in ['season', 'cluster_season'] if found.season is none and row.get(field) %}{% set found.season = row[field] %}{% endfor %}{% endfor %}{% endfor %}
+{% set record = {} %}
+{% for name, rows in sent.items() %}
+  {% if rows is sequence and rows is not string %}
+    {% set copies = [] %}
+    {% for row in rows %}
+      {% if row is mapping %}
+        {% set copy = dict(row) %}
+        {% if name in ['cs_intake_season', 'cs_common_intake_season'] and found.season and not copy.get('production_season') %}{% set _ = copy.update({'production_season': found.season}) %}{% endif %}
+        {% for field, list_name in value_fields.items() if copy.get(field) not in [none, '', []] %}
+          {% set codes = value_lists[list_name] %}
+          {% set value = copy[field] %}
+          {% if value is sequence and value is not string %}
+            {% set items = [] %}
+            {% for item in value %}{% set _ = items.append(codes.get(item | string | trim | lower, item)) %}{% endfor %}
+            {% set _ = copy.update({field: items}) %}
+          {% else %}
+            {% set _ = copy.update({field: codes.get(value | string | trim | lower, value)}) %}
+          {% endif %}
+        {% endfor %}
+        {% set _ = copies.append(copy) %}
+      {% else %}
+        {% set _ = copies.append(row) %}
+      {% endif %}
+    {% endfor %}
+    {% set _ = record.update({name: copies}) %}
+  {% else %}
+    {% set _ = record.update({name: rows}) %}
+  {% endif %}
+{% endfor %}
+{% set farmer = (record.crop_farmer_lookup or [{}])[0] %}
+{% set farmer_id = (farmer.farmer_id or '') | trim | upper %}
+{% if not farmer_id %}{{ refuse('The iFarm activity has no Farmer ID') }}{% endif %}
+{% set fayda_id = (farmer.fayda_fan_id or farmer.fayda_id or '') | string | replace(' ', '') %}
+{% set lookup = {} %}
+{% for key, value in farmer.items() %}{% if key not in ['fayda_id', 'fayda_fin'] %}{% set _ = lookup.update({key: value}) %}{% endif %}{% endfor %}
+{% set _ = lookup.update({
+  'farmer_id': farmer_id, 'record_name': farmer_id, 'status': 'DRAFT', 'lifecycle_stage': form.stage,
+  'fayda_fan_id': fayda_id if fayda_id and fayda_id | length != 12 else none,
+}) %}
+{% set sections = {'crop_farmer_lookup': [lookup]} %}
+{% for name in form.sections %}{% if record.get(name) %}{% set _ = sections.update({name: record[name]}) %}{% endif %}{% endfor %}
+{{ sections | tojson }}
