@@ -15,15 +15,12 @@ or that would divide by zero, is left blank.
 
 The figures are recalculated for the whole crop record whenever its Harvest,
 Planning or Cultivation rows are ingested or a change to them is approved, so a
-later correction to Planning or Cultivation shows up on the harvest. The same pass
-sets each row's Ethiopian harvest date (harvest_date_ec) from its harvest date: the
-staff portal saves only the form's fields, and harvest_date_ec is not one of them.
+later correction to Planning or Cultivation shows up on the harvest.
 """
 
 import logging
 
 from .cropsown_intake_validation_service import commodity_matches
-from .domain_compute_utils import compute_ec_date
 from .domain_validation_utils import as_float
 
 _logger = logging.getLogger("g2p-register-domain-service")
@@ -132,18 +129,7 @@ async def refresh_harvest_metrics(session, crop_record_id) -> int:
             if current != value:
                 setattr(harvest, field, value)
                 changed += 1
-        changed += fill_ethiopian_harvest_date(harvest)
     return changed
-
-
-def fill_ethiopian_harvest_date(harvest) -> int:
-    """Sets harvest_date_ec from harvest_date, or clears it with the date. Returns 1 when it changed."""
-    before = getattr(harvest, "harvest_date_ec", None)
-    if getattr(harvest, "harvest_date", None):
-        compute_ec_date(harvest, "harvest_date", "harvest_date_ec")
-    elif before is not None:
-        harvest.harvest_date_ec = None
-    return int(getattr(harvest, "harvest_date_ec", None) != before)
 
 
 async def crop_record_id_of(session, record_id):
