@@ -14,6 +14,12 @@ the git log and the pull requests.
 
 ### Changed
 
+- Crop by category (G2R-921): in Add crop planning and Add cultivation the Crop list shows only the crops of the
+  chosen Crop category in Master Data. Choosing a crop fills Scientific name (and Local name and, in Planning, Growth
+  duration once Master Data has them) and clears those Master Data has none for; Cropping system is filled only when
+  Master Data defines one. A new category clears a crop that is not in it. Planned date and area stay as typed.
+  Where Master Data gives no crop a category, the full list stays and nothing is filled or cleared.
+  Crop's own field part; no core change.
 - Season fills Start date and End date on the screen (G2R-923): picking the Season in Add crop planning, Add
   cultivation and both cluster tables sets Start and End from the season's start and end month and day in Master Data
   (CROP_SEASON) and the crop year; a season that runs past the year end ends in the next year. Start and End can still be

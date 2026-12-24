@@ -1717,6 +1717,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         {
          "widget": "select",
          "column-key": "commodity",
+         "oan-crop-filter": {"category": "crop_category", "fill": {"scientific_name": "scientific_name", "local_name": "local_name"}, "fill_if_defined": {"cropping_system": "cropping_system"}},
          "widget-type": "input",
          "column-group": "Crop details",
          "widget-label": "Crop",
@@ -3832,6 +3833,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         {
          "widget": "select",
          "column-key": "commodity",
+         "oan-crop-filter": {"category": "crop_category", "fill": {"scientific_name": "scientific_name", "local_name": "local_name", "growth_duration_days": "growth_duration_days"}, "fill_if_defined": {"cropping_system": "cropping_system"}},
          "widget-type": "input",
          "column-group": "Crop details",
          "widget-label": "Crop",
