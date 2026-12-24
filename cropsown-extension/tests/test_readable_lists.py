@@ -26,13 +26,14 @@ CROP = "6b06a95a-9a6c-5a33-a33d-c1625716c59c"
 SRC = Path(importlib.import_module(PACKAGE).__file__).parent
 META = SRC / "meta_data"
 LOADER = SRC.parents[2] / "docker" / "db-seed" / "load_sample_data.py"
+DOMAIN = SRC.parents[2] / "translation" / "domain.json"
 plain = importlib.import_module(PACKAGE + ".register_domain.services.plain_text")
 field_rules = importlib.import_module(PACKAGE + ".register_domain.services.field_rules")
 INTAKE_FORMS = {
-    "5bf0068c-ce19-46f8-874c-7147997f793b": "Crop planning intake",
-    "6be15ab9-0f1b-4c38-995f-395d52a1b17a": "Crop cultivation intake",
-    "4a7c2c98-0ffb-41d8-8fea-f22349823675": "Crop sowing intake",
-    "52150a37-153d-496d-9cd9-2a3815d6e13b": "Crop harvesting intake",
+    "5bf0068c-ce19-46f8-874c-7147997f793b": "Crop 1 planning intake",
+    "6be15ab9-0f1b-4c38-995f-395d52a1b17a": "Crop 2 cultivation intake",
+    "4a7c2c98-0ffb-41d8-8fea-f22349823675": "Crop 3 sowing intake",
+    "52150a37-153d-496d-9cd9-2a3815d6e13b": "Crop 4 harvesting intake",
 }
 
 # --- the planning record name -------------------------------------------------
@@ -169,12 +170,26 @@ def test_every_intake_form_is_named():
     assert names == INTAKE_FORMS
 
 
+def test_new_intake_lists_the_forms_in_crop_stage_order_under_their_own_names():
+    # OpenG2P lists the forms by form_mnemonic and shows each one's translation (G2R-917).
+    # A dot would make the key a nested path in the screen's translations, so the keys have none.
+    keys = sorted(INTAKE_FORMS.values())
+    assert keys == ["Crop 1 planning intake", "Crop 2 cultivation intake", "Crop 3 sowing intake", "Crop 4 harvesting intake"]
+    assert not any("." in key for key in keys)
+    shown = ["Crop planning intake", "Crop cultivation intake", "Crop sowing intake", "Crop harvesting intake"]
+    words = translations()
+    assert [words[key] for key in keys] == shown
+    assert [json.loads(DOMAIN.read_text(encoding="utf-8"))[key] for key in keys] == shown
+    for code in ("am", "om", "ti"):
+        assert all(key in translations(code) for key in keys), code
+
+
 def test_the_sample_loader_uses_the_new_form_names_and_keeps_its_record_ids():
     spec = importlib.util.spec_from_file_location("sample_loader_names", LOADER)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     assert [stage[0] for stage in module.STAGES] == list(INTAKE_FORMS.values())
-    assert module.SEED_KEYS["Crop planning intake"] == "1.Crop Sown Planning Intake"
+    assert module.SEED_KEYS["Crop 1 planning intake"] == "1.Crop Sown Planning Intake"
     assert set(module.SEED_KEYS) == set(INTAKE_FORMS.values())
 
 

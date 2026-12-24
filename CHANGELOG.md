@@ -14,6 +14,9 @@ the git log and the pull requests.
 
 ### Changed
 
+- New intake lists the forms in crop stage order (G2R-917): Planning, Cultivation, Sowing, Harvesting. OpenG2P sorts
+  them by their key, so the keys are now `Crop 1 planning intake` to `Crop 4 harvesting intake`; the names people see
+  stay the same in every language. Approval tasks raised before the change show the form's English name.
 - Staff pick dates in the Gregorian calendar, in place of the Ethiopian one. Stored values do not change.
 - Crop maps take any place on Earth (latitude -90..90, longitude -180..180) instead of Ethiopia only.
 - Submissions open in List view for everyone (a view chosen earlier on the old setting is reset once).
