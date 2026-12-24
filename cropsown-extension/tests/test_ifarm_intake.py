@@ -54,6 +54,18 @@ def test_the_intake_takes_the_fan_and_never_a_fin(farmer, fan):
     assert lookup["fayda_fan_id"] == fan and "fayda_id" not in lookup and "fayda_fin" not in lookup
 
 
+@pytest.mark.parametrize(("share_id", "section"), [
+    ("planning", "cs_cluster_details"), ("cultivation", "cs_cultivation_cluster_details")])
+def test_a_cluster_row_with_only_what_ifarm_copies_from_the_activity_is_left_out(share_id, section):
+    sent = activity(share_id)
+    copied = {"da_name": "ifarm-admin", "season": "Meher", "start_gc": "2026-09-01", "end_gc": "2026-11-30"}
+    sent["record"][section] = [{**copied, "cluster_name": None, "land_id": None, "leader": ""}]
+    made = render(sent)
+    assert section not in made and made[SECTIONS[share_id][1]] == sent["record"][SECTIONS[share_id][1]]
+    sent["record"][section] = [{**copied, "cluster_name": "Kalu FPC", "land_id": "PLT-1"}]
+    assert render(sent)[section] == [{**copied, "season": "SEASON_MEHER", "cluster_name": "Kalu FPC", "land_id": "PLT-1"}]
+
+
 @pytest.mark.parametrize(("payload", "message"), [
     (activity("grazing"), "Unknown iFarm share_id: grazing"),
     (activity("sowing", {"fayda_id": "123456789012"}), "no Farmer ID")])
