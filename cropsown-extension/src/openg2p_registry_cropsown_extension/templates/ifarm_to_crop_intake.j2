@@ -216,13 +216,16 @@
   'cultivation': {'stage': 'CULTIVATION', 'sections': ['cs_common_intake_season', 'cs_cultivation_details', 'cs_cultivation_cluster_details']},
   'sowing': {'stage': 'SOWING', 'sections': ['cs_common_intake_season', 'cs_sowing_details', 'cs_infestation_details']},
   'harvesting': {'stage': 'HARVESTING', 'sections': ['cs_common_intake_season', 'cs_harvest_details']},
+  'production': {'stage': 'HARVESTING', 'sections': ['cs_common_intake_season', 'cs_harvest_details']},
 } %}
+{#- A production record carries what was harvested, in its own unit; the harvest form counts in quintal. -#}
+{% set per_quintal = {'kg': 100, 'quintal': 1} %}
 {% set form = forms.get(expanded.share_id) %}
 {% if not form %}{{ refuse('Unknown iFarm share_id: ' ~ expanded.share_id) }}{% endif %}
 {% set sent = expanded.record or {} %}
 {#- The production season iFarm left empty is the activity's season: the first one any row names. -#}
 {% set found = namespace(season=none) %}
-{% for rows in sent.values() if rows is sequence and rows is not string %}{% for row in rows if row is mapping %}{% for field in ['season', 'cluster_season'] if found.season is none and row.get(field) %}{% set found.season = row[field] %}{% endfor %}{% endfor %}{% endfor %}
+{% for rows in sent.values() if rows is sequence and rows is not string %}{% for row in rows if row is mapping %}{% for field in ['season', 'cluster_season', 'season_name'] if found.season is none and row.get(field) %}{% set found.season = row[field] %}{% endfor %}{% endfor %}{% endfor %}
 {% set record = {} %}
 {% for name, rows in sent.items() %}
   {% if rows is sequence and rows is not string %}
@@ -231,6 +234,14 @@
       {% if row is mapping %}
         {% set copy = dict(row) %}
         {% if name in ['cs_intake_season', 'cs_common_intake_season'] and found.season and not copy.get('production_season') %}{% set _ = copy.update({'production_season': found.season}) %}{% endif %}
+        {% if 'quantity_unit' in copy %}
+          {% set unit = (copy.quantity_unit or '') | string | trim | lower %}
+          {% for field in ['qty_harvested', 'qty_sold', 'qty_stored'] if copy.get(field) not in [none, ''] %}
+            {% if unit not in per_quintal %}{{ refuse('The iFarm production record gives ' ~ field ~ ' in an unknown unit: ' ~ (copy.quantity_unit or 'none')) }}{% endif %}
+            {% set _ = copy.update({field: ((copy[field] | float) / per_quintal[unit]) | round(4)}) %}
+          {% endfor %}
+        {% endif %}
+        {% for field in ['quantity_unit', 'season_name', 'production_code'] %}{% set _ = copy.pop(field, none) %}{% endfor %}
         {% for field, list_name in value_fields.items() if copy.get(field) not in [none, '', []] %}
           {% set codes = value_lists[list_name] %}
           {% set value = copy[field] %}
