@@ -84,3 +84,16 @@ def test_every_label_of_the_tab_is_translated():
     for key in keys:
         assert english.get(key), key
     assert english[TAB] == english["cs_farmer_crop_records"] == "Crop records"
+
+
+def test_the_record_number_is_a_link_to_the_record():
+    found = table()[1]
+    columns = {c["column-key"]: c for c in found["widget-data-columns"]}
+    number = columns["functional_record_id"]
+    # The one name a read-only table cell looks up in the widget registry.
+    assert number["widget"] == "parent-lookup"
+    # The record page's address is the register mnemonic in lower case.
+    definition = only("g2p_register_definitions", "register_id", CROP_SOWN)
+    assert number["oan-record-register"] == definition["register_mnemonic"].lower()
+    assert number["oan-record-rows"] == found["widget-data-path"]
+    assert [key for key, c in columns.items() if "oan-record-register" in c] == ["functional_record_id"]

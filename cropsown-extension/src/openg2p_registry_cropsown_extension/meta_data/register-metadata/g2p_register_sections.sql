@@ -5695,12 +5695,14 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          }
         },
         {
-         "widget": "text",
+         "widget": "parent-lookup",
          "column-key": "functional_record_id",
          "widget-type": "input",
          "widget-label": "Record number",
          "widget-readonly": true,
-         "widget-data-path": "functional_record_id"
+         "widget-data-path": "functional_record_id",
+         "oan-record-register": "cropsown",
+         "oan-record-rows": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.records"
         },
         {
          "widget": "select",
