@@ -105,3 +105,17 @@ test('every Season column that sits with Start and End dates fills them, and the
 test('the select override runs the season fill', () => {
   assert.match(select, /useSeasonDates\(config\)/);
 });
+
+test("a picked plan's dates are kept: dates set together with the season are not replaced (G2R-924)", async () => {
+  const { datesCameWithSeason } = await import('../ui/staff-ui/overrides/src/oan/widgets/seasonDates.ts');
+  const before = { season: '', start: '', end: '' };
+  assert.equal(datesCameWithSeason(before, { season: 'SEASON_MEHER', start: '2026-06-10', end: '2026-10-05' }), true);
+  // The user picks a season: the dates have not changed with it, so the season fills them.
+  assert.equal(datesCameWithSeason(before, { season: 'SEASON_MEHER', start: '', end: '' }), false);
+  const filled = { season: 'SEASON_MEHER', start: '2026-06-01', end: '2026-09-30' };
+  assert.equal(datesCameWithSeason(filled, { season: 'SEASON_BELG', start: '2026-06-01', end: '2026-09-30' }), false);
+  assert.equal(datesCameWithSeason(null, filled), false);
+  assert.equal(datesCameWithSeason(filled, filled), false);
+  const hook = readFileSync(new URL('../ui/staff-ui/overrides/src/oan/widgets/useSeasonDates.ts', import.meta.url), 'utf8');
+  assert.match(hook, /if \(changed && datesCameWithSeason\(lastRender\.current, \{ season, start, end \}\)\) \{/);
+});

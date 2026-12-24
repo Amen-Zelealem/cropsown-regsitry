@@ -29,6 +29,13 @@ the git log and the pull requests.
 - New intake lists the forms in crop stage order (G2R-917): Planning, Cultivation, Sowing, Harvesting. OpenG2P sorts
   them by their key, so the keys are now `Crop 1 planning intake` to `Crop 4 harvesting intake`; the names people see
   stay the same in every language. Approval tasks raised before the change show the form's English name.
+- Farmer look-up on screen (G2R-922): a complete Farmer ID or FAN finds the farmer among the records already in Crop,
+  fills the other identifier and shows the farmer's name, gender and place under the field. A farmer not in Crop yet
+  is still fetched from the Farmer Registry at Next.
+- Pick one of the farmer's plans (G2R-924): in Add cultivation, with "Is planning record created?" Yes, the farmer's
+  plans for the intake's crop year and season are listed by plot, season and crop; picking one fills Land ID, crop,
+  land, season, dates, crop details and location at once. The actual date, growth duration and crop area stay the
+  user's. Both use OpenG2P's own register search through the staff portal's routes; no core change, no server code.
 - Staff pick dates in the Gregorian calendar, in place of the Ethiopian one. Stored values do not change.
 - Crop maps take any place on Earth (latitude -90..90, longitude -180..180) instead of Ethiopia only.
 - Submissions open in List view for everyone (a view chosen earlier on the old setting is reset once).

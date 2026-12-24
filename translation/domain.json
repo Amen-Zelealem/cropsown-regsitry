@@ -2262,5 +2262,10 @@
   "cs_farmer_crop_records": "Crop records",
   "Crop records": "Crop records",
   "Record status": "Record status",
-  "Record number": "Record number"
+  "Record number": "Record number",
+  "oan_farmer_lookup_looking": "Looking for the farmer…",
+  "oan_farmer_lookup_missing": "This farmer is not in Crop yet; the details are fetched from the Farmer Registry at the next step.",
+  "oan_plan_pick": "The farmer's plans",
+  "oan_plan_pick_choose": "Choose a plan (plot, season and crop)",
+  "oan_plan_pick_none": "No plan of this farmer for this crop year and season is in Crop yet; enter the Land ID of the plan."
 }

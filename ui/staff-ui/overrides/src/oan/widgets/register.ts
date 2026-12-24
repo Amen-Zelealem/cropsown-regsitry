@@ -26,3 +26,9 @@ widgetRegistry.register({ widget: 'parent-lookup', component: RecordLinkWidget a
 // The Ethiopian-calendar date popup is lifted out of clipping ancestors (the dialog
 // body, table scrollers), so it opens fully visible; one fix covers every date entry.
 installCalendarPopupPlacement();
+
+// Replaces the native text widget with a pass-through that adds the farmer look-up (Farmer ID,
+// FAN: G2R-922) and the pick of one of the farmer's plans (Cultivation Land ID: G2R-924) to the
+// fields marked "oan-farmer-lookup" / "oan-plan-pick"; every other text field renders as before.
+import { OanTextWidget } from './OanTextWidget';
+widgetRegistry.register({ widget: 'text', component: OanTextWidget as never });

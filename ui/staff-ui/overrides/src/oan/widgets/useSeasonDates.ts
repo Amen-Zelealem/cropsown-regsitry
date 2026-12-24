@@ -15,7 +15,7 @@
 import { useEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { getValueByPath, setValues, useWidgetContext, type WidgetRootState } from '@openg2p/registry-widgets';
-import { attributeValues, seasonDateCells, seasonDates } from './seasonDates';
+import { attributeValues, datesCameWithSeason, seasonDateCells, seasonDates } from './seasonDates';
 
 type Config = Record<string, any>;
 type Handler = (service: string, endpoint: string, method: string, params: Record<string, unknown>) => Promise<unknown>;
@@ -53,6 +53,8 @@ export function useSeasonDates(config: Config): void {
 
     // The season whose dates the row holds: the one it was opened with, then each one applied.
     const seen = useRef<{ season: string } | null>(null);
+    // The row as the last render left it, to tell dates set together with the season (a picked plan).
+    const lastRender = useRef<{ season: unknown; start: unknown; end: unknown } | null>(null);
     useEffect(() => {
         if (!cells || !dataSourceRequestHandler) return;
         const chosen = String(season ?? '');
@@ -60,6 +62,10 @@ export function useSeasonDates(config: Config): void {
         const before = seen.current.season;
         const changed = before !== chosen;
         if (!chosen && !changed) return;
+        if (changed && datesCameWithSeason(lastRender.current, { season, start, end })) {
+            seen.current = { season: chosen };
+            return;
+        }
         const valueKey = String(config['widget-data-source']?.valueKey ?? 'value_code');
         let current = true;
         seasonList(dataSourceRequestHandler, config['widget-data-source'] ?? {})
@@ -88,4 +94,7 @@ export function useSeasonDates(config: Config): void {
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [season, cropYear, dataSourceRequestHandler]);
+    useEffect(() => {
+        lastRender.current = { season, start, end };
+    });
 }

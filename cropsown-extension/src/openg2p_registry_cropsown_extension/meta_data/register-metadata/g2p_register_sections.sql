@@ -58,6 +58,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
       {
        "widget": "text",
        "widget-id": "farmer_id",
+       "oan-farmer-lookup": {"kind": "farmer_id", "other": "fayda_fan_id"},
        "widget-type": "input",
        "widget-label": "Farmer ID",
        "widget-readonly": false,
@@ -76,6 +77,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
       {
        "widget": "text",
        "widget-id": "fayda_fan_id",
+       "oan-farmer-lookup": {"kind": "fayda_fan_id", "other": "farmer_id"},
        "widget-type": "input",
        "widget-label": "Fayda Alias Number (FAN)",
        "widget-readonly": false,
@@ -1420,6 +1422,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         {
          "widget": "text",
          "column-key": "land_id",
+         "oan-plan-pick": {"when": "is_planning_record_created", "farmer": "farmer_id", "fan": "fayda_fan_id", "year": "crop_year", "season": "production_season", "fill": ["land_id", "commodity", "plot_category", "ownership_type", "land_area", "soil_fertility_type", "region", "zone", "woreda", "kebele", "latitude", "longitude", "season", "start_gc", "end_gc", "crop_category", "local_name", "scientific_name", "cropping_system", "crop_latitude", "crop_longitude", "seed_variety", "water_source", "water_source_method", "water_source_frequency"]},
          "widget-type": "input",
          "column-group": "Land details",
          "widget-label": "Land ID",

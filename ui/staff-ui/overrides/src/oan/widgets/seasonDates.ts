@@ -101,3 +101,18 @@ export function attributeValues(response: unknown): Record<string, any>[] {
     }
     return [];
 }
+
+type Snapshot = { season: unknown; start: unknown; end: unknown };
+const filledIn = (value: unknown) => value !== null && value !== undefined && String(value).trim() !== '';
+
+// The season changed together with both dates in one update, so the dates came with it (a picked
+// plan, G2R-924); they are kept, not replaced by the season's own window.
+export function datesCameWithSeason(before: Snapshot | null, now: Snapshot): boolean {
+    if (!before) return false;
+    return (
+        String(before.season ?? '') !== String(now.season ?? '') &&
+        filledIn(now.start) && filledIn(now.end) &&
+        String(before.start ?? '') !== String(now.start) &&
+        String(before.end ?? '') !== String(now.end)
+    );
+}
