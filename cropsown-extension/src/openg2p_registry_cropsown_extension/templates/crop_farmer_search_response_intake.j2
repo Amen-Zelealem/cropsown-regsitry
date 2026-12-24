@@ -19,4 +19,15 @@
   {%- endfor -%}
   {%- set _ = out.update({section: [row]}) -%}
 {%- endfor -%}
+{%- set identity = out.cs_farmer_identity[0] -%}
+{#- The full name is what titles the Farmer's record; one longer than a name may be is left as it is. -#}
+{%- set name = [r.first_name, r.middle_name, r.last_name] | select | map("trim") | select | join(" ") -%}
+{%- if name and name | length <= 100 -%}{%- set _ = identity.update({"farmer_name": name}) -%}{%- endif -%}
+{#- A Farmer added while Inactive. Only the intake form has this section: the status of a Farmer already here is
+    changed on the record status section. -#}
+{%- if r.record_status == "INACTIVE" -%}
+  {%- set status = {"record_status": "INACTIVE"} -%}
+  {%- if r.record_status_reason -%}{%- set _ = status.update({"record_status_reason": r.record_status_reason}) -%}{%- endif -%}
+  {%- set _ = out.update({"cs_farmer_intake_status": [status]}) -%}
+{%- endif -%}
 {{ out | tojson }}

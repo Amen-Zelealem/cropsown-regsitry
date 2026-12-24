@@ -45,6 +45,64 @@ def test_the_answer_fills_the_farmer_sections():
     assert "registration_date" not in identity
 
 
+def section_fields(section_id):
+    """The fields a section shows: what the platform accepts in a change request on it."""
+    (section,) = [r for r in rows("g2p_register_sections") if r["section_id"] == section_id]
+
+    def paths(node):
+        if isinstance(node, dict):
+            if isinstance(node.get("widget-data-path"), str):
+                yield node["widget-data-path"].rsplit(".", 1)[-1]
+            node = list(node.values())
+        for item in node if isinstance(node, list) else []:
+            yield from paths(item)
+
+    return set(paths(json.loads(section["section_ui_schema"])))
+
+
+def test_a_changed_name_reaches_the_farmers_full_name():
+    assert render(REFERENCE)["cs_farmer_identity"][0]["farmer_name"] == "Abebe Kebede Tadesse"
+    without_middle = {**REFERENCE, "middle_name": None, "last_name": "Alemu"}
+    assert render(without_middle)["cs_farmer_identity"][0]["farmer_name"] == "Abebe Alemu"
+    padded = {**REFERENCE, "first_name": "Abebe ", "middle_name": "  ", "last_name": " Alemu"}
+    assert render(padded)["cs_farmer_identity"][0]["farmer_name"] == "Abebe Alemu"
+    too_long = {**REFERENCE, "first_name": "A" * 60, "last_name": "B" * 60}
+    assert "farmer_name" not in render(too_long)["cs_farmer_identity"][0]
+
+
+def test_the_record_title_takes_the_new_name_of_an_updated_farmer():
+    from openg2p_registry_cropsown_extension.register_domain.services.g2p_register_domain_service_farmer import (
+        G2PRegisterDomainServiceFarmer)
+
+    stored = {"farmer_id": REFERENCE["farmer_id"], "farmer_name": "Abebe Kebede Alemu"}
+    # Approval writes the change onto the stored row, then the platform rebuilds the title from the row.
+    updated = {**stored, **render(REFERENCE)["cs_farmer_identity"][0]}
+    assert G2PRegisterDomainServiceFarmer().construct_record_name(updated) == f"Abebe Kebede Tadesse {REFERENCE['farmer_id']}"
+
+
+def test_an_inactive_farmer_is_added_inactive_with_the_reason_when_there_is_one():
+    sections = render({**REFERENCE, "record_status": "INACTIVE", "record_status_reason": "Moved"})
+    assert sections["cs_farmer_intake_status"] == [{"record_status": "INACTIVE", "record_status_reason": "Moved"}]
+    # The status never travels on the identity section: a Farmer already here has its own status change request.
+    assert "record_status" not in sections["cs_farmer_identity"][0]
+    assert render({**REFERENCE, "record_status": "INACTIVE"})["cs_farmer_intake_status"] == [
+        {"record_status": "INACTIVE"}]
+    assert "cs_farmer_intake_status" not in render({**REFERENCE, "record_status": "ACTIVE"})
+
+
+def test_the_intake_form_holds_every_section_the_template_can_send():
+    form_sections = {r["section_id"] for r in rows("g2p_intake_form_ui_tab_sections")
+                     if r["tab_id"] == "farmer_registry_search_response_tab"}
+    mnemonics = {r["section_mnemonic"] for r in rows("g2p_register_sections") if r["section_id"] in form_sections}
+    assert set(render({**REFERENCE, "record_status": "INACTIVE"})) == mnemonics
+
+
+def test_the_identity_section_shows_every_field_the_template_puts_on_it():
+    identity = render({**REFERENCE, "record_status": "ACTIVE", "registration_date": "2019-04-12"})["cs_farmer_identity"][0]
+    # functional_record_id is removed from a change request before the section is checked.
+    assert set(identity) - {"functional_record_id"} <= section_fields("cropsown_farmer_identity_section_01")
+
+
 def test_the_identity_section_carries_the_marital_status_code():
     # An update of a known farmer is a change request on the identity section only, so the code the Farmer
     # Registry holds (its MARITAL_STATUS list) travels there, and the section shows it as a word.

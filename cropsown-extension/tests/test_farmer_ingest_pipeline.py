@@ -231,7 +231,8 @@ def test_submit_sends_one_farmer_id_only_notice_that_fills_the_farmer_intake(pip
     text = (SOURCE / "templates/crop_farmer_search_response_intake.j2").read_text(encoding="utf-8")
     sections = json.loads(environment.from_string(text).render(expanded=data))
     assert sections["cs_farmer_identity"] == [
-        {"functional_record_id": "FR-0123456789", "farmer_id": "FR-0123456789", "first_name": "Abebe"}]
+        {"functional_record_id": "FR-0123456789", "farmer_id": "FR-0123456789", "first_name": "Abebe",
+         "farmer_name": "Abebe"}]
 
 
 def seeded_changed_model():
