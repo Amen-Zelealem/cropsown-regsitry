@@ -218,6 +218,10 @@ class DeclaredDataModelTests(unittest.TestCase):
                  if jmespath.search(cfg["accept_when"], {"share_id": share, "moment": moment})}
         self.assertEqual(taken, {("planning", "planned"), ("sowing", "completed"),
                                  ("cultivation", "completed"), ("harvesting", "completed")})
+        production = {(moment, event) for moment in ("planned", "changed", "completed", "deleted")
+                      for event in ("production.record.created", "production.record.approved")
+                      if jmespath.search(cfg["accept_when"], {"share_id": "production", "moment": moment, "event_type": event})}
+        self.assertEqual({event for _, event in production}, {"production.record.approved"})
 
     def test_odk_deliveries_are_signed_as_the_crop_partner(self):
         import yaml

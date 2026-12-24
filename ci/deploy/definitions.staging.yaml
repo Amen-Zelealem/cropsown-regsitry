@@ -148,7 +148,8 @@ connectorDefinitions:
         target_headers: {partner-id: crop-partner, Content-Type: application/json}
     # iFarm's crop activities (ifarm.datashare.farm-management.v1) read straight from iFarm's Kafka. iFarm
     # publishes each activity as it is planned, started and completed: accept_when passes on only the finished
-    # one (planned for planning, completed for the rest), and the registry's iFarm enricher finds the farmer.
+    # one (planned for planning, completed for the rest; a production record once it is approved), and the
+    # registry's iFarm enricher finds the farmer.
     # While the registry cannot be reached the consumer waits and reads the same message again
     # (hold_while_registry_unreachable), so an outage is not dead-lettered. The message ID is iFarm's
     # event_id and the sender is the Crop partner, as for ifarm-datashare, the backup, which sends as the same
@@ -175,6 +176,6 @@ connectorDefinitions:
         topic: datashare.crpswnreg.farm-management.v1
         consumer_group: datashare.crpswnreg.registry-connector
         idempotency_key_path: event_id
-        accept_when: "(share_id == 'planning' && moment == 'planned') || (share_id != 'planning' && moment == 'completed')"
+        accept_when: "(share_id == 'planning' && moment == 'planned') || (share_id == 'production' && event_type == 'production.record.approved') || (share_id != 'planning' && share_id != 'production' && moment == 'completed')"
         hold_while_registry_unreachable: true
         sign_registry_payload: true
