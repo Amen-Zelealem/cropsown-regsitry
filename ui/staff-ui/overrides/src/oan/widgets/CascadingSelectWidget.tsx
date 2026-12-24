@@ -15,6 +15,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { SelectWidget, setValues, type WidgetRootState } from '@openg2p/registry-widgets';
+import { useSeasonDates } from './useSeasonDates';
 
 type Config = Record<string, any>;
 
@@ -34,6 +35,8 @@ export function parentCellId(config: Config): string | null {
 
 export function CascadingSelectWidget({ config }: { config: Config }) {
     const dispatch = useDispatch();
+    // A Season column marked "oan-season-dates" also fills the row's Start and End date (G2R-923).
+    useSeasonDates(config);
     const widgetId = String(config['widget-id'] ?? '');
     const parentId = parentCellId(config);
     const parentValue = useSelector((state: WidgetRootState) =>

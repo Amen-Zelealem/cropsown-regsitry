@@ -14,6 +14,12 @@ the git log and the pull requests.
 
 ### Changed
 
+- Season fills Start date and End date on the screen (G2R-923): picking the Season in Add crop planning, Add
+  cultivation and both cluster tables sets Start and End from the season's start and end month and day in Master Data
+  (CROP_SEASON) and the crop year; a season that runs past the year end ends in the next year. Start and End can still be
+  typed: a season without dates in Master Data fills nothing. A changed Season with no dates empties the ones the
+  previous season gave, a row opened after the crop year changed moves the season's dates to it, and typed dates of
+  an unchanged season are kept. Crop's own field part; no core change.
 - New intake lists the forms in crop stage order (G2R-917): Planning, Cultivation, Sowing, Harvesting. OpenG2P sorts
   them by their key, so the keys are now `Crop 1 planning intake` to `Crop 4 harvesting intake`; the names people see
   stay the same in every language. Approval tasks raised before the change show the form's English name.
