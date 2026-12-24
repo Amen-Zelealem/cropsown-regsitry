@@ -14,12 +14,31 @@ the git log and the pull requests.
 
 ### Changed
 
+- Crop by category (G2R-921): in Add crop planning and Add cultivation the Crop list shows only the crops of the
+  chosen Crop category in Master Data. Choosing a crop fills Scientific name (and Local name and, in Planning, Growth
+  duration once Master Data has them) and clears those Master Data has none for; Cropping system is filled only when
+  Master Data defines one. A new category clears a crop that is not in it. Planned date and area stay as typed.
+  Where Master Data gives no crop a category, the full list stays and nothing is filled or cleared.
+  Crop's own field part; no core change.
+- Season fills Start date and End date on the screen (G2R-923): picking the Season in Add crop planning, Add
+  cultivation and both cluster tables sets Start and End from the season's start and end month and day in Master Data
+  (CROP_SEASON) and the crop year; a season that runs past the year end ends in the next year. Start and End can still be
+  typed: a season without dates in Master Data fills nothing. A changed Season with no dates empties the ones the
+  previous season gave, a row opened after the crop year changed moves the season's dates to it, and typed dates of
+  an unchanged season are kept. Crop's own field part; no core change.
+- New intake lists the forms in crop stage order (G2R-917): Planning, Cultivation, Sowing, Harvesting. OpenG2P sorts
+  them by their key, so the keys are now `Crop 1 planning intake` to `Crop 4 harvesting intake`; the names people see
+  stay the same in every language. Approval tasks raised before the change show the form's English name.
+- Staff pick dates in the Gregorian calendar, in place of the Ethiopian one. Stored values do not change.
 - Crop maps take any place on Earth (latitude -90..90, longitude -180..180) instead of Ethiopia only.
 - Submissions open in List view for everyone (a view chosen earlier on the old setting is reset once).
 - Map location: Latitude and Longitude are read-only and filled only by Use my location, which sits beside them; clicking or dragging the map no longer moves the pin; the device's coordinates are kept whole instead of rounded to 7 places; a refused, timed-out or unavailable location says how to try again.
 
 ### Fixed
 
+- A Farmer Registry update that changes a farmer's name now changes the Farmer name and the record title too.
+- A farmer who is Inactive in the Farmer Registry and new to Crop is added as Inactive, with the reason if the message
+  has one.
 - A harvest row saved from the staff portal now gets its Ethiopian harvest date when the change is approved. It was
   left blank: the form does not carry the field, and the approval step that fills it ran only for Crop Sown changes.
 - Submissions ID column (G2R-913): a Planning file import row with only the FAN, and a DCI submission, now show the
@@ -92,6 +111,10 @@ the git log and the pull requests.
 
 ### Known issues
 
+- A farmer who is Active again keeps the old inactive reason text.
+- A Farmer Registry notice that changes a farmer's details is not applied, status included, while another identity
+  change for that farmer is waiting for approval. This includes a reactivation of a farmer whose saved full name is
+  out of date against the name parts ([farmer search](docs/farmer-from-registry-search.md)).
 - 13 search fields of the Harvest, Infestation, Planning, Production and Sowing registers are not columns, so they
   never reach `search_text` and a record cannot be found by them. They are listed in `test/test_search_text.py`.
 - `scripts/bump-rp-version.sh` moves only the Dockerfiles and the `Jenkinsfile`. The platform version in

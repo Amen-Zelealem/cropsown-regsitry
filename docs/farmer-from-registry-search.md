@@ -1,6 +1,6 @@
 # Farmer from the Farmer Registry (signed search)
 
-Describes how a Farmer reaches this registry from the Farmer Registry (`farmer-enrichment.md` covers the lookup identity and secrets). Almost all of it is OpenG2P's own pipeline and configuration.
+Describes how a Farmer reaches this registry from the Farmer Registry ([Farmer lookup: identity and keys](farmer-enrichment.md) covers who signs the search). Almost all of it is OpenG2P's own pipeline and configuration.
 
 ```
 Submit (Crop)                  Crop pipeline                                              Farmer Registry
@@ -60,6 +60,23 @@ where AWE is configured). It names the notice's sender partner and uses the
 same approval policy as the identity section. Approving the status change marks active Crop Sown records for that
 farmer with `Farmer inactive in the Farmer Registry` (and clears that reason on reactivation).
 
+The same template (`crop_farmer_search_response_intake.j2`) handles the rest of the status in configuration:
+
+* The identity section carries the full `farmer_name`, built from the name parts, so an approved update also renames
+  the record.
+* A reactivation raises one change request, the status one, when the identity details are unchanged. Known limit: the
+  reactivated farmer keeps the old inactive reason text.
+* A farmer who is `INACTIVE` and new to Crop gets `record_status` and the reason from a section that only this intake
+  form has (`cropsown_farmer_intake_status_section`). An update reads the identity section only, so it never changes
+  an existing farmer's status.
+
+A notice that has to change a detail in the identity section fails as a whole, status included, while an identity change
+for that farmer is waiting for approval. A notice that changes only the status goes through. Known limit: the full name
+counts as a detail, so a farmer whose stored full name is out of date against the name parts is affected even when
+only the status changed. The platform tries it six times, about 20 seconds apart, then shows it as FAILED
+in Incoming Messages with no change request, and staff cannot process it again there. It is not taken up again: only a
+later notice from the Farmer Registry for that farmer, after the waiting change is decided, brings the change in.
+
 On every approved farmer change the Farmer Registry also publishes `farmer-registry.farmer-profile.v1`: the farmer
 id and the same `farmer_reference` block as the search answer (without the photo and the land list). The Crop
 connector receiver wraps and signs it, and the pipeline treats it exactly like the search answer (seed `97x`):
@@ -73,9 +90,7 @@ limited to the Crop connector and the ministry has accepted the exposure.
 
 Origin: the notice is not signed by the Farmer Registry. The hub-to-connector call is authenticated (HMAC), but
 the connector then signs the notice as the Crop partner, so the platform cannot tell who published it. A second
-condition for enabling the topic is therefore that only the Farmer Registry may publish to it at the hub; the
-better fix is for the Farmer Registry to sign the notice, so the receiver can use `sign_registry_payload: false`
-and verify it against `PARTNER_FARMER_REGISTRY`, as for the search answer.
+condition for enabling the topic is therefore that only the Farmer Registry may publish to it at the hub.
 
 ## Deployed by
 

@@ -155,23 +155,23 @@ LOOKUP = "crop_farmer_lookup"
 # Each stage's form, its season section, and its list sections with the pack key
 # that fills them; the first list is the stage's own and must have rows.
 STAGES = (
-    ("Crop planning intake", "cropsown_intake_season_section_01",
+    ("Crop 1 planning intake", "cropsown_intake_season_section_01",
      (("cropsown_planning_details_section_01", "planning"), ("cropsown_cluster_details_section_01", "clusters"))),
-    ("Crop cultivation intake", "cropsown_common_intake_season_section_01",
+    ("Crop 2 cultivation intake", "cropsown_common_intake_season_section_01",
      (("cropsown_cultivation_details_section_01", "cultivation"),
       ("cropsown_cultivation_cluster_details_section_01", "cultivation_clusters"))),
-    ("Crop sowing intake", "cropsown_common_intake_season_section_01",
+    ("Crop 3 sowing intake", "cropsown_common_intake_season_section_01",
      (("cropsown_sowing_details_section_01", "sowing"), ("cropsown_infestation_details_section_01", "infestations"))),
-    ("Crop harvesting intake", "cropsown_common_intake_season_section_01",
+    ("Crop 4 harvesting intake", "cropsown_common_intake_season_section_01",
      (("cropsown_harvest_details_section_01", "harvest"),)),
 )
 # The sample records' ids are derived from these names, which are the forms' names
 # before they lost their numbers; renaming a form must not give the samples new ids.
 SEED_KEYS = {
-    "Crop planning intake": "1.Crop Sown Planning Intake",
-    "Crop cultivation intake": "2.Crop Sown Cultivation Intake",
-    "Crop sowing intake": "3.Crop Sown Sowing Intake",
-    "Crop harvesting intake": "4.Crop Sown Harvesting Intake",
+    "Crop 1 planning intake": "1.Crop Sown Planning Intake",
+    "Crop 2 cultivation intake": "2.Crop Sown Cultivation Intake",
+    "Crop 3 sowing intake": "3.Crop Sown Sowing Intake",
+    "Crop 4 harvesting intake": "4.Crop Sown Harvesting Intake",
 }
 # The intake forms have no location section: the Address comes from the Farmer Registry, and each
 # Planning row takes its land position in latitude and longitude (97c_planning_map_location.sql).

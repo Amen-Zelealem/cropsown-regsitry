@@ -39,6 +39,11 @@ remains blocked until the explicit acceptance requirements pass.
 
 What checks a change, where it runs and how to run it locally: [ci/README.md](ci/README.md).
 
+## Registry development
+
+To add or change a register, table, section, widget or rule in `cropsown-extension/`, read the
+[developer guide](docs/development/building-a-register.md).
+
 ## Branches, environments and promotion
 
 | Branch | Purpose | Deploys to |

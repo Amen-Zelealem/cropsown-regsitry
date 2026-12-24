@@ -46,6 +46,7 @@ PROFILE_EVENT = "farmer-registry.farmer-profile.v1"
 # The notice with the Farmer's profile, and the one that names the Farmer only.
 PROFILE_MODEL = "FARMER_REGISTRY_FARMER_PROFILE_V1"
 CHANGED_MODEL = "FARMER_REGISTRY_FARMER_PROFILE_CHANGED_V1"
+IFARM_MODEL = "IFARM_TO_CROP_INTAKE"
 
 
 def drop_record_identifier(item) -> None:
@@ -106,7 +107,7 @@ def _use_in_place_of(extension, base) -> None:
 
 
 def install_farmer_ingest() -> bool:
-    """The platform's ingest service, taking a repeated Farmer notice once. Every process that ingests."""
+    """The platform's ingest service, taking a repeated Farmer notice or iFarm activity once. Every process that ingests."""
     try:
         from openg2p_registry_core.errors import G2PRegistryErrorCodes, G2PRegistryException
         from openg2p_registry_core.models import DataModel, IncomingRawData, IncomingRawDataPayload
@@ -134,19 +135,23 @@ def install_farmer_ingest() -> bool:
         async def _match_model_signature_pattern(self, data_model_id, ingest_data, session):
             match = await super()._match_model_signature_pattern(data_model_id, ingest_data, session)
             model = await session.get(DataModel, data_model_id)
-            if model.data_model_mnemonic not in (PROFILE_MODEL, CHANGED_MODEL):
+            if model.data_model_mnemonic not in (PROFILE_MODEL, CHANGED_MODEL, IFARM_MODEL):
                 return match
             partner, _, notice, key_path = match
-            notice = notice if isinstance(notice, Mapping) else {}
-            farmer_ids = [notice.get("farmer_id")]
-            if model.data_model_mnemonic == PROFILE_MODEL:
-                reference = notice.get("farmer_reference")
-                farmer_ids.append(reference.get("farmer_id") if isinstance(reference, Mapping) else None)
-            if any(not isinstance(value, str) or not re.fullmatch(r"FR-[0-9]{10}", value) for value in farmer_ids):
-                refuse(explain("FARMER_REFERENCE_INVALID_FARMER_ID"))
             message_id = self._match_message_id_pattern(ingest_data, key_path)
-            if len(set(farmer_ids)) != 1 or not isinstance(message_id, str) or not message_id.strip():
-                refuse("The Farmer notice must have an event ID and matching Farmer IDs.")
+            if model.data_model_mnemonic == IFARM_MODEL:
+                if not isinstance(message_id, str) or not message_id.strip():
+                    refuse("The iFarm message must have a message ID.")
+            else:
+                notice = notice if isinstance(notice, Mapping) else {}
+                farmer_ids = [notice.get("farmer_id")]
+                if model.data_model_mnemonic == PROFILE_MODEL:
+                    reference = notice.get("farmer_reference")
+                    farmer_ids.append(reference.get("farmer_id") if isinstance(reference, Mapping) else None)
+                if any(not isinstance(value, str) or not re.fullmatch(r"FR-[0-9]{10}", value) for value in farmer_ids):
+                    refuse(explain("FARMER_REFERENCE_INVALID_FARMER_ID"))
+                if len(set(farmer_ids)) != 1 or not isinstance(message_id, str) or not message_id.strip():
+                    refuse("The Farmer notice must have an event ID and matching Farmer IDs.")
 
             # The platform uses this same transaction to insert and commit the raw row.
             # Concurrent deliveries wait here, then see the committed original.

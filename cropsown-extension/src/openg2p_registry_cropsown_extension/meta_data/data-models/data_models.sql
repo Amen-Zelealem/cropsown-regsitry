@@ -9,6 +9,7 @@ INSERT INTO "public"."data_models" ("data_model_id","data_model_mnemonic","patte
 ('file_import_to_crop_harvesting_intake','FILE_IMPORT_TO_CROP_HARVESTING_INTAKE','$.headers.sender_id=>^Staff Portal$',NULL,TRUE),
 ('file_import_to_crop_planning_intake','FILE_IMPORT_TO_CROP_PLANNING_INTAKE','$.headers.sender_id=>^Staff Portal$',NULL,TRUE),
 ('file_import_to_crop_sowing_intake','FILE_IMPORT_TO_CROP_SOWING_INTAKE','$.headers.sender_id=>^Staff Portal$',NULL,TRUE),
+('ifarm_to_crop_intake','IFARM_TO_CROP_INTAKE','$.body.message.payload.schema=>^ifarm[.]datashare[.]farm-management[.]v1$','crop_farmer_changed_v1_response_document',TRUE),
 ('odk_to_crop_intake','ODK_TO_CROP_INTAKE','$.body.header.sender_id=>^Crop_sown_partner_internal$','1f0953d4-f0fb-4336-a126-4d0519a74ffc',TRUE),
 ('928b3db6-2d0a-5bda-b123-d527c77e05f8','FARMER_REGISTRY_FARMER_PROFILE_CHANGED_V1','$.body.message.payload.event_type=>^farmer-registry[.]farmer-profile[.]changed[.]v1$',NULL,TRUE)
 ON CONFLICT ("data_model_id") DO UPDATE SET "data_model_mnemonic" = EXCLUDED."data_model_mnemonic", "pattern_for_data_model" = EXCLUDED."pattern_for_data_model", "response_template_document_id" = EXCLUDED."response_template_document_id", "is_active" = EXCLUDED."is_active";

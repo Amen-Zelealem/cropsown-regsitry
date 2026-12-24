@@ -22,6 +22,11 @@ The Crop Sown registry takes intakes from a CSV or Excel file through the staff 
 - The farmer is named by the Farmer ID or the 16-digit Fayda Alias Number (FAN); either one is enough, and a row with neither fails. A 12-digit number is refused. A row with only a FAN takes its Farmer ID from the Farmer Registry when the intake is submitted. Nothing else about the farmer is imported; the Farmer registry owns it. The `fayda_id` column holds the FAN.
 - Every latitude and longitude column (land, crop and cluster) takes decimal degrees, negative values included: latitude from -90 to 90, longitude from -180 to 180. The value is kept exactly as written. A value outside the range fails the row with, for example, `column latitude must be between -90 and 90 degrees, got 95`.
 
+## Dates entered on screen
+
+When you fill in a date in the staff portal, pick it from the calendar in the date box. Do not type it: a typed year is
+saved wrongly (2026 becomes 1906) and no message appears.
+
 ## Refused rows
 
 The message uses the label of the web form.

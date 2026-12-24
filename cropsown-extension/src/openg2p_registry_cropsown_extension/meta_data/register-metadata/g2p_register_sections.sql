@@ -156,6 +156,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Season",
          "widget-readonly": false,
          "widget-data-path": "season",
+         "oan-season-dates": {"start": "start_gc", "end": "end_gc", "year": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.crop_year"},
          "widget-data-source": {
           "type": "api",
           "method": "POST",
@@ -173,7 +174,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Start date",
          "widget-readonly": false,
          "widget-data-path": "start_gc",
-         "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_start_gc_min"}
         },
         {
@@ -183,7 +184,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "End date",
          "widget-readonly": false,
          "widget-data-path": "end_gc",
-         "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_end_gc_min"}
         },
         {
@@ -194,7 +195,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Establishing date",
          "widget-readonly": false,
          "widget-data-path": "establishing_date",
-         "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_establishing_date_min"},
          "widget-data-placeholder": "Day/month/year"
         },
@@ -934,6 +935,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Season",
          "widget-readonly": false,
          "widget-data-path": "season",
+         "oan-season-dates": {"start": "start_gc", "end": "end_gc", "year": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.crop_year"},
          "widget-data-source": {
           "type": "api",
           "method": "POST",
@@ -951,7 +953,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Start date",
          "widget-readonly": false,
          "widget-data-path": "start_gc",
-         "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_start_gc_min"}
         },
         {
@@ -961,7 +963,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "End date",
          "widget-readonly": false,
          "widget-data-path": "end_gc",
-         "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_end_gc_min"}
         },
         {
@@ -972,7 +974,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Establishing date",
          "widget-readonly": false,
          "widget-data-path": "establishing_date",
-         "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_establishing_date_min"},
          "widget-data-placeholder": "Day/month/year"
         },
@@ -1662,6 +1664,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Season",
          "widget-readonly": false,
          "widget-data-path": "season",
+         "oan-season-dates": {"start": "start_gc", "end": "end_gc", "year": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.crop_year"},
          "widget-data-options": {"action": "require", "condition": {"field": "is_planning_record_created", "value": false, "operator": "equals"}},
          "widget-data-source": {
           "type": "api",
@@ -1680,7 +1683,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Start date",
          "widget-readonly": false,
          "widget-data-path": "start_gc",
-         "widget-data-format": {"calendar": "ethiopic"},
+         "widget-data-format": {"calendar": "gregory"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_start_gc_min"}
         },
         {
@@ -1690,7 +1693,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "End date",
          "widget-readonly": false,
          "widget-data-path": "end_gc",
-         "widget-data-format": {"calendar": "ethiopic"},
+         "widget-data-format": {"calendar": "gregory"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_end_gc_min"}
         },
         {
@@ -1714,6 +1717,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         {
          "widget": "select",
          "column-key": "commodity",
+         "oan-crop-filter": {"category": "crop_category", "fill": {"scientific_name": "scientific_name", "local_name": "local_name"}, "fill_if_defined": {"cropping_system": "cropping_system"}},
          "widget-type": "input",
          "column-group": "Crop details",
          "widget-label": "Crop",
@@ -1774,7 +1778,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Actual cultivation date",
          "widget-readonly": false,
          "widget-data-path": "actual_cultivation_date",
-         "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_actual_cultivation_date_min"},
          "widget-data-placeholder": "Day/month/year"
         },
@@ -2285,7 +2289,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Harvest date (cluster)",
          "widget-readonly": false,
          "widget-data-path": "cluster_harvest_date",
-         "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {
           "action": "show",
           "minDate": "1900-01-01",
@@ -2635,7 +2639,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-required": true,
          "widget-data-path": "harvest_date",
-         "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {
           "action": "show",
           "minDate": "1900-01-01",
@@ -3400,7 +3404,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Date of observation",
          "widget-readonly": false,
          "widget-data-path": "observation_date",
-         "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_observation_date_min"},
          "widget-data-placeholder": "Day/month/year"
         },
@@ -3777,6 +3781,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-required": true,
          "widget-data-path": "season",
+         "oan-season-dates": {"start": "start_gc", "end": "end_gc", "year": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.crop_year"},
          "widget-data-source": {
           "type": "api",
           "method": "POST",
@@ -3794,7 +3799,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Start date",
          "widget-readonly": false,
          "widget-data-path": "start_gc",
-         "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_start_gc_min"}
         },
         {
@@ -3804,7 +3809,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "End date",
          "widget-readonly": false,
          "widget-data-path": "end_gc",
-         "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_end_gc_min"}
         },
         {
@@ -3828,6 +3833,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         {
          "widget": "select",
          "column-key": "commodity",
+         "oan-crop-filter": {"category": "crop_category", "fill": {"scientific_name": "scientific_name", "local_name": "local_name", "growth_duration_days": "growth_duration_days"}, "fill_if_defined": {"cropping_system": "cropping_system"}},
          "widget-type": "input",
          "column-group": "Crop details",
          "widget-label": "Crop",
@@ -3888,7 +3894,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Planned date",
          "widget-readonly": false,
          "widget-data-path": "planned_date",
-         "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_planned_date_min"},
          "widget-data-placeholder": "Day/month/year"
         },
@@ -4828,7 +4834,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-required": true,
          "widget-data-path": "sowing_date",
-         "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {
           "action": "show",
           "minDate": "1900-01-01",
@@ -5503,7 +5509,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-label": "Date of birth",
        "widget-required": false,
        "widget-data-path": "fa120001-0000-4000-8000-000000000001.date_of_birth",
-       "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
+       "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
        "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_date_of_birth_min"}
       },
       {
@@ -5541,8 +5547,17 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-label": "Registration date",
        "widget-required": false,
        "widget-data-path": "fa120001-0000-4000-8000-000000000001.registration_date",
-       "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
+       "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
        "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_registration_date_min"}
+      },
+      {
+       "widget": "display",
+       "widget-id": "farmer_name",
+       "widget-type": "display",
+       "widget-label": "Farmer name",
+       "widget-readonly": true,
+       "widget-required": false,
+       "widget-data-path": "fa120001-0000-4000-8000-000000000001.farmer_name"
       }
      ],
      "panel-id": "vp_cs_farmer_3",
@@ -5556,6 +5571,41 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
  "section-id": "cropsown_farmer_identity_section_01",
  "section-title": "Farmer",
  "section-editable": true
+}',FALSE,FALSE,FALSE,FALSE),
+('fa120001-0000-4000-8000-000000000001','cropsown_farmer_intake_status_section','fa120001-0000-4000-8000-000000000001',FALSE,'cs_farmer_intake_status','Status of a Farmer added from the Farmer Registry',FALSE,0,FALSE,0,'{
+ "panels": [
+  {
+   "panels": [
+    {
+     "widgets": [
+      {
+       "widget": "select",
+       "widget-id": "record_status",
+       "widget-type": "input",
+       "widget-label": "Record status",
+       "widget-readonly": true,
+       "widget-required": false,
+       "widget-data-path": "fa120001-0000-4000-8000-000000000001.record_status",
+       "widget-data-source": {
+        "type": "static",
+        "options": [
+         {"label": "Active", "value": "ACTIVE"},
+         {"label": "Inactive", "value": "INACTIVE"}
+        ]
+       }
+      }
+     ],
+     "panel-id": "vp_cs_farmer_intake_status",
+     "panel-orientation": "vertical"
+    }
+   ],
+   "panel-id": "hp_cs_farmer_intake_status",
+   "panel-orientation": "horizontal"
+  }
+ ],
+ "section-id": "cropsown_farmer_intake_status_section",
+ "section-title": "Record status",
+ "section-editable": false
 }',FALSE,FALSE,FALSE,FALSE),
 ('fa120001-0000-4000-8000-000000000001','cropsown_farmer_location_section_02','fa120001-0000-4000-8000-000000000001',FALSE,'cs_farmer_location','Farmer location',FALSE,0,FALSE,10,'{
  "panels": [

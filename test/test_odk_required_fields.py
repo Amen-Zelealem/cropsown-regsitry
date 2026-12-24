@@ -26,10 +26,10 @@ spec.loader.exec_module(builder)
 
 # form id -> intake form (g2p_intake_form_definitions) its submissions create
 INTAKE = {
-    "crop_sown_registry_plan": "Crop planning intake",
-    "crop_sown_registry_prep": "Crop cultivation intake",
-    "crop_sown_registry_sown": "Crop sowing intake",
-    "crop_sown_registry_harvest": "Crop harvesting intake",
+    "crop_sown_registry_plan": "Crop 1 planning intake",
+    "crop_sown_registry_prep": "Crop 2 cultivation intake",
+    "crop_sown_registry_sown": "Crop 3 sowing intake",
+    "crop_sown_registry_harvest": "Crop 4 harvesting intake",
 }
 COMMON = {("cs_common_intake_season", "crop_year"): "crop_year",
           ("cs_common_intake_season", "production_season"): "production_season",
