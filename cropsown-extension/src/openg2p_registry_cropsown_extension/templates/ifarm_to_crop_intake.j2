@@ -242,7 +242,10 @@
             {% set _ = copy.update({field: codes.get(value | string | trim | lower, value)}) %}
           {% endif %}
         {% endfor %}
-        {% set _ = copies.append(copy) %}
+        {#- iFarm sends a cluster row even when the farmer is in no cluster, filled only with what it copies from the activity. -#}
+        {% set own = namespace(filled=false) %}
+        {% for field, value in copy.items() if field not in ['da_name', 'season', 'cluster_season', 'start_gc', 'end_gc'] and value not in [none, '', [], {}] %}{% set own.filled = true %}{% endfor %}
+        {% if own.filled or name not in ['cs_cluster_details', 'cs_cultivation_cluster_details'] %}{% set _ = copies.append(copy) %}{% endif %}
       {% else %}
         {% set _ = copies.append(row) %}
       {% endif %}
