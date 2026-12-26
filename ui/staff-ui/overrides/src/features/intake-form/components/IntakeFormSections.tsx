@@ -7,6 +7,7 @@ import type { SectionChanges } from '@openg2p/registry-widgets';
 import { RegistryWidgetProvider } from '@/shared/widgets';
 import { useTranslations } from 'next-intl';
 import { useIncidentStop } from '@/oan/widgets/useIncidentStop';
+import { useOwnRows } from '@/oan/widgets/useOwnRows';
 
 interface Props {
   sectionsConfig: any[];
@@ -23,7 +24,8 @@ interface Props {
 }
 
 // OAN: same as the platform's, except that Submit stops while a sown land with a pest or disease has no
-// infestation incident (see oan/widgets/incidentRules.ts). The new form and a reopened draft both submit here.
+// infestation incident, or an incident does not agree with its Sowing row (see oan/widgets/incidentRules.ts).
+// The new form and a reopened draft both submit here.
 export default function IntakeFormSections({
   sectionsConfig,
   schemaData,
@@ -40,6 +42,8 @@ export default function IntakeFormSections({
   const t = useTranslations();
   const submit = useIncidentStop(sectionsConfig, schemaData, widgetStore, onSubmit);
 
+  const saveSection = useOwnRows(sectionsConfig, schemaData, widgetStore, onSectionSave); // rows keep their own fields
+
   return (
     <RegistryWidgetProvider
       store={widgetStore}
@@ -54,7 +58,7 @@ export default function IntakeFormSections({
           sections={sectionsConfig}
           mode="IntakeForm"
           isDraft={showActions}
-          onSectionSave={onSectionSave}
+          onSectionSave={saveSection}
           onFormReady={onFormReady}
         />
 

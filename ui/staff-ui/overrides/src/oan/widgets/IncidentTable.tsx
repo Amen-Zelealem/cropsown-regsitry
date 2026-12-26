@@ -59,7 +59,7 @@ export function IncidentTable({ config }: { config: Config }) {
             {report.missing.length > 0 && <Note alert>{`${say(...MISSING)} ${report.missing.join(', ')}`}</Note>}
             {report.stale.length > 0 && (
                 <Note alert>
-                    {`${say('validation_incident_stale', 'These incidents no longer agree with the Sowing details; edit them and choose the land again, or delete them. Land ID:')} ${report.stale.join(', ')}`}
+                    {`${say(...STALE)} ${report.stale.join(', ')}`}
                 </Note>
             )}
         </SowingContext.Provider>
@@ -69,6 +69,7 @@ export function IncidentTable({ config }: { config: Config }) {
 const NO_LAND = ['validation_incident_no_land', 'Enter the land in the Sowing details first; it can then be chosen here.'] as const;
 /** Also said by the intake form at Submit. */
 export const MISSING = ['validation_incident_missing', 'Pest / Disease Occurrence is Yes in the Sowing details; add at least one infestation incident for Land ID:'] as const;
+export const STALE = ['validation_incident_stale', 'These incidents no longer agree with the Sowing details; edit them and choose the land again, or delete them. Land ID:'] as const;
 
 /** The table widget: the incidents where the metadata marks them and rows can be entered, else as before. */
 export function OanTableWidget({ config }: { config: Config }) {

@@ -27,6 +27,12 @@ export type SowingLand = Record<SowingValue, string> & { key: string; pest: bool
 const text = (value: unknown) => (value === null || value === undefined ? '' : String(value).trim());
 const landOf = (value: unknown) => text(value).toUpperCase();
 
+// The lands a cluster status stands for, also in the older words CLUSTER, NON_CLUSTER and CLUSTER_STATUS_CLUSTERED.
+function sidesOf(status: unknown): { independent: boolean; clustered: boolean } {
+    const words = text(status).toUpperCase().replaceAll('CLUSTER_STATUS_', '').replace(/NON[_ -]?CLUSTER(ED)?/g, 'INDEPENDENT');
+    return { independent: words.includes('INDEPENDENT'), clustered: words.includes('CLUSTER') };
+}
+
 const live = (row: Row | null | undefined): row is Row =>
     !!row && row.edit_action !== 'DELETE' && ['', 'ACTIVE'].includes(text(row.record_status).toUpperCase());
 
@@ -48,9 +54,8 @@ export function sowingLands(rows: Row[]): SowingLand[] {
         else found.set(key, { key, land: text(land), cluster_status: status, cluster_name: text(name), commodity: text(crop), pest: isYes(pest) });
     };
     for (const row of rows) {
-        const status = text(row.cluster_status).toUpperCase(); // a list, one of the two, or empty in older rows
-        const independent = status ? status.includes('INDEPENDENT') : !!text(row.land_id);
-        const clustered = status ? status.includes('CLUSTERED') : !!text(row.cluster_land_id);
+        const stated = text(row.cluster_status); // a list, one of the two, or empty in older rows
+        const { independent, clustered } = stated ? sidesOf(stated) : { independent: !!text(row.land_id), clustered: !!text(row.cluster_land_id) };
         if (independent) add(row.land_id, 'INDEPENDENT', '', row.commodity, row.has_pest_disease);
         // Older rows, and rows from files, keep the land of a clustered row in either column.
         if (clustered) add(row.cluster_land_id || (independent ? '' : row.land_id), 'CLUSTERED', row.cluster_name, independent ? '' : row.commodity, row.cluster_has_pest_disease);
@@ -77,15 +82,26 @@ export function chosenLand(incident: Row, lands: SowingLand[], columns: Column[]
     return lands.find((land) => keys.every(([name, key]) => comparable(name, incident[key]) === comparable(name, land[name])));
 }
 
-// Whether an incident says something no Sowing row says any more. What it leaves empty is no
-// contradiction: ODK, files and iFarm do not always send the cluster or the crop.
+// Whether an incident's value and the Sowing land's say the same, or one of them does not say it.
+function agrees(name: SowingValue, held: unknown, land: SowingLand): boolean {
+    if (name === 'land') return landOf(held) === landOf(land.land);
+    // What an incident leaves empty is no contradiction: ODK, files and iFarm do not always send it.
+    if (!text(held)) return true;
+    if (name === 'commodity') {
+        // Sowing asks no crop for a clustered land, so an incident that brings one contradicts nothing.
+        return (land.cluster_status === 'CLUSTERED' && !land.commodity) || bareCrop(held) === bareCrop(land.commodity);
+    }
+    if (name === 'cluster_status') return sidesOf(held)[land.cluster_status === 'CLUSTERED' ? 'clustered' : 'independent'];
+    // A cluster name is typed twice in ODK; on an independent land it is left over and says nothing.
+    const plain = (value: unknown) => text(value).replace(/\s+/g, ' ').toLowerCase();
+    return land.cluster_status !== 'CLUSTERED' || plain(held) === plain(land.cluster_name);
+}
+
+// Whether an incident says something no Sowing row says (any more).
 export function isStale(incident: Row, lands: SowingLand[], columns: Column[]): boolean {
     const keys = Object.entries(sowingColumns(columns)) as [SowingValue, string][];
     if (!landOf(incident[sowingColumns(columns).land ?? ''])) return false; // the Land ID itself is required
-    return !lands.some((land) => keys.every(([name, key]) => {
-        const held = comparable(name, incident[key]);
-        return !held || held === comparable(name, land[name]);
-    }));
+    return !lands.some((land) => keys.every(([name, key]) => agrees(name, incident[key], land)));
 }
 
 const once = (names: string[]) => names.filter((name, index) => names.findIndex((other) => landOf(other) === landOf(name)) === index);
@@ -128,10 +144,12 @@ function markedTables(node: unknown): Row[] {
     return (node as Row)[SOWING_REGISTER] ? [node as Row] : Object.values(node).flatMap(markedTables);
 }
 
-// At Submit: the lands that need an incident and have none, in the forms that ask for incidents.
+// At Submit, in the forms that ask for incidents: the lands that need an incident and have none, and the
+// lands of incidents that do not agree with the Sowing rows.
 // Of a section the form does not hold yet, the saved rows count.
-export function incidentStop(sections: unknown, open: Row, saved: Row = {}): string[] {
+export function incidentStop(sections: unknown, open: Row, saved: Row = {}): Pick<IncidentReport, 'missing' | 'stale'> {
     const values = { ...saved, ...open };
-    return markedTables(sections).flatMap((table) =>
-        incidentReport(rowsIn(values, text(table[SOWING_REGISTER])), rowsIn(values, registerOf(table)), table['widget-data-columns'] ?? []).missing);
+    const reports = markedTables(sections).map((table) =>
+        incidentReport(rowsIn(values, text(table[SOWING_REGISTER])), rowsIn(values, registerOf(table)), table['widget-data-columns'] ?? []));
+    return { missing: reports.flatMap((report) => report.missing), stale: reports.flatMap((report) => report.stale) };
 }

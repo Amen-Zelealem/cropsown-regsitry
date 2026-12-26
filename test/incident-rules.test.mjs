@@ -100,14 +100,58 @@ test('what ODK, a file or iFarm leaves empty is no contradiction', () => {
   assert.equal(isStale({ land_id: null }, lands, columns), false);
 });
 
+test('Submit names the incidents that do not agree with the Sowing rows', () => {
+  const ask = (sowing, incidents) => incidentStop([section], form(sowing, incidents)).stale;
+  const yes = { ...independent, has_pest_disease: true };
+  assert.deepEqual(ask([yes], [incident]), []);
+  assert.deepEqual(ask([{ ...yes, commodity: 'CROP_COMMODITY_MAIZE' }], [incident]), ['LAND-1']); // another crop
+  assert.deepEqual(ask([{ ...yes, commodity: 'CROP_COMMODITY_MAIZE' }], [{ ...incident, edit_action: 'DELETE' }]), []);
+  assert.deepEqual(ask([{ ...clustered, cluster_land_id: 'LAND-1' }], [incident]), ['LAND-1']); // another cluster status
+  const north = { land_id: 'CL-9', cluster_status: 'CLUSTERED', cluster_name: 'North cluster', commodity: null };
+  assert.deepEqual(ask([clustered], [north]), []);
+  assert.deepEqual(ask([{ ...clustered, cluster_name: 'South cluster' }], [north]), ['CL-9']); // another cluster name
+  assert.deepEqual(ask([{ ...yes, edit_action: 'DELETE' }], [incident]), ['LAND-1']); // row taken out
+  assert.deepEqual(ask([], [incident]), ['LAND-1']);
+  // the saved rows count until the form holds them
+  assert.deepEqual(incidentStop([section], {}, form([{ ...yes, commodity: 'MAIZE' }], [incident])).stale, ['LAND-1']);
+  assert.deepEqual(incidentStop([section], form([yes]), form([{ ...yes, commodity: 'MAIZE' }], [incident])).stale, []);
+});
+
+test('an incident that says the same in other words, or less, is not stopped', () => {
+  const both = { ...independent, cluster_status: ['CLUSTERED', 'INDEPENDENT'], cluster_land_id: 'CL-9', cluster_name: 'North cluster' };
+  const land9 = { land_id: 'CL-9', cluster_status: 'CLUSTERED', cluster_name: 'North cluster' };
+  for (const [sowing, row] of [
+    [independent, { ...incident, cluster_status: '', cluster_name: '', commodity: '' }], // empty text is null
+    [{ ...independent, cluster_name: '' }, { ...incident, land_id: ' land-1 ' }],
+    [independent, { ...incident, commodity: 'teff' }],
+    [{ ...independent, commodity: 'teff' }, { ...incident, commodity: 'CROP_TEFF' }],
+    [independent, { ...incident, cluster_status: 'cluster_status_independent' }],
+    [independent, { ...incident, cluster_name: 'left over from another choice' }],
+    [clustered, land9],
+    [clustered, { ...land9, commodity: '' }],
+    [clustered, { ...land9, commodity: 'CROP_TEFF' }], // Sowing asks no crop for clustered land
+    [both, { ...land9, commodity: 'CROP_MAIZE' }],
+    [clustered, { ...land9, cluster_name: ' north  Cluster' }], // typed twice in ODK
+    [{ ...clustered, cluster_name: null }, { ...land9, cluster_name: '' }],
+    [{ ...clustered, cluster_status: 'CLUSTER' }, land9], // the older words
+    [clustered, { ...land9, cluster_status: 'CLUSTER' }],
+    [{ ...clustered, cluster_status: ['CLUSTER_STATUS_CLUSTERED'] }, land9],
+    [{ ...independent, cluster_status: 'NON_CLUSTER' }, incident],
+    [{ ...clustered, cluster_land_id: null, land_id: 'CL-9' }, land9],
+  ]) assert.deepEqual(incidentStop([section], form([sowing], [row])).stale, [], JSON.stringify([sowing, row]));
+  // a crop the clustered row came with is compared
+  assert.deepEqual(incidentStop([section], form([{ ...clustered, commodity: 'CROP_TEFF' }], [{ ...land9, commodity: 'CROP_MAIZE' }])).stale, ['CL-9']);
+});
+
 test('Submit stops only in a form that asks for incidents', () => {
+  const missing = (...args) => incidentStop(...args).missing;
   const yes = [{ ...independent, has_pest_disease: true }];
-  assert.deepEqual(incidentStop([{ section_ui_schema: section }], form(yes)), ['LAND-1']);
-  assert.deepEqual(incidentStop([{ section_ui_schema: section }], form(yes, [incident])), []);
-  assert.deepEqual(incidentStop([{ section_ui_schema: section }], form(yes, [{ ...incident, edit_action: 'DELETE' }])), ['LAND-1']);
-  assert.deepEqual(incidentStop([{ section_ui_schema: section }], form([independent])), []);
-  assert.deepEqual(incidentStop([{ section_ui_schema: { panels: [] } }], form(yes)), []);
-  assert.deepEqual(incidentStop(null, {}), []);
+  assert.deepEqual(missing([{ section_ui_schema: section }], form(yes)), ['LAND-1']);
+  assert.deepEqual(missing([{ section_ui_schema: section }], form(yes, [incident])), []);
+  assert.deepEqual(missing([{ section_ui_schema: section }], form(yes, [{ ...incident, edit_action: 'DELETE' }])), ['LAND-1']);
+  assert.deepEqual(missing([{ section_ui_schema: section }], form([independent])), []);
+  assert.deepEqual(missing([{ section_ui_schema: { panels: [] } }], form(yes)), []);
+  assert.deepEqual(missing(null, {}), []);
 });
 
 test('type, date, severity and damage are checked in the row window, not in the form', () => {
@@ -127,7 +171,7 @@ test('type, date, severity and damage are checked in the row window, not in the 
 
 test('a reopened draft: its saved rows count until the form holds them, then what the form holds', () => {
   const yes = form([{ ...independent, has_pest_disease: true }]);
-  const ask = (open, saved) => incidentStop([section], open, saved);
+  const ask = (open, saved) => incidentStop([section], open, saved).missing;
   assert.deepEqual(ask({}, yes), ['LAND-1']);
   assert.deepEqual(ask({}, { ...yes, [INCIDENTS]: { records: [incident] } }), []);
   assert.deepEqual(ask(form([independent]), yes), []); // changed to No since
