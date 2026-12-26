@@ -17,6 +17,11 @@ Image names follow [`ci/image_names.py`](../ci/image_names.py). Farmer, Livestoc
 On install and on every upgrade, the post-install hooks replay the seed (`meta_data/`, `awe_meta_data/`) and run the
 sanity smoke tests (`test/sanity`). The seed is written to be replayed: every INSERT has ON CONFLICT.
 
+On a first install against an empty database, with both API autoscalers off, set `registry.staffApi.replicaCount` to `1`
+and `registry.partnerApi.replicaCount` to `0` (or vice versa): both APIs run the startup migrations, and simultaneous
+table creation can fail. Scale the second API up as soon as the first is ready, while the install is still running: the
+`db-seed` hook waits for both APIs, so the install cannot finish with one at zero.
+
 ## Environments
 
 | | Dev (New Dev) | Staging | Production |
