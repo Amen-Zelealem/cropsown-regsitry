@@ -26,6 +26,7 @@ export function useLandPlace(sections: any[], loaded: Record<string, any> | unde
     const steps = useMemo(() => (target ? sections.filter((section) => section !== target) : sections), [sections, target]);
     const rows = useRef<Record<string, any[]>>({}); // by section: its rows since its first save here
     const saved = useRef<Record<string, any> | undefined>(undefined); // the place since its first save here
+    const queue = useRef<Promise<unknown>>(Promise.resolve()); // one row+place save at a time
 
     // The first save of a new form makes the draft, and only the save function of the next render knows it.
     // With the one from the click the place would start a second draft.
@@ -45,22 +46,28 @@ export function useLandPlace(sections: any[], loaded: Record<string, any> | unde
         const register = registerOf(sections.find((section) => section?.['section-id'] === id), 'dialog-table');
         return rows.current[id] ?? (register && loaded?.[register]?.records) ?? [];
     };
-    const saveBoth = async (changes: SectionChanges) => {
+    const saveBoth = (changes: SectionChanges) => {
         const id = String(changes.section_id);
-        if (!sources.includes(id)) {
-            await save(changes);
-            return;
-        }
+        if (!sources.includes(id)) return save(changes);
         const now = rowsLeft((changes.records ?? []) as any[]);
-        const before = saved.current ?? loaded?.[registerOf(target, 'geo-hierarchy') ?? ''];
-        // Asked while the rows are saved; it does not fail.
-        const asked = landLocation(sources.flatMap((source) => (source === id ? now : rowsOf(source))), before, post);
-        await save(changes);
-        rows.current[id] = now;
-        const place = await asked;
-        await nextRender();
-        await latest.current({ section_id: target['section-id'], records: [place] } as unknown as SectionChanges);
-        saved.current = place;
+        const run = queue.current.then(async () => {
+            const before = saved.current ?? loaded?.[registerOf(target, 'geo-hierarchy') ?? ''];
+            // Asked while the rows are saved; it does not fail.
+            const asked = landLocation(sources.flatMap((source) => (source === id ? now : rowsOf(source))), before, post);
+            try {
+                await latest.current(changes);
+            } catch (error) {
+                asked.catch(() => {});
+                throw error;
+            }
+            rows.current[id] = now;
+            const place = await asked;
+            await nextRender();
+            await latest.current({ section_id: target['section-id'], records: [place] } as unknown as SectionChanges);
+            saved.current = place;
+        });
+        queue.current = run.catch(() => {});
+        return run;
     };
     return { save: saveBoth, steps };
 }

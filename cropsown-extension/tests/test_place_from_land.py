@@ -39,3 +39,22 @@ def test_the_register_accepts_the_place_when_the_intake_is_approved():
         record = stored(sent(*codes))
         schema = G2PRegisterSchemaCropSown.model_validate(record)
         assert schema.geo_code_hierarchy_json == record["geo_code_hierarchy_json"]
+
+
+def test_unmatched_kebele_name_is_kept_with_kebele_null_and_accepted_by_schema():
+    partial = {**sent("R1", "Z1", "W1"), "kebele": None, "kebele_name": "Bensa 01"}
+    record = stored(partial)
+    assert [record[level] for level in LEVELS] == ["R1", "Z1", "W1", None]
+    assert [record[f"{level}_name"] for level in LEVELS] == ["Name R1", "Name Z1", "Name W1", "Bensa 01"]
+    schema = G2PRegisterSchemaCropSown.model_validate(record)
+    assert schema.kebele is None
+    assert schema.kebele_name == "Bensa 01"
+
+    name_only = {**sent(), "kebele": None, "kebele_name": "Gorbi Arba"}
+    record_only = stored(name_only)
+    assert record_only["geo_code_hierarchy_json"] is None
+    assert record_only["kebele"] is None
+    assert record_only["kebele_name"] == "Gorbi Arba"
+    schema_only = G2PRegisterSchemaCropSown.model_validate(record_only)
+    assert schema_only.kebele is None
+    assert schema_only.kebele_name == "Gorbi Arba"
