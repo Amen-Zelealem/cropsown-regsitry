@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
 import test from 'node:test';
 import {
   answerCells,
@@ -24,6 +25,7 @@ import {
   mayFill,
   openPrefix,
   overlooked,
+  plain,
   readFills,
   recordsOn,
   rowOf,
@@ -33,8 +35,11 @@ import {
   whoAsks,
   wordOf,
 } from '../ui/staff-ui/overrides/src/oan/widgets/rowRules.ts';
-import { fieldWrite, onIdChange } from '../ui/staff-ui/overrides/src/oan/widgets/lookups.ts';
 import { overLimitMessage } from '../ui/staff-ui/overrides/src/oan/widgets/rowLimit.ts';
+
+// The app's build adds the extension; Node does not.
+registerHooks({ resolve: (name, context, next) => next(name === './rowRules' ? `${name}.ts` : name, context) });
+const { fieldWrite, onIdChange } = await import('../ui/staff-ui/overrides/src/oan/widgets/lookups.ts');
 
 const col = (key, more = {}) => ({ 'column-key': key, ...more });
 const fill = (key, mark, more = {}) => col(key, { 'oan-fill': mark, ...more });
@@ -431,4 +436,37 @@ test('a land without area and soil: empty cells, and no limit from the area', ()
   const limited = { 'widget-id': 't-dlg-1-planned_area', 'column-key': 'planned_area', 'oan-max-column': 'land_area' };
   assert.equal(overLimitMessage(limited, 5, cells.land_area), null);
   assert.ok(overLimitMessage(limited, 5, 1.5));
+});
+
+// --- the digits the database adds to a decimal ---------------------------------------------
+
+const NOISY = '10.1300000000000007815970093361102044582366943359375';
+
+test('only the digits past what a float holds go; real decimals, codes and whole numbers stay', () => {
+  assert.equal(plain(NOISY), '10.13');
+  assert.equal(plain('0.289999999999999980015985556747182272374629974365234375'), '0.29');
+  assert.equal(plain('-0.289999999999999980015985556747182272374629974365234375'), '-0.29');
+  assert.equal(plain(0.1 + 0.2), 0.3);
+  for (const value of ['0.125', 0.125, '1.50', '2', 10.13, '0.33333333', '1000000000000001', 'ET01.0203', 'LAND-1', '', null, undefined, true]) assert.equal(plain(value), value);
+  assert.equal(plain('0.000000100000000000000004'), '0.000000100000000000000004', 'never 1e-7');
+});
+
+test('an area reads 10.13 in the list of lands and of crops, and is written so', () => {
+  const words = { landId: 'Land ID', noLandId: 'No Land ID', unit: 'ha', name: (code) => code };
+  const land = { land_id: 'LAND-1', land_area: NOISY };
+  assert.equal(landLabel(land, words), 'Land ID LAND-1 · 10.13 ha');
+  assert.equal(landLabel({ ...land, land_area: '0.125' }, words), 'Land ID LAND-1 · 0.125 ha');
+  const part = { prefix: '', landId: 'land_id', land: ['land_area'], earlier: ['total_area'] };
+  assert.equal(landCells(land, part).land_area, '10.13');
+  const row = { ...land, total_area: NOISY, area_sown: NOISY, commodity: 'TEFF', sowing_date: '2025-06-01' };
+  assert.equal(earlierLandCells(row, part).land_area, '10.13');
+  assert.equal(earlierCells({ row }, part).total_area, '10.13');
+  const item = { landKey: 'id:LAND-1', crop: 'TEFF', row };
+  assert.equal(cropLabel(item, [item, { ...item }], words), 'TEFF · 10.13 ha · 2025-06-01');
+});
+
+test('a saved row, which the database gives back with the digits, is still known as filled', () => {
+  const fill = { source: 'land', key: 'land-1', cells: { land_id: 'LAND-1', land_area: 10.13 } };
+  assert.equal(heldFill([fill], { land_id: 'LAND-1', land_area: NOISY }), fill);
+  assert.equal(landKey({ kebele: 'K', latitude: '9.0299999999999993605115378159098327159881591796875' }), landKey({ kebele: 'K', latitude: 9.03 }));
 });

@@ -226,7 +226,7 @@
       "path": "gps_coordinate",
       "mechanism": "retired_field",
       "replaced_by": "latitude",
-      "reason": "The plot position is taken from the Map location (Latitude and Longitude) instead of a typed GPS coordinate; the database column stays"
+      "reason": "The plot position is kept in Latitude and Longitude, filled with the land, instead of a typed GPS coordinate; the database column stays"
     },
     {
       "from_section": "cropsown_planning_details_section_01",

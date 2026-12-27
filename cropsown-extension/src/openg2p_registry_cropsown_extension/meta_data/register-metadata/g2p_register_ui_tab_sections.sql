@@ -18,6 +18,7 @@ INSERT INTO "public"."g2p_register_ui_tab_sections" ("tab_section_id","register_
 ('7651fa6b-a6c2-5259-ba56-5fc079ff8bf1','6b06a95a-9a6c-5a33-a33d-c1625716c59c','cropsown_enumeration_tab','cropsown_cultivation_enumeration_section_01',30),
 ('27fb300a-24dc-599c-8678-afaa8a00a6e3','6b06a95a-9a6c-5a33-a33d-c1625716c59c','cropsown_enumeration_tab','cropsown_cultivation_cluster_enumeration_section_01',40),
 ('b34b1358-dba0-526f-8450-36b2ddd57825','6b06a95a-9a6c-5a33-a33d-c1625716c59c','cropsown_enumeration_tab','cropsown_sowing_enumeration_section_01',50),
+('b7a8b591-7822-5a29-9135-d49b5a08a5e5','6b06a95a-9a6c-5a33-a33d-c1625716c59c','cropsown_enumeration_tab','cropsown_infestation_enumeration_section_01',55),
 ('58342f1e-8b6a-5131-a5d0-2c680423dd37','6b06a95a-9a6c-5a33-a33d-c1625716c59c','cropsown_enumeration_tab','cropsown_harvest_enumeration_section_01',60),
 ('2ad4eefa-2e60-5c23-8944-278a38ac9a0b','fa120001-0000-4000-8000-000000000001','cropsown_farmer_tab','cropsown_farmer_record_header',5),
 ('fa120003-0000-4000-8000-000000000003','fa120001-0000-4000-8000-000000000001','cropsown_farmer_tab','cropsown_farmer_identity_section_01',10),

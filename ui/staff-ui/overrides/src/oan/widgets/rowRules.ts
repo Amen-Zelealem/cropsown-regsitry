@@ -22,7 +22,17 @@ type Row = Record<string, any>;
 type Column = Record<string, any>;
 export type Cells = Record<string, unknown>;
 
-const text = (value: unknown) => (value === null || value === undefined ? '' : String(value).trim());
+// The database keeps 10.13 as 10.1300000000000007815970093361102044582366943359375 (the driver writes the
+// float digit by digit). Only such digits go, past the 15 a float holds; 0.125 stays 0.125.
+export function plain(value: unknown): unknown {
+    const raw = String(value ?? '').trim();
+    if (!/^-?\d+\.\d+$/.test(raw) || raw.replace(/\D/g, '').length < 16) return value;
+    const clean = Number(Number(raw).toPrecision(15));
+    if (typeof value === 'number') return clean;
+    return String(clean).includes('e') ? value : String(clean);
+}
+
+const text = (value: unknown) => (value === null || value === undefined ? '' : String(plain(value)).trim());
 const same = (a: unknown, b: unknown) => text(a) === text(b);
 const filled = (value: unknown) => text(value) !== '';
 export const isNo = (value: unknown) => value === false || ['false', 'no'].includes(text(value).toLowerCase());
@@ -137,7 +147,7 @@ export function landLabel(land: Row, words: Words, place = ''): string {
     ].filter(Boolean).join(' · ');
 }
 
-const orNull = (value: unknown) => (filled(value) ? value : null);
+const orNull = (value: unknown) => (filled(value) ? plain(value) : null);
 
 // The cells a land of the Farmer Registry sets. Every land column is written, an unknown one empty.
 export function landCells(land: Land, part: Part): Cells {
@@ -220,7 +230,7 @@ export function earlierCells(item: Earlier, part: Part): Cells {
     if (part.crop) cells[part.crop] = item.row.commodity;
     for (const column of part.earlier) {
         const value = item.row[column] ?? item.row[baseName(column, part)];
-        if (filled(value)) cells[column] = value;
+        if (filled(value)) cells[column] = plain(value);
     }
     return cells;
 }

@@ -63,11 +63,14 @@ async def convert_text_to_list(model, column: str) -> bool:
     create_migrate() never alters an existing column, so a table made while the field
     held one code (or a comma-separated list) keeps text, and the API then writes a list
     to a text column. Every stored value becomes a list of codes; a blank becomes NULL.
-    Idempotent: only a text column is touched. No reporting view reads these columns; a
-    view that did would have to be dropped first.
+    Idempotent: only a text column is touched. The transaction lock serializes both APIs.
+    No reporting view reads these columns; a view that did would have to be dropped first.
     """
     table = model.__table__.name
     async with dbengine.get().begin() as conn:
+        # Staff and partner startup share this conversion step.
+        await conn.execute(text("SELECT pg_advisory_xact_lock(hashtext(:key))"),
+                           {"key": "cropsown.convert_text_to_list"})
         data_type = (await conn.execute(text(
             "SELECT data_type FROM information_schema.columns "
             "WHERE table_schema = current_schema() AND table_name = :name AND column_name = :column"),

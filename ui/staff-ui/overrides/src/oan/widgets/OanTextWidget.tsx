@@ -12,7 +12,8 @@
  *   The actual date, growth duration and crop area are left to the user.
  *
  * In a crop row that fills itself (RowFill.tsx) the Land ID marked "oan-land-picker" is picked from a
- * list, and the filled cells are grey. Every text field without a mark renders exactly as before.
+ * list, and the filled cells are grey; so is an infestation incident's, from the Sowing rows (IncidentTable.tsx).
+ * Every text field without a mark renders exactly as before.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector, useStore } from 'react-redux';
@@ -43,6 +44,7 @@ import {
     type IdKind,
     type Labels,
 } from './lookups';
+import { SowingCell, useFromSowing } from './IncidentTable';
 import { GreyField, LandPicker, Note } from './RowFields';
 import { useOtherFarmer, useRow, useSay } from './RowFill';
 import { LAND_PICKER } from './rowRules';
@@ -271,6 +273,8 @@ function IdentifierField({ config }: { config: Config }) {
 
 export function OanTextWidget({ config }: { config: Config }) {
     const row = useRow(config);
+    const fromSowing = useFromSowing(config);
+    if (fromSowing) return <SowingCell config={config} />;
     if (config?.[FARMER_LOOKUP]) return <IdentifierField config={config} />;
     const land = config[LAND_PICKER] && row?.parts.find((part) => part.part.landId === config['column-key']);
     if (land) return <LandPicker config={config} part={land} />;

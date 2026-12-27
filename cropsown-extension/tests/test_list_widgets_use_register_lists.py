@@ -48,7 +48,8 @@ INFESTATION_CLUSTER_CODES = {"CLUSTERED", "INDEPENDENT"}
 def test_infestation_cluster_status_rules_use_list_value_codes():
     text = str(sections()["cropsown_infestation_details_section_01"])
     values = set(re.findall(r"'field': 'cluster_status', 'value': '([^']*)'", text))
-    assert values == INFESTATION_CLUSTER_CODES
+    # Only the cluster name depends on it: the crop shows for clustered land too (rows from files have one).
+    assert values == {"CLUSTERED"} < INFESTATION_CLUSTER_CODES
 
 
 def test_odk_infestation_cluster_map_emits_list_value_codes():

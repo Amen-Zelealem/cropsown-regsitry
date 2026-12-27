@@ -75,7 +75,7 @@ export function NoteButton({ onClick, children }: { onClick: () => void; childre
 
 // The words of a land or crop; its codes are named by the list of the given cell, or by the Master
 // Data list named when the row has no such cell.
-function useWords(cell: string, missing?: string): Words {
+export function useWords(cell: string, missing?: string): Words {
     const say = useSay();
     const { dataSourceRequestHandler: request } = useWidgetContext() as { dataSourceRequestHandler?: Handler };
     const own = useSelector((state: WidgetRootState) => state.widget.dataSources[cell]) as { value: unknown; label: string }[] | undefined;
@@ -121,12 +121,12 @@ function usePlaces(lands: Record<string, any>[]): (land: Record<string, any>) =>
 
 type Choice = { value: string; label: string; disabled?: boolean };
 // The row window's Save leaves its message for an empty required cell; it goes once something is chosen.
-function SaveError({ config, value }: { config: Config; value: string }) {
+export function SaveError({ config, value }: { config: Config; value: string }) {
     const errors = useSelector((state: WidgetRootState) => state.widget.errors[String(config['widget-id'])]);
     return !value && errors?.length ? <Note alert>{errors[0]}</Note> : null;
 }
 
-function Choices({ config, value, choices, prompt, onPick }: { config: Config; value: string; choices: Choice[]; prompt: string; onPick: (value: string) => void }) {
+export function Choices({ config, value, choices, prompt, onPick }: { config: Config; value: string; choices: Choice[]; prompt: string; onPick: (value: string) => void }) {
     return (
         <select
             id={String(config['widget-id'])}

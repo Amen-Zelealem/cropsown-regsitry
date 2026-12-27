@@ -91,6 +91,12 @@ The seven overrides below compensate for gaps in the pinned OpenG2P platform sta
    - **Change vs. `29d2a23`:** Registers `multi-select` as a pass-through around `MultiSelectWidget`. Upstream portals the list to `document.body` with fixed coordinates taken when it opens, recomputes them only on a window resize, and closes only on an outside mousedown or a scroll outside the list. The wrapper sends a `scroll` event from the field when the value changes, which closes the list, and while the list is open it checks the field's place each frame and sends a window `resize` when the field has moved.
    - **Upstream change to delete it:** In `MultiSelectWidget`, close the list after a toggle (or make it configurable) and place it again when its trigger moves (`ResizeObserver` or anchored positioning).
 
+8. **Infestation incidents that belong to a Sowing row**
+   - **Why it exists:** A table cannot offer the rows of another section, and the intake form keeps its values in a store of its own, so nothing checks one section against another at Submit.
+   - **Files:** `ui/staff-ui/overrides/src/oan/widgets/`: `incidentRules.ts` (the rules and the marks), `IncidentTable.tsx`, `useIncidentStop.ts`, `register.ts`; `overrides/src/features/intake-form/components/IntakeFormSections.tsx`, the platform's component that holds the Submit of the new form and of a reopened draft (test: `test/incident-rules.test.mjs`).
+   - **Change vs. `29d2a23`:** A table with `oan-sowing-register` offers the lands of that register's rows; columns with `oan-sowing` take their value from the picked one. `oan-row-validation` on a column adds checks to the row window only: `widget-data-validation` is checked again at Submit for every row, which would hold drafts from ODK, files and iFarm. Submit stops, on both pages, while a land with Pest / Disease Occurrence Yes has no incident or an incident names a land, crop or cluster no Sowing row has. What either side leaves empty is no contradiction. The server does not check these rules.
+   - **Upstream change to delete it:** Options from another section's rows, checks across sections at Submit, and checks for typed rows only.
+
 ## Lands from the Farmer Registry
 
 `overrides/src/app/api/farmer-registry/lands/route.ts` adds `POST /api/farmer-registry/lands` with

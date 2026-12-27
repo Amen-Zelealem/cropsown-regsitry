@@ -13,11 +13,13 @@
  * parent cell's id. Every other select, and the table grid, are unchanged.
  *
  * In a crop row that fills itself (RowFill.tsx) it also shows the filled cells grey, the crops of the
- * earlier record, and the notes of the question, the crop and the variety.
+ * earlier record, and the notes of the question, the crop and the variety. What an infestation incident
+ * takes from its Sowing row is grey as well (IncidentTable.tsx).
  */
 import { useEffect, useMemo, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { SelectWidget, setValues, type WidgetRootState } from '@openg2p/registry-widgets';
+import { SowingCell, useFromSowing } from './IncidentTable';
 import { EarlierCrop, EarlierNote, Field, GreyField, Note, OverlookedNote } from './RowFields';
 import { useRow, useSay } from './RowFill';
 import { LEVEL_VALUES } from './farmRows';
@@ -47,6 +49,7 @@ export function CascadingSelectWidget({ config: given }: { config: Config }) {
     const config = useCropFilter(given);
     const say = useSay();
     const row = useRow(config);
+    const fromSowing = useFromSowing(config);
     const grey = !!row?.isGrey(config);
     // Crop year and Production season: changing them after rows were added asks first.
     const guard = useRowsGuard(config);
@@ -92,6 +95,7 @@ export function CascadingSelectWidget({ config: given }: { config: Config }) {
     // A Variety column marked "oan-variety-of" lists the varieties of the row's crop.
     const { config: effective, none: noVariety } = useVarietyFilter(located);
 
+    if (fromSowing) return <SowingCell config={effective} />;
     const select = <SelectWidget config={effective as never} />;
     if (row) {
         const column = String(config['column-key'] ?? '');

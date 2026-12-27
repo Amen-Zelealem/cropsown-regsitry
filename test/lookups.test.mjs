@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { registerHooks } from 'node:module';
 import test from 'node:test';
-import {
+
+// The app's build adds the extension; Node does not.
+registerHooks({ resolve: (name, context, next) => next(name === './rowRules' ? `${name}.ts` : name, context) });
+const {
   CROP_SOWN_REGISTER,
   FARMER_REGISTER,
   PLANNING_REGISTER,
@@ -21,8 +25,9 @@ import {
   rowPrefix,
   rowsOf,
   sameSeason,
-} from '../ui/staff-ui/overrides/src/oan/widgets/lookups.ts';
-import { farmerPlans, findFarmer } from '../ui/staff-ui/overrides/src/oan/widgets/lookups.ts';
+  farmerPlans,
+  findFarmer,
+} = await import('../ui/staff-ui/overrides/src/oan/widgets/lookups.ts');
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -369,4 +374,11 @@ test('the widget decides from the values, with no memory in the browser', () => 
   assert.doesNotMatch(widget, /sessionStorage|location\.pathname/);
   assert.match(widget, /onIdChange\(mark\.kind, last\.current, value,[\s\S]*?if \(step\.empty\) writeOther\(''\)/);
   assert.match(widget, /last\.current = lastId\(mark\.kind, last\.current/);
+});
+
+test("a plan's area is shown and filled without the digits the database adds", () => {
+  const plan = { land_id: 'LAND-1', planned_area: '10.1300000000000007815970093361102044582366943359375' };
+  assert.equal(planLabel(plan), 'Land LAND-1 · 10.13 hectares');
+  assert.equal(planLabel({ land_id: 'LAND-1', planned_area: '0.125' }), 'Land LAND-1 · 0.125 hectares');
+  assert.deepEqual(planCells(plan, '', ['planned_area']), { planned_area: '10.13' });
 });

@@ -1,8 +1,7 @@
-"""Crop planning rows take their position from a map instead of a typed GPS coordinate.
+"""The land and the crop of a Crop planning row have a Latitude and Longitude instead of a typed GPS coordinate.
 
-The Planning table has, in place of a GPS coordinate column, with Map location,
-Latitude and Longitude; the map fills the row's Latitude, Longitude, Region, Zone and
-Woreda (GeoPointWidget table-row mode). gps_coordinate stays in the database.
+The land's come with the land from the Farmer Registry or an earlier record, without a map. The crop's are filled by
+the Crop location map (GeoPointWidget table-row mode). gps_coordinate stays in the database.
 """
 import json
 from pathlib import Path
@@ -13,18 +12,28 @@ PACKAGE = ROOT / "cropsown-extension/src/openg2p_registry_cropsown_extension"
 WIDGETS = ROOT / "ui/staff-ui/overrides/src/oan/widgets"
 
 
-def test_the_planning_table_takes_its_position_from_the_map():
+def test_the_planning_table_has_a_map_for_the_crop_only():
     columns = {w["column-key"]: w for w in widgets(sections()["cropsown_planning_details_section_01"])
                if "column-key" in w}
     assert "gps_coordinate" not in columns
-    for key in ("map_location", "latitude", "longitude", "crop_latitude", "crop_longitude"):
+    for key in ("crop_map_location", "latitude", "longitude", "crop_latitude", "crop_longitude"):
         assert key in columns, key
-    assert columns["map_location"]["widget"] == "oan-geo-point"
-    # the map fills them; they are never typed into
+    # they come with the land or from the map; they are never typed into
     for key in ("latitude", "longitude", "crop_latitude", "crop_longitude"):
         assert columns[key]["widget-readonly"] is True, key
     for other in ("cropsown_cluster_details_section_01", "cropsown_cultivation_cluster_details_section_01"):
         assert "oan-row-paths" not in str(sections()[other]), other
+
+
+def test_the_land_of_a_row_has_no_map_but_keeps_its_filled_latitude_and_longitude():
+    for stage in ("planning", "cultivation", "sowing", "harvest"):
+        table, = [w for w in widgets(sections()[f"cropsown_{stage}_details_section_01"])
+                  if w.get("widget") == "dialog-table"]
+        columns = {column["column-key"]: column for column in table["widget-data-columns"]}
+        maps = [key for key, column in columns.items() if column["widget"] == "oan-geo-point"]
+        assert maps == (["crop_map_location"] if stage in ("planning", "cultivation") else []), stage
+        for key in ("latitude", "longitude"):
+            assert (columns[key]["oan-fill"], columns[key]["widget-readonly"]) == ("land", True), (stage, key)
 
 
 def test_the_planning_model_keeps_gps_and_adds_latitude_and_longitude():
@@ -83,7 +92,7 @@ def test_submissions_open_in_list_view():
 def test_every_map_takes_any_place_on_earth():
     """The department's check: latitude -12.3456789, longitude -123.4567891 is kept (not an Ethiopia-only map)."""
     maps = [w for schema in sections().values() for w in widgets(schema) if w.get("widget") == "oan-geo-point"]
-    assert len(maps) == 7
+    assert len(maps) == 3
     for found in maps:
         south, west = found["widget-data-format"]["bounds"][0]
         north, east = found["widget-data-format"]["bounds"][1]

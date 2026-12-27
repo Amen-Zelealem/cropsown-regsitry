@@ -7,6 +7,8 @@
 // Crop yet is not found here; they are fetched from the Farmer Registry after Submit, as before.
 // OanTextWidget.tsx shows them; the requests are at the end of this file.
 
+import { plain } from './rowRules';
+
 export const FARMER_REGISTER = 'fa120001-0000-4000-8000-000000000001';
 export const CROP_SOWN_REGISTER = '6b06a95a-9a6c-5a33-a33d-c1625716c59c';
 export const PLANNING_REGISTER = '0c0343ca-bac1-5c41-ae5d-72476fa21033';
@@ -17,7 +19,7 @@ export const PLAN_PICK = 'oan-plan-pick';
 type Row = Record<string, any>;
 export type IdKind = 'farmer_id' | 'fayda_fan_id';
 
-const text = (value: unknown) => (value === null || value === undefined ? '' : String(value).trim());
+const text = (value: unknown) => (value === null || value === undefined ? '' : String(plain(value)).trim());
 
 // The identifier as stored: Farmer ID without spaces, FAN as its 16 digits.
 export function normalizeId(kind: IdKind, value: unknown): string {
@@ -164,7 +166,7 @@ export function planCells(plan: Row, prefix: string, columns: string[]): Record<
     const cells: Record<string, unknown> = {};
     for (const column of columns) {
         const value = plan[column];
-        if (value !== undefined && value !== null && text(value) !== '') cells[`${prefix}${column}`] = value;
+        if (value !== undefined && value !== null && text(value) !== '') cells[`${prefix}${column}`] = plain(value);
     }
     return cells;
 }
