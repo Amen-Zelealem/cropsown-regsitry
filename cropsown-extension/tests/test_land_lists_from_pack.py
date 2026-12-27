@@ -1,32 +1,21 @@
 """Ownership type, Land preparation method and Cultivation type read the ETH-OAN pack's
 LAND_OWNERSHIP_TYPE, LAND_PREPARATION_METHOD and FARM_MACHINERY lists, on the web form
-(zz-oan/96a_land_lists_from_pack.sql) and in the ODK forms (build_mds_forms.py)."""
+and in the ODK forms (build_mds_forms.py)."""
 import importlib.util
 import json
 from pathlib import Path
+from seed_rows import sections, widgets
 
 REPO = Path(__file__).resolve().parents[2]
-ZZ_OAN = REPO / "cropsown-extension/src/openg2p_registry_cropsown_extension/meta_data/zz-oan"
-OVERLAY = ZZ_OAN / "96a_land_lists_from_pack.sql"
 NEW_LISTS = {"OWNERSHIP_TYPE": "LAND_OWNERSHIP_TYPE", "LAND_PREP_METHOD": "LAND_PREPARATION_METHOD",
              "MACHINERY": "FARM_MACHINERY"}
 
 
-def test_the_overlay_moves_each_old_list_to_its_new_one_and_guards_the_result():
-    sql = OVERLAY.read_text(encoding="utf-8")
-    assert "WHEN 'OWNERSHIP_TYPE' THEN 'LAND_OWNERSHIP_TYPE'" in sql
-    assert "WHEN 'LAND_PREP_METHOD' THEN 'LAND_PREPARATION_METHOD'" in sql
-    assert "ELSE 'FARM_MACHINERY' END" in sql  # the third old list, MACHINERY
-    assert "IN ('OWNERSHIP_TYPE', 'LAND_PREP_METHOD', 'MACHINERY')" in sql
-    assert "RAISE EXCEPTION 'Crop Sown dropdowns still on an old land list" in sql
-
-
-def test_the_overlay_runs_before_the_land_rows_copy_the_ownership_dropdown():
-    names = sorted(p.name for p in ZZ_OAN.glob("*.sql"))
-    assert names.index("89_master_data_dropdowns.sql") < names.index(OVERLAY.name)
-    for copier in ("97f_cultivation_land_details.sql", "97g_sowing_harvest_land_rows.sql"):
-        assert names.index(OVERLAY.name) < names.index(copier), copier
-    assert names[-1] == "98_ethiopian_dates.sql"
+def test_the_seeded_dropdowns_read_the_new_lists():
+    read = {(w.get("widget-data-source") or {}).get("params", {}).get("attribute_id")
+            for schema in sections().values() for w in widgets(schema)}
+    assert not read & set(NEW_LISTS), read & set(NEW_LISTS)
+    assert set(NEW_LISTS.values()) <= read
 
 
 def _builder():

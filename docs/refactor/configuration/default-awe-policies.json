@@ -28,15 +28,6 @@
             },
             "kind": "approver",
             "required": false
-          },
-          {
-            "rule_type": "role",
-            "rule_value": {
-              "role": "Data Validator",
-              "client": "cropsown-registry-staff-portal"
-            },
-            "kind": "approver",
-            "required": false
           }
         ],
         "mode_value": 1
@@ -59,15 +50,6 @@
             "rule_type": "user",
             "rule_value": {
               "user_id": "admin"
-            },
-            "kind": "approver",
-            "required": false
-          },
-          {
-            "rule_type": "role",
-            "rule_value": {
-              "role": "Data Supervisor",
-              "client": "cropsown-registry-staff-portal"
             },
             "kind": "approver",
             "required": false
@@ -106,15 +88,6 @@
             },
             "kind": "approver",
             "required": false
-          },
-          {
-            "rule_type": "role",
-            "rule_value": {
-              "role": "Data Validator",
-              "client": "cropsown-registry-staff-portal"
-            },
-            "kind": "approver",
-            "required": false
           }
         ],
         "mode_value": 1
@@ -137,15 +110,6 @@
             "rule_type": "user",
             "rule_value": {
               "user_id": "admin"
-            },
-            "kind": "approver",
-            "required": false
-          },
-          {
-            "rule_type": "role",
-            "rule_value": {
-              "role": "Data Supervisor",
-              "client": "cropsown-registry-staff-portal"
             },
             "kind": "approver",
             "required": false
@@ -184,15 +148,6 @@
             },
             "kind": "approver",
             "required": false
-          },
-          {
-            "rule_type": "role",
-            "rule_value": {
-              "role": "Intake Validator",
-              "client": "cropsown-registry-staff-portal"
-            },
-            "kind": "approver",
-            "required": false
           }
         ],
         "mode_value": 1
@@ -215,15 +170,6 @@
             "rule_type": "user",
             "rule_value": {
               "user_id": "admin"
-            },
-            "kind": "approver",
-            "required": false
-          },
-          {
-            "rule_type": "role",
-            "rule_value": {
-              "role": "Data Supervisor",
-              "client": "cropsown-registry-staff-portal"
             },
             "kind": "approver",
             "required": false

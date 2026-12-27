@@ -1,0 +1,36 @@
+# Prod (ATI oan-cluster) values of release cropsown-registry-dashboard (the Crop dashboard UI), namespace crop.
+# Chart and image come from ci/deploy/dashboard-ui-prod.json; ci/deploy/deploy-prod-dashboard-ui.sh applies this file,
+# then the image layer that pin writes. It mirrors staging (oan-helm environments/staging/values/cropsown-dashboard.yaml)
+# with ATI's names: every web address <name>-oan.ati.gov.et (oan-helm environments/ati/values/domain.yaml, HOSTS.md),
+# ATI's Gateway istio-system/oan, and the login cookie domain .ati.gov.et.
+#
+# Before the first promotion (docs/operations/dashboard-production.md): DNS A record cropsown-registry-dashboard-oan
+# -> 10.1.165.53, and Secret commons-keycloak in namespace crop (deploy-prod.sh already requires it).
+environment: ''
+domain: ati.gov.et
+host: cropsown-registry-dashboard-oan.ati.gov.et
+iam:
+  url: https://staff-iam-oan.ati.gov.et
+  cookieDomain: .ati.gov.et
+links:
+  staffPortalUrl: https://staff-portal-oan.ati.gov.et
+  registryPortalUrl: https://crop-registry-oan.ati.gov.et
+dashboardApi:
+  # The registry chart's dashboardApi (release cropsown-registry), in-cluster only.
+  service: cropsown-registry-dashboard-api
+  auth:
+    enabled: true
+iamSetup:
+  description: Crop Sown Dashboard
+  # No one gets the Dashboard Viewer role from a deploy on prod: access is granted in IAM.
+  grantUsers: []
+# ATI's nodes have no AWS identity: ati-platform refreshes Secret ecr-creds in this namespace (ECR-PULL.md).
+ecrPullSecret:
+  enabled: false
+imagePullSecrets:
+  - name: ecr-creds
+ingress:
+  public:
+    existingGateway: istio-system/oan
+env:
+  MASTER_DATA_URL: http://commons-services-master-data-api.commons.svc.cluster.local

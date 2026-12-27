@@ -1,6 +1,8 @@
 name: Prepare staging release version
 on:
-  pull_request_target:
+  # Not pull_request_target, which GitHub blocks on public repositories unless an Actions
+  # policy allows it. The job runs only for this repository's own develop branch.
+  pull_request:
     branches: [staging]
     types: [opened, reopened]
   workflow_dispatch:
@@ -18,7 +20,7 @@ jobs:
   prepare:
     if: >-
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop') ||
-      (github.event_name == 'pull_request_target' &&
+      (github.event_name == 'pull_request' &&
        github.event.pull_request.head.ref == 'develop' &&
        github.event.pull_request.head.repo.full_name == github.repository)
     permissions:

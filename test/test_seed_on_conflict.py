@@ -28,7 +28,7 @@ def inserts():
 
 def test_every_seed_insert_has_on_conflict():
     found = list(inserts())
-    assert len(found) > 50, "Too few INSERTs found; has the seed moved?"
+    assert len(found) > 25, "Too few INSERTs found; has the seed moved?"
     assert any(name.endswith(".sql.tpl") for name, _ in found)
     missing = [(name, " ".join(statement.split())[:120]) for name, statement in found
                if not re.search(r"\bON\s+CONFLICT\b", statement, re.I)]

@@ -32,6 +32,9 @@ KNOWN_MISSING = {
 def search_text_reads():
     """{register mnemonic: field names its construct_search_text reads}."""
     reads = {}
+    # A service may take the method from a class it shares with another, kept in a module of its own.
+    shared = {node.name: node.body for path in SERVICES.glob("*.py")
+              for node in ast.parse(path.read_text()).body if isinstance(node, ast.ClassDef)}
     for path in sorted(SERVICES.glob("g2p_register_domain_service_*.py")):
         tree = ast.parse(path.read_text())
         # The Farmer service reads a module-level list (_SEARCH_FIELDS) by name.
@@ -42,7 +45,8 @@ def search_text_reads():
             if not isinstance(node, ast.ClassDef):
                 continue
             mnemonic = node.name.removeprefix("G2PRegisterDomainService")
-            for function in node.body:
+            inherited = [f for base in node.bases for f in shared.get(getattr(base, "id", None), [])]
+            for function in inherited + node.body:
                 if isinstance(function, ast.FunctionDef) and function.name == "construct_search_text":
                     fields = set()
                     for n in ast.walk(function):
@@ -63,6 +67,9 @@ def test_search_text_reads_model_columns():
     registers = set(models()[0])
     assert registers <= set(reads), registers - set(reads)
     assert {"functional_record_id", "farmer_id", "fayda_fan_id"} <= reads["Farmer"]
+    assert {"functional_record_id", "farmer_id", "fayda_fan_id"} <= reads["CropSown"]
+    assert "fayda_fin" not in reads["Farmer"]
+    assert "fayda_fin" not in reads["CropSown"]
     missing = {mnemonic: fields - columns(mnemonic) for mnemonic, fields in reads.items()
                if mnemonic in registers and fields - columns(mnemonic)}
     new = {m: sorted(f - KNOWN_MISSING.get(m, set())) for m, f in missing.items() if f - KNOWN_MISSING.get(m, set())}

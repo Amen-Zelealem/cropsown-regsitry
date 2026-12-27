@@ -1,6 +1,7 @@
 """Schema moves preserve every owning form, rather than waiving missing fields."""
 from copy import deepcopy
 import importlib.util
+import json
 from pathlib import Path
 
 import pytest
@@ -73,3 +74,37 @@ def test_retired_field_needs_its_replacement_in_the_same_section(failure):
     if failure=='unreviewed': rules=[]
     comparison.reconcile_sections(rows,metadata,rules)
     assert bool(rows[0]['unexplained_removed_field_paths']) == bool(failure)
+
+
+@pytest.mark.parametrize('failure',[None,'still-present','column-dropped','register-changed','unreviewed'])
+def test_a_field_that_left_the_form_stays_stored(failure):
+    rows = [{'section_id':'planning','section_register_id':'register','removed_field_paths':['da_name']}]
+    schema = {'widgets':[{'widget':'text','widget-data-path':'land_id'}]}
+    metadata = {'g2p_register_sections':[{'section_id':'planning','section_register_id':'register','section_ui_schema':schema}],
+                'g2p_intake_form_ui_tab_sections':[],'g2p_register_ui_tab_sections':[]}
+    rules = [{'from_section':'planning','path':'da_name','mechanism':'left_form'}]
+    stored = {'register':{'da_name','land_id'}}
+    if failure=='still-present': schema['widgets'].append({'widget':'text','widget-data-path':'da_name'})
+    if failure=='column-dropped': stored['register'].remove('da_name')
+    if failure=='register-changed': metadata['g2p_register_sections'][0]['section_register_id']='another-register'
+    if failure=='unreviewed': rules=[]
+    comparison.reconcile_sections(rows,metadata,rules,stored)
+    assert bool(rows[0]['unexplained_removed_field_paths']) == bool(failure)
+
+
+def test_every_field_missing_from_a_row_form_is_named():
+    """The comparison CI makes after its database rehearsal, for the row sections, from the files alone."""
+    from test_metadata_consistency import columns, seed_rows
+    root = Path(__file__).resolve().parents[1]
+    live = json.loads((root / 'reference/new-dev/metadata.json').read_text(encoding='utf-8'))
+    rules = json.loads((root / 'reference/metadata-transitions.json').read_text(encoding='utf-8'))['transitions']
+    current = [{**row,'section_ui_schema':json.loads(row['section_ui_schema'])} for row in seed_rows.rows('g2p_register_sections')]
+    schemas = {row['section_id']:row['section_ui_schema'] for row in current}
+    rows = [{'section_id':row['section_id'],'section_register_id':row['section_register_id'],
+             'removed_field_paths':sorted(comparison.paths(row['section_ui_schema'])-comparison.paths(schemas[row['section_id']]))}
+            for entry in live['registers'] for row in entry['sections'] if row['section_id'] in schemas]
+    metadata = {'g2p_register_sections':current,'g2p_intake_form_ui_tab_sections':seed_rows.rows('g2p_intake_form_ui_tab_sections'),
+                'g2p_register_ui_tab_sections':seed_rows.rows('g2p_register_ui_tab_sections')}
+    stored = {row['register_id']:columns(row['register_mnemonic']) for row in seed_rows.rows('g2p_register_definitions')}
+    comparison.reconcile_sections(rows,metadata,rules,stored)
+    assert {row['section_id']:row['unexplained_removed_field_paths'] for row in rows if row['unexplained_removed_field_paths']} == {}

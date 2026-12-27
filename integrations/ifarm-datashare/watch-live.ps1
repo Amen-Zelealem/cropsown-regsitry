@@ -22,7 +22,8 @@ $watchRoots = @(
     (Join-Path $PSScriptRoot "data\direct_applied"),
     (Join-Path $PSScriptRoot "data\approval_queue"),
     (Join-Path $PSScriptRoot "data\failed"),
-    (Join-Path $PSScriptRoot "data\drafts")
+    (Join-Path $PSScriptRoot "data\drafts"),
+    (Join-Path $PSScriptRoot "data\review")
 ) | ForEach-Object {
     New-Item -ItemType Directory -Force -Path $_ | Out-Null
     $_
@@ -47,6 +48,8 @@ function Show-EventSummary([string]$path) {
             $line = "[{0}] failed  share={1} event_id={2}  {3}: {4}" -f `
                 (Get-Date -Format "HH:mm:ss"), $msg.share_id, $msg.event_id, $j.error_type, $j.error
             Write-Host $line -ForegroundColor Red
+        } elseif ($j.review_reason) {
+            Write-Host "$line  REVIEW: $($j.review_reason)  submission=$($j.submission_id)" -ForegroundColor Magenta
         } elseif ($j.draft_reason) {
             Write-Host "$line  DRAFT: $($j.draft_reason)  submission=$($j.submission_id)" -ForegroundColor Cyan
         } elseif ($j.hold_reason) {

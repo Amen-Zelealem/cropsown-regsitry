@@ -10,17 +10,13 @@ from openg2p_registry_core.schemas import (
 import re
 from pydantic import field_validator
 
-from ...farmer_reference.profile import FarmerReferenceError, normalize_uid
+from ...ingestion_pipeline.enricher_services.g2p_cropsown_enricher_services import FarmerReferenceError, normalize_uid
 
 
 
 
 class G2PSchemaCropSown:
     fayda_fin: Optional[str] = None
-    identity_verification_id: Optional[str] = None
-    last_authentication_status: Optional[str] = None
-    last_authenticated_on: Optional[str] = None
-    authentication_expiry_date: Optional[str] = None
 
 
     rejection_reason: Optional[str] = None
@@ -59,22 +55,6 @@ class G2PSchemaCropSown:
     production_season: Optional[str] = None
     lifecycle_stage: Optional[str] = None
 
-    @field_validator("crop_year")
-    @classmethod
-    def validate_crop_year(cls, v: Optional[str]) -> Optional[str]:
-        if v is not None and str(v).strip() != "":
-            val_str = str(v)
-            if not val_str.isdigit():
-                raise ValueError("Crop year must contain digits only, with no letters, spaces or symbols")
-            year = int(val_str)
-            from datetime import date
-            current_year = date.today().year
-            if year < current_year:
-                raise ValueError("Crop year must not be in the past")
-            if year > current_year:
-                raise ValueError("Crop year must not be in the future")
-        return v
-
     @field_validator("fayda_fan_id")
     @classmethod
     def validate_fayda_fan_id(cls, v: Optional[str]) -> Optional[str]:
@@ -82,7 +62,7 @@ class G2PSchemaCropSown:
             try:
                 return normalize_uid(v)
             except FarmerReferenceError as error:
-                raise ValueError("Fayda FAN ID: enter exactly 16 digits, optionally spaced in four groups. Use the Fayda FIN field for a 12-digit number") from error
+                raise ValueError("Fayda Alias Number (FAN): enter exactly 16 digits, optionally spaced in four groups") from error
         return v
 
     @field_validator("land_id")

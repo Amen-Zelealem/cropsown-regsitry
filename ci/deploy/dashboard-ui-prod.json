@@ -1,0 +1,12 @@
+{
+  "component": "cropsown-registry-dashboard-ui",
+  "sourceRepository": "https://github.com/Centre-for-Open-Societal-Systems/oan_cropsown_dashboard.git",
+  "sourceBranch": "main",
+  "chart": {
+    "name": "cropsown-registry-dashboard",
+    "version": "0.1.2",
+    "url": "https://raw.githubusercontent.com/Centre-for-Open-Societal-Systems/oan-helm/59f9fd3136f1964732f7c35a2c74144ae41c9532/repository/cropsown-registry-dashboard-0.1.2.tgz",
+    "sha256": "3126720aef8d5ce9314195c8b253a4886d5c6c7e757a104af0303a0c617de064"
+  },
+  "promoted": false
+}

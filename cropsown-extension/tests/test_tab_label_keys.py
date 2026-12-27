@@ -7,21 +7,16 @@ metadata cache, which made the change request search fail with SYS-ERR-001.
 import json
 import re
 from pathlib import Path
+from seed_rows import rows, translations
 
 ROOT = Path(__file__).resolve().parents[1]
 META = ROOT / "src" / "openg2p_registry_cropsown_extension" / "meta_data"
 DOMAIN = ROOT.parent / "translation" / "domain.json"
 KEY = re.compile(r"^[a-z][a-z0-9_]*$")  # G2PRegisterUITab.validate_tab_label
-ROW = re.compile(r"\('([^']+)','[^']+','([^']+)',\d+,'(?:TRUE|FALSE)'\)")
 
 
 def register_tabs():
-    tabs = {}
-    for sql in sorted(META.rglob("*.sql")):
-        text = sql.read_text(encoding="utf-8")
-        for insert in re.findall(r'INSERT INTO "public"\."g2p_register_ui_tabs".*?;', text, re.S):
-            tabs.update(ROW.findall(insert))
-    return tabs
+    return {r["tab_id"]: r["tab_label"] for r in rows("g2p_register_ui_tabs")}
 
 
 def test_register_tab_labels_are_translated_keys():
@@ -34,5 +29,25 @@ def test_register_tab_labels_are_translated_keys():
 
 
 def test_farmer_tab_key_has_its_display_text():
-    overlay = (META / "zz-oan" / "50_tab_label_keys.sql").read_text(encoding="utf-8")
-    assert '"cropsown_farmer_tab": "Farmer"' in overlay
+    assert translations()["cropsown_farmer_tab"] == "Farmer"
+
+
+def test_estimated_damage_is_labelled_as_a_percentage():
+    [section] = [r for r in rows("g2p_register_sections") if '"estimated_damage_pct"' in r["section_ui_schema"]
+                 and r["section_id"] == "cropsown_infestation_details_section_01"]
+    widgets = []
+    def walk(node):
+        if isinstance(node, dict):
+            widgets.append(node)
+        for child in node.values() if isinstance(node, dict) else node if isinstance(node, list) else []:
+            walk(child)
+    walk(json.loads(section["section_ui_schema"]))
+    [damage] = [w for w in widgets if w.get("widget-data-path") == "estimated_damage_pct"]
+    domain = json.loads(DOMAIN.read_text(encoding="utf-8"))
+    shown = {key: translations()[damage[key]] for key in ("widget-label", "widget-data-placeholder")}
+    assert shown == {"widget-label": "Estimated Crop Damage (%)", "widget-data-placeholder": "A percentage from 0 to 100"}
+    assert all(damage[key] in domain for key in shown)
+    assert domain["estimated_damage_pct"] == "Estimated Crop Damage (%)"
+    # shown in the Infestation table itself, so a reviewer sees the value without opening the row
+    [table] = [w for w in widgets if w.get("widget-type") == "dialog-table"]
+    assert "estimated_damage_pct" in table["widget-data-visible-columns"]

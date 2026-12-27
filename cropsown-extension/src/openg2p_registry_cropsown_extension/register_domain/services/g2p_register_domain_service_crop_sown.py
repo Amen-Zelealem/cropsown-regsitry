@@ -1,4 +1,5 @@
 import logging
+import asyncio
 import re
 from datetime import date
 
@@ -8,7 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from openg2p_registry_core.models import G2PRegisterChangeRequest
 from openg2p_registry_core.services import G2PRegisterDomainService
 
-from ...farmer_reference.profile import FarmerReferenceError, normalize_uid
+from ...ingestion_pipeline.enricher_services.g2p_cropsown_enricher_services import (
+    UNAVAILABLE, FarmerReferenceError, G2PFarmerRegistryEnricherService, explain, normalize_uid)
 
 from .domain_validation_utils import as_float, as_int, validation_error, get_row_field
 
@@ -19,19 +21,8 @@ _logger = logging.getLogger("g2p-register-domain-service")
 # carry other ids and have no Farmer identity to mirror.
 CROP_SOWN_REGISTER_ID = "6b06a95a-9a6c-5a33-a33d-c1625716c59c"
 
-# Farmer ids are issued by the farmer registry as FR- followed by ten or twelve digits.
-_FARMER_ID_PATTERN = re.compile(r"^FR-(?:[0-9]{10}|[0-9]{12})$")
-
-_SECTION_LIFECYCLE_STAGE_MAP = {
-    "cs_planning_details": "PLANNING_APPROVED",
-    "cs_cluster_details": "PLANNING_APPROVED",
-    "cs_cultivation_details": "CULTIVATION_APPROVED",
-    "cs_cultivation_cluster_details": "CULTIVATION_APPROVED",
-    "cs_sowing_details": "SOWING_APPROVED",
-    "cs_production_details": "SOWING_APPROVED",
-    "cs_infestation_details": "SOWING_APPROVED",
-    "cs_harvest_details": "HARVESTING_APPROVED",
-}
+# Farmer ids are issued by the farmer registry as FR- followed by 10 digits.
+_FARMER_ID_PATTERN = re.compile(r"^FR-[0-9]{10}$")
 
 # The record header section (record_status_header.sql): the one section whose
 # change request sets record_status and record_status_reason.
@@ -64,8 +55,8 @@ def _same_value(proposed, current) -> bool:
 
 
 def validate_production_season_fields(record):
-    """The same required values on section save and completed intake submit."""
-    G2PRegisterDomainServiceCropSown._validate_crop_year(record)
+    """The same season check on section save and completed intake submit. The crop year is not
+    checked here: it is the Master Data list CROP_YEAR on a required widget."""
     G2PRegisterDomainServiceCropSown._validate_production_season(record)
 
 
@@ -92,13 +83,15 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
 
     async def _link_local_farmer(self, crop, session) -> None:
         """Parent link to the local Farmer with this Farmer ID, when exactly one is active."""
-        from ...farmer_reference.link import link_local_farmer
-        from ..models import G2PRegisterFarmer
-        await link_local_farmer(session, G2PRegisterFarmer, crop)
+        from ..models import G2PRegisterFarmer as Farmer
+        local = (await session.execute(select(Farmer.internal_record_id).where(
+            Farmer.functional_record_id == crop.farmer_id, Farmer.record_status == "ACTIVE"))).scalars().all()
+        if crop.farmer_id and len(local) == 1:
+            crop.link_internal_record_id = local[0]
 
     async def _oan_reuse_existing_parent(self, register_row, session) -> bool:
         """Parent reuse. If an ACTIVE Crop Sown parent already exists for the same
-        four keys (Farmer ID + Fayda ID + Crop Year + Production Season), attach
+        farmer (farmer_records), Crop Year and Production Season, attach
         THIS submission's child rows to it and retire the just-created duplicate
         root.
 
@@ -106,44 +99,19 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
         ``post_ingest`` — and the root CropSown section is ingested BEFORE its child
         sections, so the child register rows are not built yet. Re-pointing the
         child *intake* rows here makes the worker create them directly under the
-        existing parent. If no 4-key match exists, nothing is changed and the new
+        existing parent. If no such record exists, nothing is changed and the new
         parent stands (any section, incl. Sowing/Harvest, may create one).
         """
         from sqlalchemy import text
 
-        from .cropsown_intake_validation_service import clean_season
+        from .cropsown_intake_validation_service import farmer_records
 
         rid = str(getattr(register_row, "internal_record_id", "") or "")
-        farmer_id = str(getattr(register_row, "farmer_id", "") or "").strip()
-        # A farmer is identified by a FAN (16 digits) or a FIN (12 digits); either one.
-        fayda = str(getattr(register_row, "fayda_fan_id", "") or getattr(register_row, "fayda_fin", "") or "").strip()
-        crop_year = str(getattr(register_row, "crop_year", "") or "").strip()
-        season_clean = clean_season(getattr(register_row, "production_season", "") or "")
-        if not rid or not fayda:
+        if not rid:
             return False
-
-        fayda_ns = fayda.replace(" ", "")
-        res = await session.execute(
-            text(
-                """
-                SELECT internal_record_id, production_season
-                FROM g2p_register_crop_sowns
-                WHERE internal_record_id != :rid
-                  AND record_status = 'ACTIVE'
-                  AND (:farmer = '' OR farmer_id = :farmer)
-                  AND (REPLACE(COALESCE(fayda_fan_id, ''), ' ', '') = :fayda_ns
-                       OR REPLACE(COALESCE(fayda_fin, ''), ' ', '') = :fayda_ns)
-                  AND (:year = '' OR crop_year = :year)
-                ORDER BY created_at ASC
-                """
-            ),
-            {"rid": rid, "farmer": farmer_id, "fayda": fayda, "fayda_ns": fayda_ns, "year": crop_year},
-        )
-        parent_id = None
-        for r_id, r_season in res.fetchall():
-            if not season_clean or clean_season(r_season) == season_clean:
-                parent_id = str(r_id)
-                break
+        found = await farmer_records(session, *(getattr(register_row, key, None) for key in (
+            "farmer_id", "fayda_fan_id", "crop_year", "production_season")))
+        parent_id = next((found_id for found_id in found if found_id != rid), None)
         if not parent_id:
             return False
 
@@ -166,12 +134,6 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
     async def validate_domain_attributes(self, records: list[dict], session=None, **kwargs):
         from .field_rules import validate_record_fields
         await validate_record_fields(records)
-        from .identity_verification import OANRegistrantAuthenticationService
-        verifier = OANRegistrantAuthenticationService.get_component()
-        if verifier:
-            problems = await verifier.verify_records(records, {}, "CropSown")
-            if problems:
-                validation_error("; ".join(problems))
         section_id = kwargs.get("section_id")
         for record in records:
             sec_id = section_id or record.get("section_id") or record.get("_section_id")
@@ -217,7 +179,7 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
                 continue
 
             # If the record has no farmer identity fields and is not explicitly the farmer identity section, do not validate as Farmer Identity
-            farmer_identity_keys = ("crop_year", "production_season", "farmer_id", "fayda_fan_id", "fayda_id", "farmer_name")
+            farmer_identity_keys = ("crop_year", "production_season", "farmer_id", "fayda_fan_id", "farmer_name")
             is_farmer_identity = (
                 sec_id in (
                     "cropsown_cropsown_record_section_01",
@@ -249,7 +211,7 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
             self._validate_fayda_fan_id(record)
 
             # Retired check (Sowing / Harvest may create a Crop Sown record): see _validate_fayda_season_and_year.
-            # if session and (record.get("farmer_id") or record.get("fayda_fin") or record.get("fayda_fan_id") or record.get("fayda_id")):
+            # if session and (record.get("farmer_id") or record.get("fayda_fan_id")):
             #     await self._validate_fayda_season_and_year(record, session)
 
     async def _validate_immutability_on_own_session(self, record: dict, **kwargs) -> None:
@@ -262,7 +224,7 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
         id_keys = ("internal_record_id", "link_internal_record_id", "record_id", "subject_internal_record_id")
         if not (any(record.get(k) or kwargs.get(k) for k in id_keys) or record.get("submission_id")):
             return
-        # The current engine, as identity_verification.py does: a cached session maker can
+        # The current engine: a cached session maker can
         # belong to another engine than the one this process (or a test) is using.
         from openg2p_fastapi_common.context import dbengine
         from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -323,10 +285,10 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
         if not found_rec_id:
             return
 
-        # The Farmer ID and Fayda FAN ID come from the linked Farmer reference; staff cannot
+        # The Farmer ID and FAN come from the linked Farmer reference; staff cannot
         # change them on an approved crop record (the Farmer Registry sync still updates them).
         for field, label, existing_value in (("farmer_id", "Farmer ID", existing_farmer_id),
-                                             ("fayda_fan_id", "Fayda FAN ID", existing_fayda_fan_id)):
+                                             ("fayda_fan_id", "Fayda Alias Number (FAN)", existing_fayda_fan_id)):
             proposed = record.get(field)
             if not proposed:
                 for k, v in record.items():
@@ -419,10 +381,9 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
     #     For Sowing and Harvest intake forms, an existing active Crop Sown record MUST exist
     #     for the given Fayda ID + Crop Year + Production Season before proceeding to subsequent sections.
     #     """
-    #     fayda_fan_id = record.get("fayda_fan_id") or record.get("fayda_id")
+    #     fayda_fan_id = record.get("fayda_fan_id")
     #     identity_column, identity_value = (
     #         ("fayda_fan_id", fayda_fan_id) if fayda_fan_id else
-    #         ("fayda_fin", record.get("fayda_fin")) if record.get("fayda_fin") else
     #         ("farmer_id", record.get("farmer_id"))
     #     )
     #     crop_year = record.get("crop_year")
@@ -432,73 +393,12 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
     #     if not identity_value or not session:
     #         return
 
-    #     requires_existing_record = False
-    #     if submission_id:
-    #         from sqlalchemy import text
-    #         res_form = await session.execute(
-    #             text(
-    #                 "SELECT d.form_mnemonic "
-    #                 "FROM g2p_intake_form_submissions s "
-    #                 "JOIN g2p_intake_form_definitions d ON s.form_id = d.form_id "
-    #                 "WHERE s.submission_id = :sub_id"
-    #             ),
-    #             {"sub_id": submission_id},
-    #         )
-    #         row_form = res_form.fetchone()
-    #         if row_form and row_form[0]:
-    #             form_mnemonic = str(row_form[0]).lower()
-    #             if "sowing" in form_mnemonic or "harvest" in form_mnemonic:
-    #                 requires_existing_record = True
 
-    #     if requires_existing_record:
-    #         from sqlalchemy import text
-    #         query = (
-    #             "SELECT internal_record_id::text, crop_year, production_season "
-    #             "FROM g2p_register_crop_sowns "
-    #             f"WHERE {identity_column} = :fayda AND record_status = 'ACTIVE'"
-    #         )
-    #         params = {"fayda": str(identity_value).strip()}
-    #         if crop_year:
-    #             query += " AND crop_year = :c_year"
-    #             params["c_year"] = str(crop_year).strip()
 
     #         res = await session.execute(text(query), params)
     #         rows = res.fetchall()
 
-    #         matched = False
-    #         if prod_season:
-    #             p_clean = str(prod_season).replace("CROP_SEASON_", "").strip().upper()
-    #             for r in rows:
-    #                 r_season = r[2]
-    #                 r_clean = str(r_season or "").replace("CROP_SEASON_", "").strip().upper()
-    #                 if p_clean == r_clean:
-    #                     matched = True
-    #                     break
-    #         elif len(rows) > 0:
-    #             matched = True
 
-    #         if not matched:
-    #             year_str = f" in Crop Year '{crop_year}'" if crop_year else ""
-    #             season_str = f" and Season '{prod_season}'" if prod_season else ""
-    #             validation_error(
-    #                 f"No existing crop sown record found for Farmer identity '{identity_value}'{year_str}{season_str}. "
-    #                 f"Sowing / Harvesting cannot create a new crop sown record. Please ensure a Cultivation/crop sown record already exists for this Farmer identity."
-    #             )
-
-    @staticmethod
-    def _validate_crop_year(record: dict) -> None:
-        crop_year = get_row_field(record, "crop_year")
-        if crop_year is None or str(crop_year).strip() in ("", "None", "null", "Select"):
-            validation_error("Crop year: enter the year in the Production season section.")
-        val_str = str(crop_year).strip()
-        if not val_str.isdigit():
-            validation_error("Crop year must contain digits only, with no letters, spaces or symbols")
-        year = as_int(crop_year)
-        current_year = date.today().year
-        if year is not None and year < current_year:
-            validation_error("Crop year must not be in the past")
-        if year is not None and year > current_year:
-            validation_error("Crop year must not be in the future")
 
     @staticmethod
     def _validate_production_season(record: dict) -> None:
@@ -515,23 +415,23 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
             )
 
     def _validate_farmer_id(self, record: dict) -> None:
-        """Farmer ids come from the farmer registry as FR- plus ten or twelve digits."""
+        """Farmer ids come from the farmer registry as FR- plus 10 digits."""
         value = get_row_field(record, "farmer_id")
         if value is None or str(value).strip() in ("", "None", "null", "Select"):
             return
         if not _FARMER_ID_PATTERN.match(str(value).strip()):
             validation_error(
-                f"Farmer ID: enter FR- followed by exactly 10 or 12 digits (you entered '{value}')"
+                f"Farmer ID: enter FR- followed by exactly 10 digits (you entered '{value}')"
             )
 
     def _validate_fayda_fan_id(self, record: dict) -> None:
-        value = get_row_field(record, "fayda_fan_id") or get_row_field(record, "fayda_id")
+        value = get_row_field(record, "fayda_fan_id")
         if value is None or str(value).strip() == "":
             return
         try:
             record["fayda_fan_id"] = normalize_uid(value)
         except FarmerReferenceError:
-            validation_error("Fayda FAN ID: enter exactly 16 digits, optionally spaced in four groups. Use the Fayda FIN field for a 12-digit number")
+            validation_error("Fayda Alias Number (FAN): enter exactly 16 digits, optionally spaced in four groups")
 
     def _validate_land_id(self, record: dict) -> None:
         from .domain_validation_utils import validate_land_id
@@ -578,12 +478,7 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
         if extra:
             record_name.extend(str(item).strip() for item in extra if str(item).strip())
 
-        val = (
-            payload.get("farmer_name")
-            or payload.get("farmer_id")
-            or payload.get("fayda_fan_id")
-            or payload.get("fayda_id")
-        )
+        val = payload.get("farmer_id") or payload.get("fayda_fan_id")
         if val and str(val).strip():
             record_name.append(str(val).strip())
 
@@ -650,12 +545,19 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
         if not reopening:
             return
         await self._check_unique_farmer_per_year(change_request, session)
-        from ...farmer_reference.validate import farmer_problem
-        problem = await farmer_problem(record)
-        if problem:
+        # The Farmer Registry is the authority on whether the farmer is active; this registry's own Farmer
+        # row can lag it, so ask it (signed, read only) rather than trust the local copy.
+        try:
+            await asyncio.wait_for(asyncio.to_thread(G2PFarmerRegistryEnricherService().search, record.farmer_id), 8.0)
+        except FarmerReferenceError as error:
+            reason = explain(str(error), {"farmer_id": record.farmer_id}, error.detail)
+            prefix = ("This crop sown record cannot be reactivated: " if str(error) in UNAVAILABLE else
+                      "This crop sown record cannot be reactivated: its farmer is not active in the Farmer Registry. ")
+            validation_error(prefix + reason)
+        except Exception:  # noqa: BLE001 - signing, transport or timeout: refuse rather than reopen unchecked
             validation_error(
-                "This crop sown record cannot be reactivated: its farmer is not active in the Farmer Registry. "
-                + problem[1]
+                "This crop sown record cannot be reactivated: the Farmer Registry could not be reached to "
+                "check its farmer. Try again later."
             )
 
     async def _check_immutable_header_season_and_year(
@@ -683,7 +585,7 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
                 continue
             for field, label in (("production_season", "Production season"), ("crop_year", "Crop year"),
                                  ("functional_record_id", "Crop sown ID"), ("farmer_id", "Farmer ID"),
-                                 ("fayda_fan_id", "Fayda FAN ID")):
+                                 ("fayda_fan_id", "Fayda Alias Number (FAN)")):
                 established = getattr(record, field, None)
                 if field not in item or not established:
                     continue
@@ -778,17 +680,6 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
 
         from sqlalchemy import text
 
-        # Load pending CR payloads if available
-        cr_payload_items = []
-        try:
-            from openg2p_registry_core.services.g2p_register_change_request_service import G2PRegisterChangeRequestService
-            cr_service = G2PRegisterChangeRequestService.get_component() or G2PRegisterChangeRequestService()
-            payload_obj = await cr_service._get_change_request_payload(change_request.change_request_id, session)
-            if payload_obj and payload_obj.change_payload:
-                cr_payload_items = payload_obj.change_payload
-        except Exception as e:
-            _logger.debug("Failed loading CR payload in _check_section_dates_validity: %s", e)
-
         # Cultivation check
         res_c = await session.execute(
             text("SELECT land_id, actual_cultivation_date, start_gc, end_gc, season, commodity, actual_crop_area FROM g2p_register_cultivations WHERE link_internal_record_id = :rec_id AND record_status = 'ACTIVE'"),
@@ -807,12 +698,6 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
             }
             for row in res_c.fetchall()
         ]
-        if change_request.section_id == 'cropsown_cultivation_details_section_01' and cr_payload_items:
-            for item in cr_payload_items:
-                if isinstance(item, dict):
-                    rec = dict(item)
-                    rec["link_internal_record_id"] = rec_id
-                    c_records.append(rec)
         if c_records:
             await G2PRegisterDomainServiceCultivation().validate_domain_attributes(c_records, session=session)
 
@@ -834,12 +719,6 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
             }
             for row in res_s.fetchall()
         ]
-        if change_request.section_id == 'cropsown_sowing_details_section_01' and cr_payload_items:
-            for item in cr_payload_items:
-                if isinstance(item, dict):
-                    rec = dict(item)
-                    rec["link_internal_record_id"] = rec_id
-                    s_records.append(rec)
         if s_records:
             await G2PRegisterDomainServiceSowing().validate_domain_attributes(s_records, session=session)
 
@@ -861,12 +740,6 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
             }
             for row in res_h.fetchall()
         ]
-        if change_request.section_id == 'cropsown_harvest_details_section_01' and cr_payload_items:
-            for item in cr_payload_items:
-                if isinstance(item, dict):
-                    rec = dict(item)
-                    rec["link_internal_record_id"] = rec_id
-                    h_records.append(rec)
         if h_records:
             await G2PRegisterDomainServiceHarvest().validate_domain_attributes(h_records, session=session)
 
@@ -976,8 +849,8 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
     async def _check_unique_farmer_per_year(
         self, change_request: G2PRegisterChangeRequest, session: AsyncSession
     ) -> None:
-        """Odoo: `_check_unique_farmer_id` — one registration per farmer per
-        crop year."""
+        """Odoo: `_check_unique_farmer_id` — one active registration per farmer per
+        crop year and season (a registration covers one season)."""
         from ..models import G2PRegisterCropSown
 
         record = await session.get(G2PRegisterCropSown, change_request.internal_record_id)
@@ -995,6 +868,7 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
                 .where(
                     G2PRegisterCropSown.farmer_id == record.farmer_id,
                     G2PRegisterCropSown.crop_year == record.crop_year,
+                    G2PRegisterCropSown.production_season == record.production_season,
                     G2PRegisterCropSown.internal_record_id.notin_(exclude_ids),
                     G2PRegisterCropSown.record_status == "ACTIVE",
                 )
@@ -1003,7 +877,7 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
         if clash:
             validation_error(
                 f"Farmer {record.farmer_id} already has a crop sown record for "
-                f"{record.crop_year}"
+                f"{record.crop_year} in this season"
             )
 
     async def _check_crop_area_within_plot(
@@ -1043,231 +917,12 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
 
             for plot, plot_rows in by_plot.items():
                 total = sum(as_float(getattr(r, area_field, None)) or 0.0 for r in plot_rows)
-                plot_area = next(
-                    (as_float(getattr(r, "land_area", None)) for r in plot_rows if getattr(r, "land_area", None)), None
-                )
+                plot_area = max((as_float(getattr(r, "land_area", None)) or 0.0 for r in plot_rows), default=None)
                 if plot_area and total > plot_area + 1e-6:
                     validation_error(
                         f"Total {label} area on plot {plot} is {total:g} hectares, which exceeds "
                         f"its registered area of {plot_area:g} hectares"
                     )
-
-    # Not used in the current workflow: a Land ID does not have to match an earlier
-    # section (any stage may start a crop record). Date and area checks stay.
-    # Kept commented out for reference.
-    # async def _check_matching_land_id_across_sections(
-    #     self, change_request: G2PRegisterChangeRequest, session: AsyncSession
-    # ) -> None:
-    #     """Check that Land IDs in Cluster Information sections match a Land ID specified in Crop Planning."""
-    #     from ..models import (
-    #         G2PRegisterPlanning, G2PRegisterCluster, G2PRegisterCultivationCluster, G2PRegisterCultivation,
-    #         G2PIntakeFormPlanning, G2PIntakeFormCluster, G2PIntakeFormCultivationCluster, G2PIntakeFormCultivation,
-    #         G2PRegisterSowing, G2PIntakeFormSowing, G2PRegisterInfestation, G2PIntakeFormInfestation,
-    #         G2PRegisterHarvest, G2PIntakeFormHarvest,
-    #     )
-    #
-    #     planning_land_ids = set()
-    #     cultivation_land_ids = set()
-    #
-    #     planning_rows = (
-    #         await session.execute(
-    #             select(G2PRegisterPlanning).where(
-    #                 G2PRegisterPlanning.link_internal_record_id == change_request.internal_record_id,
-    #                 G2PRegisterPlanning.record_status == "ACTIVE",
-    #             )
-    #         )
-    #     ).scalars().all()
-    #     for r in planning_rows:
-    #         lid = getattr(r, "land_id", None)
-    #         if lid and str(lid).strip():
-    #             planning_land_ids.add(str(lid).strip())
-    #
-    #     cultivation_rows = (
-    #         await session.execute(
-    #             select(G2PRegisterCultivation).where(
-    #                 G2PRegisterCultivation.link_internal_record_id == change_request.internal_record_id,
-    #                 G2PRegisterCultivation.record_status == "ACTIVE",
-    #             )
-    #         )
-    #     ).scalars().all()
-    #     for r in cultivation_rows:
-    #         lid = getattr(r, "land_id", None)
-    #         if lid and str(lid).strip():
-    #             cultivation_land_ids.add(str(lid).strip())
-    #
-    #     sub_id = getattr(change_request, "submission_id", None)
-    #     if sub_id:
-    #         intake_planning = (
-    #             await session.execute(
-    #                 select(G2PIntakeFormPlanning).where(
-    #                     G2PIntakeFormPlanning.submission_id == sub_id
-    #                 )
-    #             )
-    #         ).scalars().all()
-    #         for ip in intake_planning:
-    #             lid = getattr(ip, "land_id", None)
-    #             if lid and str(lid).strip():
-    #                 planning_land_ids.add(str(lid).strip())
-    #
-    #         intake_cultivation = (
-    #             await session.execute(
-    #                 select(G2PIntakeFormCultivation).where(
-    #                     G2PIntakeFormCultivation.submission_id == sub_id
-    #                 )
-    #             )
-    #         ).scalars().all()
-    #         for ip in intake_cultivation:
-    #             lid = getattr(ip, "land_id", None)
-    #             if lid and str(lid).strip():
-    #                 cultivation_land_ids.add(str(lid).strip())
-    #
-    #     if planning_land_ids:
-    #         cluster_rows = []
-    #         c_rows = (
-    #             await session.execute(
-    #                 select(G2PRegisterCluster).where(
-    #                     G2PRegisterCluster.link_internal_record_id == change_request.internal_record_id,
-    #                     G2PRegisterCluster.record_status == "ACTIVE",
-    #                 )
-    #             )
-    #         ).scalars().all()
-    #         cluster_rows.extend(c_rows)
-    #
-    #         if sub_id:
-    #             ic_rows = (
-    #                 await session.execute(
-    #                     select(G2PIntakeFormCluster).where(
-    #                         G2PIntakeFormCluster.submission_id == sub_id
-    #                     )
-    #                 )
-    #             ).scalars().all()
-    #             cluster_rows.extend(ic_rows)
-    #
-    #         for c in cluster_rows:
-    #             lid = getattr(c, "land_id", None)
-    #             if lid and str(lid).strip() and str(lid).strip() not in planning_land_ids:
-    #                 validation_error(
-    #                     f"Land ID '{lid}' in Cluster information does not match any Land ID specified in Crop planning."
-    #                 )
-    #
-    #     if cultivation_land_ids:
-    #         cultivation_cluster_rows = []
-    #         c_rows = (
-    #             await session.execute(
-    #                 select(G2PRegisterCultivationCluster).where(
-    #                     G2PRegisterCultivationCluster.link_internal_record_id == change_request.internal_record_id,
-    #                     G2PRegisterCultivationCluster.record_status == "ACTIVE",
-    #                 )
-    #             )
-    #         ).scalars().all()
-    #         cultivation_cluster_rows.extend(c_rows)
-    #
-    #         if sub_id:
-    #             ic_rows = (
-    #                 await session.execute(
-    #                     select(G2PIntakeFormCultivationCluster).where(
-    #                         G2PIntakeFormCultivationCluster.submission_id == sub_id
-    #                     )
-    #                 )
-    #             ).scalars().all()
-    #             cultivation_cluster_rows.extend(ic_rows)
-    #
-    #         for c in cultivation_cluster_rows:
-    #             lid = getattr(c, "land_id", None)
-    #             if lid and str(lid).strip() and str(lid).strip() not in cultivation_land_ids:
-    #                 validation_error(
-    #                     f"Land ID '{lid}' in Cultivation cluster does not match any Land ID specified in Cultivation / land preparation."
-    #                 )
-    #
-    #     if planning_land_ids:
-    #         sowing_rows = []
-    #         s_rows = (
-    #             await session.execute(
-    #                 select(G2PRegisterSowing).where(
-    #                     G2PRegisterSowing.link_internal_record_id == change_request.internal_record_id,
-    #                     G2PRegisterSowing.record_status == "ACTIVE",
-    #                 )
-    #             )
-    #         ).scalars().all()
-    #         sowing_rows.extend(s_rows)
-    #
-    #         if sub_id:
-    #             is_rows = (
-    #                 await session.execute(
-    #                     select(G2PIntakeFormSowing).where(
-    #                         G2PIntakeFormSowing.submission_id == sub_id
-    #                     )
-    #                 )
-    #             ).scalars().all()
-    #             sowing_rows.extend(is_rows)
-    #
-    #         sowing_land_ids = set()
-    #         for c in sowing_rows:
-    #             lid = getattr(c, "land_id", None)
-    #             if lid and str(lid).strip():
-    #                 sowing_land_ids.add(str(lid).strip())
-    #                 if str(lid).strip() not in planning_land_ids:
-    #                     validation_error(
-    #                         f"Land ID '{lid}' in Sowing does not match any Land ID specified in Crop planning."
-    #                     )
-    #
-    #         infestation_rows = []
-    #         i_rows = (
-    #             await session.execute(
-    #                 select(G2PRegisterInfestation).where(
-    #                     G2PRegisterInfestation.link_internal_record_id == change_request.internal_record_id,
-    #                     G2PRegisterInfestation.record_status == "ACTIVE",
-    #                 )
-    #             )
-    #         ).scalars().all()
-    #         infestation_rows.extend(i_rows)
-    #
-    #         if sub_id:
-    #             ii_rows = (
-    #                 await session.execute(
-    #                     select(G2PIntakeFormInfestation).where(
-    #                         G2PIntakeFormInfestation.submission_id == sub_id
-    #                     )
-    #                 )
-    #             ).scalars().all()
-    #             infestation_rows.extend(ii_rows)
-    #
-    #         # 3. Validate Infestation Land IDs against the collected Sowing Land IDs
-    #         for c in infestation_rows:
-    #             lid = getattr(c, "land_id", None)
-    #             if lid and str(lid).strip() and str(lid).strip() not in sowing_land_ids:
-    #                 validation_error(
-    #                     f"Land ID '{lid}' in Pest or disease infestation does not match any Land ID specified in Sowing."
-    #                 )
-    #
-    #         harvest_rows = []
-    #         h_rows = (
-    #             await session.execute(
-    #                 select(G2PRegisterHarvest).where(
-    #                     G2PRegisterHarvest.link_internal_record_id == change_request.internal_record_id,
-    #                     G2PRegisterHarvest.record_status == "ACTIVE",
-    #                 )
-    #             )
-    #         ).scalars().all()
-    #         harvest_rows.extend(h_rows)
-    #
-    #         if sub_id:
-    #             ih_rows = (
-    #                 await session.execute(
-    #                     select(G2PIntakeFormHarvest).where(
-    #                         G2PIntakeFormHarvest.submission_id == sub_id
-    #                     )
-    #                 )
-    #             ).scalars().all()
-    #             harvest_rows.extend(ih_rows)
-    #
-    #         valid_harvest_land_ids = sowing_land_ids or planning_land_ids
-    #         for c in harvest_rows:
-    #             lid = getattr(c, "land_id", None)
-    #             if lid and str(lid).strip() and str(lid).strip() not in valid_harvest_land_ids:
-    #                 validation_error(
-    #                     f"Land ID '{lid}' in Harvest does not match any Land ID specified in Sowing or Crop planning."
-    #                 )
 
     async def _recompute_ec_dates_across_sections(
         self, change_request: G2PRegisterChangeRequest, session: AsyncSession
@@ -1310,7 +965,7 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
 
     # ── Lifecycle ───────────────────────────────────────────────────────────
     # AWE owns the approval decision. `post_approve` runs once a change request
-    # is approved and updates the lifecycle_stage on the root record.
+    # is approved and links the farmer and recomputes the Ethiopian dates.
 
     async def post_approve(self, change_request: G2PRegisterChangeRequest, session: AsyncSession):
         from ..models import G2PRegisterCropSown
@@ -1323,29 +978,5 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
             return
 
         await self._link_local_farmer(record, session)
-        section_mnemonic = await self._resolve_section_mnemonic(change_request, session)
-        new_stage = _SECTION_LIFECYCLE_STAGE_MAP.get(section_mnemonic)
-        if new_stage:
-            record.lifecycle_stage = new_stage
-        else:
-            _logger.warning(
-                "crop sown %s: section %s approved but has no lifecycle_stage mapping — "
-                "lifecycle_stage unchanged (%s)",
-                record.internal_record_id, section_mnemonic, record.lifecycle_stage,
-            )
         record.rejection_reason = None
         await self._recompute_ec_dates_across_sections(change_request, session)
-        _logger.info(
-            "crop sown %s: section %s approved, lifecycle_stage -> %s",
-            record.internal_record_id, section_mnemonic, record.lifecycle_stage,
-        )
-
-    async def _resolve_section_mnemonic(
-        self, change_request: G2PRegisterChangeRequest, session: AsyncSession
-    ) -> str:
-        from openg2p_registry_core.models import G2PRegisterSection
-
-        if not change_request.section_id:
-            return ""
-        section = await session.get(G2PRegisterSection, change_request.section_id)
-        return getattr(section, "section_mnemonic", "") or ""

@@ -4,10 +4,9 @@
 The sample farmers are the Farmer Registry's sample people (the ETH-OAN pack in
 openg2p-data, oan-seed). This loader never creates a Farmer and never invents a
 Farmer ID: the Farmer Registry generates every Farmer ID. The loader asks the
-registry's own lookup (POST /oan/farmer-reference/resolve, the signed Farmer
-Registry search the app itself uses) for the Farmer ID of each person's Fayda
-number, and enters the person's records with it. The database is only read;
-every write goes through the staff API.
+registry's own Farmer register (read only) for the Farmer ID of each person's
+Fayda number, and enters the person's records with it. The database is only
+read; every write goes through the staff API.
 
 A person who is not in the Farmer Registry yet is not a failure: the person is
 counted as waiting for the Farmer Registry, logged, and left for the next run.
@@ -26,8 +25,8 @@ way every register change is approved:
 - the registry's workers ingest the approved intake into the register.
 
 Every value comes from the pack; the loader only moves the pack's dates
-(reference year PACK_YEAR) to the current crop year, as the registry accepts
-only the current year.
+(reference year PACK_YEAR) to the current crop year, which the Master Data list
+CROP_YEAR must hold.
 
 Staff accounts sign in as in the staff portal (staff IAM, then the Keycloak
 login form, then IAM's callback), with the sample users' password the chart
@@ -35,7 +34,7 @@ passes (global.aweApproverUserPassword). The loader never uses the password
 grant and never changes Keycloak.
 
 The staff IAM address is STAFF_IAM_URL when set. The platform's db-seed job
-(registry chart 1.2.2-rc.614) passes the staff API, the Keycloak token URL and
+(registry chart 1.2.2-rc.625) passes the staff API, the Keycloak token URL and
 the sample users, but no IAM address, so without it the loader takes IAM's
 public host from the Keycloak host the job does pass: keycloak.<domain> gives
 staff-iam.<domain>, the platform's own host names. It must be the public host:
@@ -89,8 +88,8 @@ ingest: the farmer's next stage is not submitted before it is in the register.
 
 Network: requests cross the public ingress (staff IAM, Keycloak) and the
 staff API; a connection error, a timeout or a gateway status (502, 503, 504)
-is retried with backoff. INTAKE_SEED_VERIFY_TLS=false (an explicit opt-out the chart must set; certificates are checked by default)
-skips certificate checks. The chart's INTAKE_SEED_MAX_HOUSEHOLDS and KEYCLOAK_*
+is retried with backoff. TLS verifies certificates and hostnames. The chart's
+INTAKE_SEED_MAX_HOUSEHOLDS and KEYCLOAK_*
 settings are not used: the pack decides what is loaded and Keycloak is never
 called directly.
 """
@@ -153,29 +152,26 @@ PACK = os.environ.get("SAMPLE_PACK", "ETH-OAN")
 PACK_YEAR = 2026  # the reference year of the pack's crop dates
 OPENG2P_DATA_DIR = Path(os.environ.get("OPENG2P_DATA_DIR", "/openg2p-data"))
 LOOKUP = "crop_farmer_lookup"
-RESOLVE_PATH = "/oan/farmer-reference/resolve"
-NOT_IN_REGISTRY = ("FARMER_REFERENCE_NOT_FOUND", "FARMER_REFERENCE_SOURCE_NOT_APPROVED",
-                   "FARMER_REFERENCE_IDENTITY_MISMATCH")
 # Each stage's form, its season section, and its list sections with the pack key
 # that fills them; the first list is the stage's own and must have rows.
 STAGES = (
-    ("Crop planning intake", "cropsown_intake_season_section_01",
+    ("Crop 1 planning intake", "cropsown_intake_season_section_01",
      (("cropsown_planning_details_section_01", "planning"), ("cropsown_cluster_details_section_01", "clusters"))),
-    ("Crop cultivation intake", "cropsown_common_intake_season_section_01",
+    ("Crop 2 cultivation intake", "cropsown_common_intake_season_section_01",
      (("cropsown_cultivation_details_section_01", "cultivation"),
       ("cropsown_cultivation_cluster_details_section_01", "cultivation_clusters"))),
-    ("Crop sowing intake", "cropsown_common_intake_season_section_01",
+    ("Crop 3 sowing intake", "cropsown_common_intake_season_section_01",
      (("cropsown_sowing_details_section_01", "sowing"), ("cropsown_infestation_details_section_01", "infestations"))),
-    ("Crop harvesting intake", "cropsown_common_intake_season_section_01",
+    ("Crop 4 harvesting intake", "cropsown_common_intake_season_section_01",
      (("cropsown_harvest_details_section_01", "harvest"),)),
 )
 # The sample records' ids are derived from these names, which are the forms' names
 # before they lost their numbers; renaming a form must not give the samples new ids.
 SEED_KEYS = {
-    "Crop planning intake": "1.Crop Sown Planning Intake",
-    "Crop cultivation intake": "2.Crop Sown Cultivation Intake",
-    "Crop sowing intake": "3.Crop Sown Sowing Intake",
-    "Crop harvesting intake": "4.Crop Sown Harvesting Intake",
+    "Crop 1 planning intake": "1.Crop Sown Planning Intake",
+    "Crop 2 cultivation intake": "2.Crop Sown Cultivation Intake",
+    "Crop 3 sowing intake": "3.Crop Sown Sowing Intake",
+    "Crop 4 harvesting intake": "4.Crop Sown Harvesting Intake",
 }
 # The intake forms have no location section: the Address comes from the Farmer Registry, and each
 # Planning row takes its land position in latitude and longitude (97c_planning_map_location.sql).
@@ -245,7 +241,7 @@ def plan(people: list[dict], crops: list[dict], year: int,
                 continue
             root = seed_record_id("cropsown-sample", who, SEED_KEYS[form], year)
             sections = {
-                LOOKUP: [{"internal_record_id": root, "fayda_id": person["national_id"]}],
+                LOOKUP: [{"internal_record_id": root}],  # the Farmer ID is added once the Farmer is found
                 season_section: [{"internal_record_id": root, "crop_year": str(year),
                                   "production_season": season}],
             }
@@ -268,11 +264,8 @@ def plan(people: list[dict], crops: list[dict], year: int,
 
 
 def tls_context() -> ssl.SSLContext:
-    """Certificates are checked unless INTAKE_SEED_VERIFY_TLS is false."""
     context = ssl.create_default_context()
-    if os.environ.get("INTAKE_SEED_VERIFY_TLS", "true").strip().lower() == "false":
-        context.check_hostname = False
-        context.verify_mode = ssl.CERT_NONE
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     return context
 
 
@@ -417,6 +410,19 @@ class Registry:
             cur.execute(sql, params)
             return cur.fetchall()
 
+    def farmer_reference(self, fayda_id: str, *_ignored) -> dict:
+        """The active Farmer in the Farmer register with this Fayda number (a 16-digit FAN, or the sample
+        person's 12-digit number, which only this lookup in the Farmer register uses)."""
+        column = "fayda_fan_id" if len(fayda_id) == 16 else "fayda_fin"
+        found = self.rows(f"SELECT functional_record_id FROM g2p_register_farmers WHERE {column} = %s"
+                          " AND record_status = 'ACTIVE' AND functional_record_id IS NOT NULL", (fayda_id,))
+        ids = sorted({row[0] for row in found})
+        if not ids:
+            raise ReferencePending(f"Fayda number {fayda_id} is not in the Farmer register yet")
+        if len(ids) > 1:
+            raise RuntimeError(f"Fayda number {fayda_id} belongs to more than one Farmer")
+        return {"farmer_id": ids[0]}
+
     def forms(self) -> dict[str, tuple[str, str, dict[str, str]]]:
         """Each stage form's id, its register, and the register of each of its sections."""
         found = self.rows(
@@ -438,14 +444,14 @@ class Registry:
                 raise RuntimeError(f"form {form} has no section {', '.join(missing)}")
         return forms
 
-    def stage_intakes(self, form_id: str, fin: str, year: int, root: str) -> list[tuple[str, str, str, str]]:
+    def stage_intakes(self, form_id: str, farmer_id: str, year: int, root: str) -> list[tuple[str, str, str, str]]:
         """Intakes on a stage form for this person and crop year, and the loader's own one by its root record
         id even before its season (crop year) is saved: (submission, draft, approval, root record)."""
         return [(str(sid), draft, approval, str(rid)) for sid, draft, approval, rid in self.rows(
             "SELECT s.submission_id, s.draft_status, s.approval_status, c.internal_record_id"
             " FROM g2p_intake_form_submissions s JOIN g2p_intake_form_crop_sowns c ON c.submission_id = s.submission_id"
-            " WHERE s.form_id = %s AND (c.internal_record_id = %s OR (c.fayda_fin = %s AND c.crop_year = %s))",
-            (form_id, root, fin, str(year)))]
+            " WHERE s.form_id = %s AND (c.internal_record_id = %s OR (c.farmer_id = %s AND c.crop_year = %s))",
+            (form_id, root, farmer_id, str(year)))]
 
     def approval_status(self, submission_id: str) -> str | None:
         found = self.rows("SELECT approval_status FROM g2p_intake_form_submissions WHERE submission_id = %s",
@@ -616,7 +622,7 @@ class Loader:
                         continue
                     form_id = self.forms[stage_def["form"]][0]
                     stage = self._with_farmer_id(stage_def, reference["farmer_id"])
-                    previous = self.registry.stage_intakes(form_id, person["foundational_id"], self.year,
+                    previous = self.registry.stage_intakes(form_id, reference["farmer_id"], self.year,
                                                            stage["root"])
                     approved = [sid for sid, _, approval, _ in previous if approval == "APPROVED"]
                     failed = [(sid, self.registry.ingest_failure(sid)) for sid in approved]
@@ -688,21 +694,11 @@ class Loader:
         log(f"    {stage_def['form']}: ingest pending ({why}); {len(remaining)} later stages left for the next run")
 
     def resolve_farmer(self, fayda_id: str) -> dict:
-        """The Farmer ID of a person's Fayda number, from the app's own signed Farmer Registry lookup.
+        """The Farmer ID of a person's Fayda number, from this registry's own Farmer register.
 
-        Not found, not approved, or ids of different farmers: the person waits (ReferencePending). An
-        unreachable or unconfigured registry is a failure of this person only; the next run retries."""
-        digits = "".join(str(fayda_id).split())
-        key = "fayda_fan_id" if len(digits) == 16 else "fayda_fin"
-        try:
-            found = self.submitter.post(RESOLVE_PATH, {key: digits})
-        except RuntimeError as exc:
-            if any(code in str(exc) for code in NOT_IN_REGISTRY):
-                raise ReferencePending(f"Fayda number {digits} is not in the Farmer Registry yet ({exc})") from exc
-            raise
-        if not found.get("farmer_id"):
-            raise RuntimeError(f"the Farmer Registry returned no Farmer ID for Fayda number {digits}")
-        return found
+        A Farmer reaches the register from the Farmer Registry (an approved intake); one that is not here
+        yet makes the person wait (ReferencePending) and the next run looks again."""
+        return self.registry.farmer_reference("".join(str(fayda_id).split()), None, None)
 
     def wait_time(self, timeout: int) -> int:
         """`timeout`, cut to what is left before the hard limit."""

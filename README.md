@@ -11,7 +11,7 @@ domain source from `6d54496255452fa11a5e90459aa80b015bd1d48f`. Legacy develop an
 
 This is an incomplete source port and **cannot be promoted or installed**.
 See [the current delivery candidate](docs/refactor-candidate.md) for the latest
-source, Helm, popup-only FIN and verification boundaries.
+source, Helm, Farmer ID or FAN and verification boundaries.
 The seed preflight stops before any database mutation. See
 [the blockers](docs/refactor/STATUS.json) and [source decisions](docs/refactor/SOURCE_MAP.json).
 Existing Jenkins deployment branches, credential references, ECR repositories,
@@ -38,6 +38,11 @@ archives through [the central profile](ci/deploy/oan-chart.json). Deployment
 remains blocked until the explicit acceptance requirements pass.
 
 What checks a change, where it runs and how to run it locally: [ci/README.md](ci/README.md).
+
+## Registry development
+
+To add or change a register, table, section, widget or rule in `cropsown-extension/`, read the
+[developer guide](docs/development/building-a-register.md).
 
 ## Branches, environments and promotion
 

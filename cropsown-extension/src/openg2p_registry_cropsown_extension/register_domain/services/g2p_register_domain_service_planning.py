@@ -28,10 +28,8 @@ class G2PRegisterDomainServicePlanning(G2PRegisterDomainService):
     async def validate_domain_attributes(self, records: list[dict], session=None, **kwargs):
         from .field_rules import validate_record_fields
         await validate_record_fields(records, table=True)
-        _logger.warning("VALIDATION RECORDS PAYLOAD: %s", records)
         from .domain_validation_utils import is_record_deleted
         active_records = [r for r in records if not is_record_deleted(r)]
-        _logger.warning("ACTIVE RECORDS PAYLOAD: %s", active_records)
         for record in active_records:
             # The map can hand back numbers; the columns hold text, as on the crop record.
             for key in ("latitude", "longitude", "crop_latitude", "crop_longitude"):
@@ -71,7 +69,8 @@ class G2PRegisterDomainServicePlanning(G2PRegisterDomainService):
             compute_season_parts(record)
             self._validate_date_in_season(record, "planned_date")
             self._validate_planned_area(record)
-            self._validate_season_window(record)
+            from .domain_validation_utils import validate_season_window
+            validate_season_window(record)
             self._validate_planned_date(record)
         self._validate_cumulative_planned_area(active_records)
         self._validate_no_duplicate_commodity_season(active_records)
@@ -86,23 +85,16 @@ class G2PRegisterDomainServicePlanning(G2PRegisterDomainService):
         planned_area = as_float(record.get("planned_area"))
         if planned_area is not None and planned_area <= 0:
             validation_error("Planned crop area must be greater than zero")
-        # Same row: a Planned crop area needs the Total land area it is part of (ODK
-        # checks it on the phone).
+        # Same row: a Planned crop area needs the Total land area it is part of (ODK checks it on
+        # the phone); not on a form row, whose land may have no area in the Farmer Registry.
         from .domain_validation_utils import is_blank
-        if planned_area is not None and is_blank(record.get("land_area")):
+        if planned_area is not None and is_blank(record.get("land_area")) and record.get("sync_id") == "INGESTED":
             validation_error("Enter Total land area first: Planned crop area needs Total land area.")
 
         land_area = as_float(record.get("land_area"))
         if planned_area is not None and land_area is not None and land_area > 0:
             if planned_area > land_area:
                 validation_error(f"Planned crop area ({planned_area} hectares) cannot be greater than Total land area ({land_area} hectares).")
-
-    def _validate_season_window(self, record: dict) -> None:
-        """End date on or after Start date (both given), on Next, submit, ODK, file
-        import and change requests."""
-        start, end = parse_date(record.get("start_gc")), parse_date(record.get("end_gc"))
-        if start and end and end < start:
-            validation_error("End date cannot be earlier than Start date.")
 
     def _validate_cumulative_planned_area(self, records: list[dict]) -> None:
         by_land: dict[str, list[dict]] = {}
@@ -113,8 +105,11 @@ class G2PRegisterDomainServicePlanning(G2PRegisterDomainService):
 
         for land_id, land_records in by_land.items():
             total_planned = sum(as_float(r.get("planned_area")) or 0.0 for r in land_records)
-            land_area = next((as_float(r.get("land_area")) for r in land_records if as_float(r.get("land_area")) is not None and as_float(r.get("land_area")) > 0), None)
-            if land_area is not None and land_area > 0 and total_planned > land_area + 1e-6:
+            areas = [area for r in land_records if (area := as_float(r.get("land_area"))) and area > 0]
+            if any(r.get("sync_id") == "INGESTED" for r in land_records):
+                areas = areas[:1]
+            land_area = max(areas, default=0.0)
+            if land_area > 0 and total_planned > land_area + 1e-6:
                 validation_error(
                     f"Total planned crop area ({total_planned:g} hectares) across all records for Land ID '{land_id}' "
                     f"exceeds Total land area ({land_area:g} hectares)."

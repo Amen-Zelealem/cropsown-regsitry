@@ -118,9 +118,10 @@ def validate_date_in_window(record: dict, field: str, label: str) -> None:
 
 
 # Irrigation (dry season) is farmed without rain, so Rainfed is not a water source for it
-# (Master Data lists CROP_SEASON and WATER_SOURCE).
+# (Master Data lists CROP_SEASON and WATER_SOURCE). Rainfed is "rainfall" (the WS_*
+# codes were retired in version 2 of the list).
 DRY_SEASON = "SEASON_IRRIGATION"
-RAINFED = ("WS_RAINFED", "RAINFED")
+RAINFED = ("RAINFALL",)
 
 
 def validate_water_source_for_season(record: dict, prod_season=None) -> None:
@@ -153,7 +154,7 @@ def validate_alphabetical_name(value, field_name: str) -> None:
         return
     import re
     # Non-person botanical/local names retain their separate legacy contract.
-    if not re.match(r"^[a-zA-Z0-9\s\.\-_]+$", str(value).strip()):
+    if not re.match(r"^[a-zA-Z0-9\s\.\-_×()']+$", str(value).strip()):
         validation_error(f"{field_name} can contain only letters, numbers and spaces")
 
 
@@ -210,6 +211,7 @@ def get_attribute_variants(value, prefix: str = "") -> list[str]:
 
 
 async def resolve_production_season(record: dict, session) -> str | None:
+    """The Production season of the record's Crop record; fails closed: refuses when it cannot be found or read."""
     if not isinstance(record, dict):
         return None
 
@@ -243,8 +245,12 @@ async def resolve_production_season(record: dict, session) -> str | None:
         try:
             async with intake_session() as own_session:
                 return await resolve_production_season(enriched, own_session)
+        except G2PRegistryException:
+            raise
         except Exception:
-            return None
+            validation_error(
+                "The Production season could not be checked just now. Wait a minute and try again."
+            )
 
     submission_id = record.get("submission_id")
     if session and submission_id:
@@ -327,24 +333,23 @@ async def resolve_production_season(record: dict, session) -> str | None:
                     return row_ip[0]
 
     if session:
-        fayda_fan_id = record.get("fayda_fan_id") or record.get("fayda_id")
-        farmer_id = record.get("farmer_id")
-        if fayda_fan_id or farmer_id:
-            from sqlalchemy import text
-            query = "SELECT production_season FROM g2p_register_crop_sowns WHERE record_status = 'ACTIVE' AND production_season IS NOT NULL"
-            params = {}
-            if farmer_id:
-                query += " AND farmer_id = :farmer_id"
-                params["farmer_id"] = str(farmer_id).strip()
-            elif fayda_fan_id:
-                query += " AND (TRIM(fayda_fan_id) = :fayda_id OR REPLACE(fayda_fan_id, ' ', '') = :fayda_id)"
-                params["fayda_id"] = str(fayda_fan_id).strip()
-            res_reg2 = await session.execute(text(query), params)
-            row_reg2 = res_reg2.fetchone()
-            if row_reg2 and row_reg2[0]:
-                return row_reg2[0]
+        from sqlalchemy import text
 
-    return None
+        from .cropsown_intake_validation_service import farmer_records
+
+        found = await farmer_records(session, record.get("farmer_id"),
+                                     record.get("fayda_fan_id") or record.get("fayda_id"))
+        if found:
+            row = (await session.execute(
+                text("SELECT production_season FROM g2p_register_crop_sowns "
+                     "WHERE internal_record_id = ANY(:ids) AND production_season IS NOT NULL"),
+                {"ids": found})).fetchone()
+            if row and row[0]:
+                return row[0]
+
+    validation_error(
+        "The Production season could not be found. Enter the Production season in Farmer identity and save it first."
+    )
 
 
 async def run_previous_section_validation(validator, records: list[dict], session) -> None:
@@ -435,6 +440,10 @@ async def run_record_cross_validation(check, record: dict, session) -> None:
     try:
         async with intake_session() as own_session:
             await check(enriched, own_session)
+        if enriched is not record:
+            # The check ran on a copy (it carries the submission id): what it filled in
+            # belongs to the record the platform goes on to save.
+            record.update({key: value for key, value in enriched.items() if key != "submission_id"})
     except G2PRegistryException:
         raise
     except Exception:

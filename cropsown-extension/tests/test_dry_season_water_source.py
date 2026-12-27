@@ -26,6 +26,11 @@ from openg2p_registry_cropsown_extension.register_domain.services.g2p_register_d
 MESSAGE = ("Water source cannot be Rainfed when the Season is Irrigation (dry season). "
            "Choose the irrigation water source.")
 
+# The WATER_SOURCE codes of the ETH-OAN pack the registry is seeded with (openg2p-data #94, Gen1
+# codes): Rainfed is "rainfall"; the WS_* codes were retired in version 2 of the list.
+RAINFED_CODES = ("rainfall",)
+IRRIGATION_CODES = ("irrigation_ground", "irrigation_surface", "well_water", "water_harvesting", "surface_water")
+
 SECTIONS = {
     "planning": (G2PRegisterDomainServicePlanning, {"land_id": "L1", "commodity": "CROP_TEFF"}),
     "cultivation": (G2PRegisterDomainServiceCultivation, {"land_id": "L1", "commodity": "CROP_TEFF"}),
@@ -40,23 +45,25 @@ def save(section, **fields):
     asyncio.run(service().validate_domain_attributes([record], session=None))
 
 
+@pytest.mark.parametrize("code", RAINFED_CODES)
 @pytest.mark.parametrize("section", SECTIONS)
-def test_rainfed_in_the_dry_season_is_refused(section):
+def test_rainfed_in_the_dry_season_is_refused(section, code):
     with pytest.raises(G2PRegistryException) as error:
-        save(section, water_source="WS_RAINFED")
+        save(section, water_source=code)
     assert error.value.message == MESSAGE
 
 
+@pytest.mark.parametrize("code", IRRIGATION_CODES)
 @pytest.mark.parametrize("section", SECTIONS)
-def test_an_irrigation_source_in_the_dry_season_is_accepted(section):
-    save(section, water_source="WS_IRRIGATION_SURFACE")
+def test_an_irrigation_source_in_the_dry_season_is_accepted(section, code):
+    save(section, water_source=code)
     save(section)  # no water source given
 
 
 @pytest.mark.parametrize("section", SECTIONS)
 def test_rainfed_in_the_rainy_seasons_is_accepted(section):
     for season in ("SEASON_MEHER", "SEASON_BELG"):
-        save(section, production_season=season, season=season, water_source="WS_RAINFED")
+        save(section, production_season=season, season=season, water_source="rainfall")
 
 
 def test_without_a_row_season_the_production_season_decides():
@@ -65,6 +72,6 @@ def test_without_a_row_season_the_production_season_decides():
     )
 
     with pytest.raises(G2PRegistryException):
-        validate_water_source_for_season({"water_source": "WS_RAINFED"}, "SEASON_IRRIGATION")
-    validate_water_source_for_season({"water_source": "WS_RAINFED"}, "SEASON_MEHER")
-    validate_water_source_for_season({"water_source": "WS_RAINFED", "season": "SEASON_MEHER"}, None)
+        validate_water_source_for_season({"water_source": "rainfall"}, "SEASON_IRRIGATION")
+    validate_water_source_for_season({"water_source": "rainfall"}, "SEASON_MEHER")
+    validate_water_source_for_season({"water_source": "rainfall", "season": "SEASON_MEHER"}, None)

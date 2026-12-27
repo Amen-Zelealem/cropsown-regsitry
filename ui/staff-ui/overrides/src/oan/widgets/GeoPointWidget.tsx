@@ -12,6 +12,7 @@ import {
 } from '@openg2p/registry-widgets';
 import { levelOf, unitUnderPin } from './boundaries';
 import { levelsAbove, masterDataChain, type GeoLevel, type HierarchyEntry } from './geoChain';
+import { useRow } from './RowFill';
 
 type Config = Record<string, any>;
 
@@ -66,9 +67,13 @@ const DEFAULTS = {
 const LABELS: Record<string, string> = {
     oan_map_use_my_location: 'Use my location',
     oan_map_clear: 'Clear pin',
-    oan_map_hint: 'Click the map at the record location to fill the location; drag to move, scroll or use + and - to zoom.',
+    oan_map_hint: 'Use my location fills the latitude and longitude from this device. Drag to move the map, scroll or use + and - to zoom.',
     oan_map_locating: 'Finding your location...',
-    oan_map_no_location: 'Your location is not available.',
+    oan_map_no_location: 'Your location is not available on this device. Check that location is switched on, then choose Use my location to try again.',
+    oan_map_location_refused:
+        'Location access was refused. Allow location for this site in your browser settings, then choose Use my location to try again.',
+    oan_map_location_timeout: 'Your location could not be found in time. Move to an open area, then choose Use my location to try again.',
+    oan_map_location_invalid: 'The location this device gave is not valid. Choose Use my location to try again.',
     oan_map_latitude: 'Latitude',
     oan_map_longitude: 'Longitude',
     oan_map_altitude: 'Altitude (metres)',
@@ -160,7 +165,8 @@ async function elevationAt(urlTemplate: string, lat: number, lon: number): Promi
  * at the pin from "elevationUrl" (when configured). The three values can also
  * be typed.
  *
- * With "bounds" the map stays inside the country. With "boundaries" the pin
+ * With "bounds" the map and the pin stay inside that box (Crop sets the whole world,
+ * -90..90 and -180..180, so any place a device reports can be kept). With "boundaries" the pin
  * also fills the location hierarchy: "url" serves one level's polygons (Master
  * Data's, seeded from the country pack), the polygon under the pin gives a
  * unit id (a woreda, or where no woreda is drawn its zone or region, from the
@@ -183,6 +189,8 @@ async function elevationAt(urlTemplate: string, lat: number, lon: number): Promi
  *                                     geoSource: {service, method, levelsEndpoint, valuesEndpoint}}}
  */
 export function GeoPointWidget({ config }: { config: Config }) {
+    // The land's place in a crop row comes with the land (RowFill.tsx).
+    const grey = useRow(config)?.isGrey(config);
     const dispatch = useDispatch();
     const { t, schemaData, dataSourceRequestHandler } = useWidgetContext();
     const values = useSelector((state: WidgetRootState) => state.widget.values);
@@ -190,7 +198,7 @@ export function GeoPointWidget({ config }: { config: Config }) {
     const paths = (row?.paths ?? config['widget-data-path'] ?? {}) as Record<string, string>;
     const format = { ...DEFAULTS, ...(config['widget-data-format'] ?? {}) };
     const base = useBaseWidget({ config: { ...config, 'widget-data-path': paths.latitude } as never });
-    const readonly = config['widget-readonly'] === true || !base.isEnabled;
+    const readonly = config['widget-readonly'] === true || !base.isEnabled || !!grey;
 
     const label = useCallback(
         (key: string) => {
@@ -203,9 +211,13 @@ export function GeoPointWidget({ config }: { config: Config }) {
 
     const read = (path?: string) =>
         path ? num(getValueByPath(values, path) ?? getValueByPath(schemaData ?? {}, path)) : null;
+    // The stored text, shown as it is stored (the fields are never typed into).
+    const shown = (path?: string) => {
+        const value = path ? getValueByPath(values, path) ?? getValueByPath(schemaData ?? {}, path) : null;
+        return value === null || value === undefined ? '' : String(value);
+    };
     const lat = read(paths.latitude);
     const lon = read(paths.longitude);
-    const alt = read(paths.altitude);
     const pinned = lat !== null && lon !== null;
 
     const box = useRef<HTMLDivElement>(null);
@@ -343,12 +355,17 @@ export function GeoPointWidget({ config }: { config: Config }) {
 
     const pin = useCallback(
         async (point: { lat: number; lon: number }, altitude: number | null = null) => {
+            if (!(point.lat >= -90 && point.lat <= 90 && point.lon >= -180 && point.lon <= 180)) {
+                setStatus(label('oan_map_location_invalid'));
+                return;
+            }
             if (!within(point)) {
                 setStatus(label('oan_map_outside'));
                 return;
             }
             setStatus(null);
-            write({ latitude: round(point.lat, 7), longitude: round(point.lon, 7), ...(altitude !== null ? { altitude: round(altitude, 1) } : {}) });
+            // The device's own value, whole: no rounding, no padding.
+            write({ latitude: point.lat, longitude: point.lon, ...(altitude !== null ? { altitude: round(altitude, 1) } : {}) });
             void fillLocation(point);
             if (altitude === null && format.elevationUrl) {
                 const elevation = await elevationAt(String(format.elevationUrl), point.lat, point.lon);
@@ -358,7 +375,7 @@ export function GeoPointWidget({ config }: { config: Config }) {
         [fillLocation, format.elevationUrl, label, within, write],
     );
 
-    // Drag to pan; a press that does not move places the pin.
+    // Drag to pan. Neither a click nor a drag moves the pin: only the device's location does.
     const drag = useRef<{ x: number; y: number; origin: typeof origin; moved: boolean } | null>(null);
     const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
         if ((event.target as HTMLElement).closest('button')) return;
@@ -375,12 +392,8 @@ export function GeoPointWidget({ config }: { config: Config }) {
         const c = unproject(start.origin.x - dx + width / 2, start.origin.y - dy + height / 2, view.zoom);
         setView((v) => ({ ...v, center: c }));
     };
-    const onPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
-        const start = drag.current;
+    const onPointerUp = () => {
         drag.current = null;
-        if (!start || start.moved || readonly) return;
-        const rect = event.currentTarget.getBoundingClientRect();
-        void pin(unproject(origin.x + event.clientX - rect.left, origin.y + event.clientY - rect.top, view.zoom));
     };
 
     // Zoom about the cursor. A native listener, so the page does not scroll.
@@ -443,12 +456,30 @@ export function GeoPointWidget({ config }: { config: Config }) {
                 setView({ center: { lat: coords.latitude, lon: coords.longitude }, zoom: Number(format.pinZoom) });
                 void pin({ lat: coords.latitude, lon: coords.longitude }, coords.altitude ?? null);
             },
-            () => setStatus(label('oan_map_no_location')),
-            { enableHighAccuracy: true, timeout: 15000 },
+            (error) =>
+                setStatus(
+                    label(
+                        error.code === error.PERMISSION_DENIED
+                            ? 'oan_map_location_refused'
+                            : error.code === error.TIMEOUT
+                              ? 'oan_map_location_timeout'
+                              : 'oan_map_no_location',
+                    ),
+                ),
+            { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
         );
     };
 
-    const typed = (key: 'latitude' | 'longitude' | 'altitude', raw: string) => write({ [key]: raw === '' ? null : num(raw) });
+    const locateButton = (
+        <button type="button" className="oan-geo-locate" onClick={locateDevice}>
+            {label('oan_map_use_my_location')}
+        </button>
+    );
+    const clearButton = pinned ? (
+        <button type="button" onClick={() => write({ latitude: null, longitude: null, altitude: null })}>
+            {label('oan_map_clear')}
+        </button>
+    ) : null;
     const title = config['widget-label'] ? label(String(config['widget-label'])) : '';
 
     return (
@@ -460,21 +491,23 @@ export function GeoPointWidget({ config }: { config: Config }) {
                 .oan-geo-title { font-weight: 500; margin-bottom: 6px; color: var(--owt-color-text, #111827); }
                 .oan-geo-map {
                     position: relative; overflow: hidden; border-radius: 10px; touch-action: none; user-select: none;
-                    border: 1px solid var(--owt-color-border, #d1d5db); background: #e5e3df; cursor: ${readonly ? 'grab' : 'crosshair'};
+                    border: 1px solid var(--owt-color-border, #d1d5db); background: #e5e3df; cursor: grab;
                 }
                 .oan-geo-map img.tile { position: absolute; width: ${TILE}px; height: ${TILE}px; pointer-events: none; }
                 .oan-geo-pin { position: absolute; width: 26px; height: 26px; margin: -26px 0 0 -13px; pointer-events: none; }
                 .oan-geo-zoom { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: column; gap: 4px; }
-                .oan-geo-zoom button, .oan-geo-actions button {
+                .oan-geo-zoom button, .oan-geo-actions button, .oan-geo-fields button {
                     min-width: 30px; height: 30px; padding: 0 10px; font-size: 14px; cursor: pointer;
                     border-radius: var(--owt-btn-border-radius, 6px); background: var(--owt-btn-secondary-bg, #fff);
                     color: var(--owt-btn-secondary-color, #374151); border: 1px solid var(--owt-btn-secondary-border, #d1d5db);
                 }
                 .oan-geo-attr { position: absolute; right: 0; bottom: 0; padding: 1px 6px; font-size: 11px; background: rgba(255,255,255,.8); }
                 .oan-geo-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
-                .oan-geo-fields { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+                .oan-geo-fields { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; align-items: flex-end; }
+                .oan-geo-status { margin-top: 6px; }
                 .oan-geo-fields label { display: flex; flex-direction: column; font-size: 13px; color: var(--owt-color-text-muted, #6b7280); }
                 .oan-geo-fields input {
+                    background: var(--owt-color-surface-muted, #f3f4f6); cursor: default;
                     height: 30px; width: 150px; padding: 0 8px; border-radius: 10px; font-size: 14px;
                     border: 1px solid var(--owt-color-border, #d1d5db); color: var(--owt-color-text, #111827);
                 }
@@ -506,30 +539,31 @@ export function GeoPointWidget({ config }: { config: Config }) {
                 </div>
                 <div className="oan-geo-attr">{format.attribution}</div>
             </div>
-            {!readonly && (
+            {/* Not in a table row: there the row's own Latitude and Longitude columns sit under the
+                map, and the button stays with the map. */}
+            {!readonly && row && (
                 <div className="oan-geo-actions">
-                    <button type="button" onClick={locateDevice}>{label('oan_map_use_my_location')}</button>
-                    {pinned && (
-                        <button type="button" onClick={() => write({ latitude: null, longitude: null, altitude: null })}>
-                            {label('oan_map_clear')}
-                        </button>
-                    )}
+                    {locateButton}
+                    {clearButton}
                     <span className="oan-geo-hint">{status ?? label('oan_map_hint')}</span>
                 </div>
             )}
-            {/* In a table row the row's own Latitude and Longitude columns take the typed
-                values (and move the pin), so the map draws no boxes of its own there. */}
+            {/* In a table row the row's own Latitude and Longitude columns (read-only; the map fills
+                them) show the values, so the map draws no boxes of its own there. */}
             {!row && (
-                <div className="oan-geo-fields">
-                    {(['latitude', 'longitude', 'altitude'] as const).map((key) => (
-                        <label key={key}>
-                            {label(`oan_map_${key}`)}
-                            <input type="number" step="any" disabled={readonly}
-                                   value={(key === 'latitude' ? lat : key === 'longitude' ? lon : alt) ?? ''}
-                                   onChange={(e) => typed(key, e.target.value)} />
-                        </label>
-                    ))}
-                </div>
+                <>
+                    <div className="oan-geo-fields">
+                        {(['latitude', 'longitude', 'altitude'] as const).map((key) => (
+                            <label key={key}>
+                                {label(`oan_map_${key}`)}
+                                <input type="text" readOnly value={shown(paths[key])} />
+                            </label>
+                        ))}
+                        {!readonly && locateButton}
+                        {!readonly && clearButton}
+                    </div>
+                    {!readonly && <div className="oan-geo-hint oan-geo-status">{status ?? label('oan_map_hint')}</div>}
+                </>
             )}
         </div>
     );

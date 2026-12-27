@@ -1,0 +1,6 @@
+/* The platform's record header always prints Created by, Created at, Last Approved by and Last Approved at, with a
+   dash when the section does not carry them. A row of these is hidden while it holds only that dash; with a value it
+   shows. Nothing else has this class: the completion score, the ID and the status stay. */
+[class^="header-section-widget-"] .hdr-meta-row:has(> .hdr-meta-value[title="-"]) {
+  display: none;
+}

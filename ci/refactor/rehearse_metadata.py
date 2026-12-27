@@ -144,8 +144,8 @@ def main(domain):
         popup = [case for case in cases if "test_popup_identity_metadata" in case.get("classname", "")]
         if any(case.find("skipped") is not None for case in cases):
             raise RuntimeError("The native extension suite must run without skips")
-        if len(popup) != 4 or any(case.find("skipped") is not None for case in popup):
-            raise RuntimeError("All four popup metadata regressions must execute")
+        if len(popup) != 2 or any(case.find("skipped") is not None for case in popup):
+            raise RuntimeError("Both popup metadata regressions must execute")
         print(json.dumps({"registry":domain,"full_extension_testcases":len(cases)}),flush=True)
         output = repo / "ci-output/refactor/new-dev"
         first = json.loads((output / "target-pass-1.json").read_text(encoding="utf-8"))

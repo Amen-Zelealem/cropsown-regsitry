@@ -13,7 +13,7 @@ ROOT = Path(importlib.import_module(PACKAGE).__file__).parent
 
 pytestmark = pytest.mark.skipif('cropsown' not in PACKAGE, reason='crop transform')
 
-IDENTITY = {'farmer_identity': {'farmer_id': 'FR-000000000001', 'fayda_id': '001234567890'},
+IDENTITY = {'farmer_identity': {'farmer_id': 'FR-0000000001', 'fayda_id': '0000123456789012'},
             'production_season_info': {'crop_year': '2026', 'production_season': 'SEASON_MEHER'},
             '__system': {'submissionDate': '2026-11-11T08:00:00Z'}}
 INDEPENDENT = {'is_land_recorded': 'no', 'land_info_id': 'L1', 'land_area': 3}
@@ -38,12 +38,13 @@ def actual(value):
 
 def sowing(**details):
     row = {'cluster_status_ids': 'independent',
-           'independant_details': {**INDEPENDENT, 'crop_name_id': 'CROP_TEFF', **details}}
+           'independant_details': {**INDEPENDENT, 'crop_name_id': 'CROP_TEFF', 'sowing_date_gc': '2026-11-01', **details}}
     return render(sowing_details=[row])['cs_sowing_details'][0]
 
 
 def harvested(**details):
-    row = {'cluster_status_ids': 'independent', 'independant_details': {**INDEPENDENT, **details}}
+    asked = {'independent_harvest_date': '2026-11-01', 'independent_qty_harvested': 8}
+    row = {'cluster_status_ids': 'independent', 'independant_details': {**INDEPENDENT, **asked, **details}}
     return render(harvesting=[row])['cs_harvest_details'][0]['area_harvested']
 
 
@@ -72,10 +73,6 @@ def test_area_harvested_is_stored_as_entered():
 def test_a_future_sowing_date_is_kept():
     assert sowing(sowing_date_gc='2027-03-01')['sowing_date'] == '2027-03-01'
     assert sowing(sowing_date_gc='2026-07-01')['sowing_date'] == '2026-07-01'
-
-
-def test_a_blank_sowing_date_still_falls_back_to_the_submission_date():
-    assert sowing()['sowing_date'] == '2026-11-11'
 
 
 def test_no_placeholder_area_is_left_in_the_mapping():

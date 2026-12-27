@@ -31,7 +31,7 @@ See the service onboarding and enablement guide in `docs/service-onboarding.md`.
 
 The Crop Sown extension only checks that the Farmer ID named on an intake exists in
 the Farmer Registry (a signed, consent-enforced DCI search) and keeps that Farmer ID,
-and the optional Fayda ID, on the record. Nothing about the farmer is copied here.
+and the Fayda Alias Number (FAN), on the record. Nothing about the farmer is copied here.
 It is configured by `REGISTRY_FARMER_REFERENCE_*` variables, never by chart values:
 `DCI_URL`, `SENDER_ID`, `SOURCE_ID`, `SIGNING_KID`, `SOURCE_KID`, `CONSENT_AUDIENCE`,
 `CONSENT_CONTROLLER`, `CONSENT_PURPOSE`, `CONSENT_SCOPES`, the private key file

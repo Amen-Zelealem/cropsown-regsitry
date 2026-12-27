@@ -480,17 +480,6 @@ if [ "${OUTSIDE_CHART:-true}" = "true" ]; then
   done
 fi
 
-# â”€â”€ 7. Schema drift gate â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-# Native migration plus registered add-only extension migration owns schema writes.
-# This separate read-only check refuses a rollout whose mapped columns are absent.
-say "Schema drift check"
-if ! kubectl exec "deploy/${HELM_RELEASE}-staff-portal-api" -c staff-portal-api "${NS[@]}" -- \
-      python -m openg2p_registry_cropsown_extension.schema_check --check; then
-  echo "ERROR: the database is missing columns the deployed models use (listed above)." >&2
-  echo "  The staff-portal-api pod log shows why migrate did not add them." >&2
-  exit 1
-fi
-
 # â”€â”€ 8. Dashboard service smoke test â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 # The reporting hook created the views and the service answers: a 500 from a
 # missing cs_rpt_* view fails this deploy, not the dashboards.

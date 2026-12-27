@@ -16,6 +16,32 @@ class Translation:
     value: Any
 
 
+def fill_production_season(event: DatashareEvent) -> DatashareEvent:
+    """iFarm\'s production season and details season are the same season (code and name)."""
+    name = next(
+        (
+            row.get(field)
+            for rows in event.record.values() if isinstance(rows, list)
+            for row in rows if isinstance(row, dict)
+            for field in ("season", "cluster_season") if row.get(field)
+        ),
+        None,
+    )
+    record = dict(event.record)
+    changed = False
+    for key in ("cs_intake_season", "cs_common_intake_season"):
+        rows = record.get(key)
+        if name and isinstance(rows, list):
+            filled = [
+                {**row, "production_season": name}
+                if isinstance(row, dict) and not row.get("production_season") else row
+                for row in rows
+            ]
+            changed = changed or filled != rows
+            record[key] = filled
+    return replace(event, record=record) if changed else event
+
+
 def apply_value_maps(
     event: DatashareEvent, value_maps: dict[str, dict[str, Any]]
 ) -> tuple[DatashareEvent, list[Translation]]:

@@ -29,12 +29,8 @@ from ..services import G2PRegisterDomainServiceCropSown
 
 
 class G2PCropSown:
-    # Popup FIN evidence, distinct from the approved reference UID/FAN16.
+    # Retired: never written now; the column stays so records stored earlier still load.
     fayda_fin: Mapped[str] = mapped_column(String, nullable=True)
-    identity_verification_id: Mapped[str] = mapped_column(String, nullable=True)
-    last_authentication_status: Mapped[str] = mapped_column(String, nullable=True)
-    last_authenticated_on: Mapped[str] = mapped_column(String, nullable=True)
-    authentication_expiry_date: Mapped[str] = mapped_column(String, nullable=True)
 
 
     # ── Farmer (identified, held in the farmer registry) ──────────────────────

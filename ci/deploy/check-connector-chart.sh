@@ -34,8 +34,8 @@ grep -q 'name: cropsown-connector-postgres-init$' "$dir/out.yaml"
 test "$(grep -c 'name: CONNECTOR_VALIDATE_MAPPED_PAYLOAD$' "$dir/out.yaml")" -ge 3
 if grep -q 'kind: Job' "$dir/out.yaml"; then echo "FAIL: the chart renders a Job without definitions" >&2; exit 1; fi
 # With the definitions file the chart adds exactly the post-upgrade definitions hook.
-helm lint connector-chart -f "$dir/current.json" -f "$dir/override.json" -f definitions.newdev.yaml > /dev/null
-helm template cropsown-connector connector-chart -n crop -f "$dir/current.json" -f "$dir/override.json" -f definitions.newdev.yaml > "$dir/defs.yaml"
+helm lint connector-chart -f "$dir/current.json" -f "$dir/override.json" -f cropsown-connector.newdev.values.yaml -f definitions.newdev.yaml > /dev/null
+helm template cropsown-connector connector-chart -n crop -f "$dir/current.json" -f "$dir/override.json" -f cropsown-connector.newdev.values.yaml -f definitions.newdev.yaml > "$dir/defs.yaml"
 test "$(grep -c 'kind: Job' "$dir/defs.yaml")" -eq 1
 grep -q 'helm.sh/hook: post-install,post-upgrade' "$dir/defs.yaml"
 grep -q 'name: cropsown-connector-definitions$' "$dir/defs.yaml"
@@ -61,12 +61,19 @@ grep -q 'name: cropsown-connector-postgres-init$' "$staging"  # kept by preserve
 grep -q 'connector-cropsown-registry.qa.oanstaging.com' "$staging"
 grep -q '"istio-system/staging"' "$staging" || { echo "FAIL: the staging route does not bind istio-system/staging" >&2; exit 1; }
 grep -q 'cropsown_connector_crop' "$staging"
-# The API must expect the issuer of the tokens the definitions hook fetches (tokenUrl in
-# definitions.staging.yaml), not the New Dev issuer baked into the image.
-token_url=$(sed -n 's/^ *tokenUrl: *//p' definitions.staging.yaml)
-issuer=${token_url%/protocol/openid-connect/token}
-test -n "$issuer"
-test "$(grep -A1 'name: CONNECTOR_ADMIN_AUTH_ISSUER$' "$staging" | grep -c "value: \"$issuer\"")" -ge 3 || { echo "FAIL: staging API does not expect issuer $issuer" >&2; exit 1; }
+# The connector must expect the issuer of the tokens each definitions hook fetches.
+check_issuer() {
+  local defs=$1 manifest=$2 token_url issuer
+  token_url=$(sed -n 's/^ *tokenUrl: *//p' "$defs")
+  issuer=${token_url%/protocol/openid-connect/token}
+  test -n "$issuer"
+  test "$(grep -A1 'name: CONNECTOR_ADMIN_AUTH_ISSUER$' "$manifest" | grep -Fc "value: \"$issuer\"")" -ge 3 || {
+    echo "FAIL: $manifest does not configure issuer $issuer" >&2
+    exit 1
+  }
+}
+check_issuer definitions.newdev.yaml "$dir/defs.yaml"
+check_issuer definitions.staging.yaml "$staging"
 # The connector signs the registry payload: api, worker and beat carry the kid and
 # the key from the crop lookup Secret, or every delivery is dead-lettered unsigned.
 test "$(grep -A1 'name: CONNECTOR_SIGNING_KID$' "$staging" | grep -c 'value: "crop-lookup-ed25519-')" -ge 3 || { echo "FAIL: staging connector has no signing kid" >&2; exit 1; }

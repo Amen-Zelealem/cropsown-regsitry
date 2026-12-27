@@ -10,11 +10,11 @@ How a Crop Sown Registry version is numbered, built and promoted. Where each ver
 | Repository version | `version` in [`init.yaml`](../init.yaml) | `1.0.0` |
 | Build version: image tag and chart version | `<version>-<branch>.<BUILD_NUMBER>` ([`ci/image_names.py`](../ci/image_names.py)) | `1.0.0-develop.310` |
 | Staging version | the rc of a develop build, added by the staging promotion | |
-| OpenG2P platform (`rpVersion`) | `appVersion` and the `openg2p-registry` dependency in `helm/openg2p-cropsown-registry/Chart.yaml`, and `ARG RP_VERSION` in the platform Dockerfiles | `1.2.2-rc.614` |
+| OpenG2P platform (`rpVersion`) | `appVersion` and the `openg2p-registry` dependency in `helm/openg2p-cropsown-registry/Chart.yaml`, and `ARG RP_VERSION` in the platform Dockerfiles | `1.2.2-rc.625` |
 | Crop sown extension package | `__version__` in `cropsown-extension/src/openg2p_registry_cropsown_extension/__init__.py` | `1.0.0` |
 
 The six platform images carry `-<rpVersion>` in their repository name, so a platform bump starts new ECR repositories:
-`eoan/cropsown-registry/staff-api-1.2.2-rc.614:1.0.0-develop.310`. The connector and dashboard images do not. ECR tags
+`eoan/cropsown-registry/staff-api-1.2.2-rc.625:1.0.0-develop.310`. The connector and dashboard images do not. ECR tags
 are immutable. The naming follows oan-helm `docs/release/naming-standard.md`, section 6.
 
 `helm/openg2p-cropsown-registry/Chart.yaml` keeps `version: 0.0.0`. The build writes the real version into the archive
@@ -31,7 +31,10 @@ still have the same one. See [promotion version](../ci/release/README.md).
 2. **Merge `develop` into `staging`.** The staging build promotes the chart develop built from the same tree. It adds
    the rc tag to the same image digests, deploys to staging and publishes the rc chart to `repository/staging/`.
    Nothing is rebuilt.
-3. **Production.** Not defined yet ([deployment](deployment.md#production)).
+3. **Production.** Merge `staging` into `main` by pull request. Pin the staging rc UAT ran in
+   [`ci/deploy/oan-chart-prod.json`](../ci/deploy/oan-chart-prod.json), with ATI's values and `upgradeFrom`. On `main`,
+   run the operator action `prod-dry-run`. After release approval, take the database backup and run `prod-deploy`
+   with its reference ([deployment](deployment.md#production), [prod rollback](prod-rollback.md)).
 
 Before step 2, add the changes to [CHANGELOG.md](../CHANGELOG.md) under a heading for the version being promoted.
 
@@ -55,6 +58,9 @@ The script does not move the other copies of the version, so move them by hand w
 
 `grep -rn 'rc\.[0-9]' Jenkinsfile ci/pipelines ci/refactor docker` lists them. No test checks these copies yet.
 
+When the widget library version changes (it follows the staff UI pin, `ui/staff-ui/deps.json`), run
+`bash ci/widgets/check-record-link.sh`: it shows whether the record number link still works.
+
 ## Rollback
 
 What the pipelines do today:
@@ -62,7 +68,14 @@ What the pipelines do today:
 - New Dev: the deploy is not `--atomic`, so a failed upgrade leaves the release `failed` until the next good build.
 - Staging: a failed upgrade is rolled back to the last deployed Helm revision.
 - A Helm rollback restores the chart and values, not data that hooks or users wrote.
+- Production: `prod-deploy` is `--atomic`; the runbook is [prod rollback](prod-rollback.md).
 - Data is restored only from a backup. See [rollback and recovery](deployment.md#rollback-and-recovery).
 
 The rollback policy is still to be agreed: when a release is rolled back instead of fixed forward, who decides, and
 how a database change is undone.
+
+## Staging on empty databases
+
+After a change that no upgrade can apply, run the staging job with **FRESH_INSTALL** ticked
+([`ci/deploy/fresh-install-staging.sh`](../ci/deploy/fresh-install-staging.sh)). The old databases are renamed
+to `<name>_bak_<time>`, not dropped.

@@ -33,7 +33,7 @@ def test_domain_fan_stores_compact_ascii_without_losing_zeroes(value):
 def test_bad_fan_names_the_field_and_repair(value):
     with pytest.raises(Exception) as failure:
         service._validate_fayda_fan_id({"fayda_fan_id": value})
-    assert "Fayda FAN ID: enter exactly 16 digits" in str(failure.value)
+    assert "Fayda Alias Number (FAN): enter exactly 16 digits" in str(failure.value) and "FIN" not in str(failure.value)
 
 
 @pytest.mark.parametrize("value",["0012345678901234","0012 3456 7890 1234"])
@@ -41,9 +41,9 @@ def test_actual_native_intake_schema_also_stores_compact_fan(value):
     assert _native_schema({"fayda_fan_id": value})["fayda_fan_id"] == "0012345678901234"
 
 
-def test_actual_native_intake_schema_allows_fin_without_fan_or_unresolved_farmer_id():
-    model = _native_schema({"fayda_fin": "001234567890"})
-    assert model["fayda_fin"] == "001234567890" and model["fayda_fan_id"] is None and model["farmer_id"] is None
+def test_actual_native_intake_schema_allows_a_fan_without_a_farmer_id_yet():
+    model = _native_schema({"fayda_fan_id": "0012345678901234"})
+    assert model["fayda_fan_id"] == "0012345678901234" and model["farmer_id"] is None
 
 
 def _native_schema(payload):
@@ -61,7 +61,7 @@ importlib.import_module('openg2p_registry_staff_api.config').Settings.get_config
 importlib.import_module('openg2p_registry_extensions.app').Initializer()
 schema = importlib.import_module('openg2p_registry_extensions.register_domain.schemas.crop_sown').G2PIntakeFormSchemaCropSown
 model = schema(**json.loads(sys.argv[1]))
-print(json.dumps({name: getattr(model, name) for name in ['farmer_id', 'fayda_fin', 'fayda_fan_id']}))
+print(json.dumps({name: getattr(model, name) for name in ['farmer_id', 'fayda_fan_id']}))
 """
     result = subprocess.run([sys.executable, "-c", code, json.dumps(payload)], capture_output=True, text=True, timeout=30, check=True)
     return json.loads(result.stdout.splitlines()[-1])

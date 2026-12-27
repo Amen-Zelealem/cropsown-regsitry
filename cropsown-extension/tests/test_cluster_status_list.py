@@ -7,25 +7,26 @@ from pathlib import Path
 
 import pytest
 from jinja2 import Environment
+from seed_rows import sections, widgets
 
 PACKAGE = os.environ.get('REGISTRY_EXTENSION_MODULE', 'openg2p_registry_cropsown_extension')
 ROOT = Path(importlib.import_module(PACKAGE).__file__).parent
-ZZ_OAN = ROOT / 'meta_data' / 'zz-oan'
-OVERLAY = ZZ_OAN / '97k_cluster_status_list.sql'
-
 pytestmark = pytest.mark.skipif('cropsown' not in PACKAGE, reason='crop overlay')
 
-BASE = {'farmer_id': 'FR-000000000001', 'fayda_id': '0000 1234 5678 9012', 'crop_year': '2026',
+BASE = {'farmer_id': 'FR-0000000001', 'fayda_id': '0000 1234 5678 9012', 'crop_year': '2026',
         'production_season': 'SEASON_MEHER'}
-ODK_IDENTITY = {'farmer_identity': {'farmer_id': 'FR-000000000001', 'fayda_id': '001234567890'},
+ODK_IDENTITY = {'farmer_identity': {'farmer_id': 'FR-0000000001', 'fayda_id': '0000123456789012'},
                 'production_season_info': {'crop_year': '2026', 'production_season': 'SEASON_MEHER'},
                 '__system': {'submissionDate': '2026-11-11T08:00:00Z'}}
 DETAILS = {'sowing': 'cs_sowing_details', 'harvesting': 'cs_harvest_details'}
+# The other values a row of each form needs, on both sides.
+NEEDED = {'sowing': {'commodity': 'maize', 'area_sown': '1', 'sowing_date': '2026-07-01', 'cluster_season': 'SEASON_MEHER'},
+          'harvesting': {'commodity': 'maize', 'harvest_date': '2026-11-01', 'qty_harvested': '8'}}
 
 
 def file_import(form, row):
     template = (ROOT / 'templates' / f'crop_file_import_{form}_intake.j2').read_text(encoding='utf-8')
-    return json.loads(Environment().from_string(template).render(expanded={**BASE, **row}))[DETAILS[form]][0]
+    return json.loads(Environment().from_string(template).render(expanded={**BASE, **NEEDED[form], **row}))[DETAILS[form]][0]
 
 
 def odk(**data):
@@ -33,22 +34,13 @@ def odk(**data):
     return json.loads(Environment().from_string(template).render(expanded={**ODK_IDENTITY, **data}))
 
 
-def test_the_overlay_moves_sowing_and_harvest_to_the_list_and_its_codes():
-    sql = OVERLAY.read_text(encoding='utf-8')
-    assert "'cropsown_sowing_details_section_01', 'cropsown_harvest_details_section_01'" in sql
-    assert '"attribute_id": "CLUSTER_STATUS"' in sql and '"valueKey": "value_code"' in sql
-    assert '{"value": "CLUSTERED"}' in sql  # the CLUSTER rules, on every column of the table
-    for table in ('g2p_intake_form_sowings', 'g2p_register_sowings', 'g2p_register_history_sowings',
-                  'g2p_intake_form_harvests', 'g2p_register_harvests', 'g2p_register_history_harvests'):
-        assert f"'{table}'" in sql  # stored CLUSTER rows rewritten
-    assert 'RAISE EXCEPTION' in sql
-
-
-def test_the_overlay_runs_after_the_land_rows_and_before_the_dates():
-    names = sorted(p.name for p in ZZ_OAN.glob('*.sql'))
-    assert names.index('97g_sowing_harvest_land_rows.sql') < names.index(OVERLAY.name) < names.index('98_ethiopian_dates.sql')
-    assert names[-1] == '98_ethiopian_dates.sql'
-    assert len({n.split('_')[0] for n in names}) == len(names)
+def test_sowing_and_harvest_read_the_list_and_its_codes():
+    for section_id in ('cropsown_sowing_details_section_01', 'cropsown_harvest_details_section_01'):
+        ui = sections()[section_id]
+        (column,) = [w for w in widgets(ui) if w.get('column-key') == 'cluster_status']
+        source = column['widget-data-source']
+        assert source['params']['attribute_id'] == 'CLUSTER_STATUS' and source['valueKey'] == 'value_code'
+        assert "'value': 'CLUSTER'" not in str(ui) and "'value': 'CLUSTERED'" in str(ui)
 
 
 @pytest.mark.parametrize('form', ('sowing', 'harvesting'))
@@ -72,7 +64,9 @@ def test_file_import_stores_the_list_codes(form, given, stored):
     ('independent', ['INDEPENDENT']),
 ])
 def test_odk_stores_the_list_codes(answer, stored):
-    sowing = odk(sowing_details=[{'cluster_status_ids': answer}])['cs_sowing_details'][0]
-    harvest = odk(harvesting=[{'cluster_status_ids': answer}])['cs_harvest_details'][0]
+    row = {'cluster_status_ids': answer, 'independant_details': {
+        'area_sown': 1, 'sowing_date_gc': '2026-07-01', 'independent_harvest_date': '2026-11-01', 'independent_qty_harvested': 8}}
+    sowing = odk(sowing_details=[row])['cs_sowing_details'][0]
+    harvest = odk(harvesting=[row])['cs_harvest_details'][0]
     assert sowing['cluster_status'] == stored
     assert harvest['cluster_status'] == stored

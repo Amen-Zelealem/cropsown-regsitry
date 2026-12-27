@@ -45,6 +45,65 @@ select that theme in Registry Details if it is not already active, and reload th
 Removing the image leaves the theme's primary background color. Factory themes remain
 read-only.
 
+## Staff UI overrides kept as debt
+
+The seven overrides below compensate for gaps in the pinned OpenG2P platform staff UI (`deps.json`: `29d2a23`, `@openg2p/registry-widgets` `1.1.9-dev.17`). Each is kept as technical debt until OpenG2P ships the upstream fix.
+
+1. **Intake form Cancel returns to the registry (#332, G2R-259)**
+   - **Why it exists:** Cancelling a new Planning, Cultivation, Sowing, or Harvesting intake form navigated to the submissions list (`/intake-form/<type>`) and ran `window.location.reload()`, leaving staff on the form instead of returning to `/<locale>/register/<type>`.
+   - **Files:** `ui/staff-ui/overrides/src/app/[locale]/intake-form/[type]/new/[intakeFormId]/page.tsx`, `ui/staff-ui/overrides/src/oan/intakeCancel.ts` (test: `test/intake-cancel.test.mjs`).
+   - **Change vs. `29d2a23`:** Copies the platform `new/[intakeFormId]/page.tsx` and replaces `onCancel` (`router.push` to `/intake-form/${registerType}`) with `leaveIntakeFormToRegistry(window, locale, registerType)`, which rewrites history to `/<locale>/register/<type>` (so the platform's trailing `window.location.reload()` in `MultiSectionAccordionForms.tsx` stays on the registry) and calls `location.assign`.
+   - **Upstream change to delete it:** Remove `window.location.reload()` from `handleCancel` in `MultiSectionAccordionForms.tsx` and make the intake Cancel destination configurable (or route to `/register/<type>`) without copying the page.
+
+2. **Row-dialog cross-column numeric limit (#382, G2R-238)**
+   - **Why it exists:** In the Add crop planning dialog, entering a `Planned crop area` (`planned_area`) greater than `Total land area` (`land_area`) gave no immediate message until Next hit the server.
+   - **Files:** `ui/staff-ui/overrides/src/oan/widgets/OanNumberWidget.tsx`, `ui/staff-ui/overrides/src/oan/widgets/rowLimit.ts`, `ui/staff-ui/overrides/src/oan/widgets/register.ts` (metadata in `cropsown-extension/src/openg2p_registry_cropsown_extension/meta_data/register-metadata/g2p_register_sections.sql`; test: `test/row-limit.test.mjs`).
+   - **Change vs. `29d2a23`:** Wraps `NumberInputWidget` globally for `widget: 'number'`. Upstream `validateWidget` supports only static numeric `min`/`max`, and `DialogTableWidget` clears `widget-data-path` inside row dialogs (`DialogTableField`), so a `{path}` limit cannot be read. For columns with `oan-max-column`, `OanNumberWidget` reads the sibling dialog cell (`<table>-dlg-<n>-<column>`) from Redux and dispatches `setError` with `oan-max-message` when either value changes. Clicking Save in the dialog still closes and saves the row because `DialogTableWidget` validates only static `widget-data-validation` and clears cell errors on Save.
+   - **Upstream change to delete it:** Support sibling-field numeric limits (such as `maxField` / `minField` with custom messages, matching `minDateField` / `maxDateField`) in `@openg2p/registry-widgets` (`NumberInputWidget`, `useBaseWidget`, `validateWidget`, `TableWidget`) including inside `DialogTableWidget`, and enforce those bounds in `DialogTableWidget`'s `saveDialog` before closing.
+
+3. **Ethiopian calendar popup placement (#385, G2R-821)**
+   - **Why it exists:** The Ethiopian-calendar picker in `Edit Crop Planning` (and other dialogs or scrollable tables) opened clipped by overflow-scrolling ancestors.
+   - **Files:** `ui/staff-ui/overrides/src/oan/widgets/calendarPopup.ts`, `ui/staff-ui/overrides/src/oan/widgets/register.ts`.
+   - **Change vs. `29d2a23`:** Upstream `MultiCalendarDatePicker` renders `[role="dialog"][aria-label="Calendar"]` inline as an `absolute` child inside the field wrapper, which dialog bodies (`overflow-auto`) and table scrollers (`overflow-x-auto`) clip. `calendarPopup.ts` installs a `MutationObserver` on `document.body` that promotes the open popup to the browser top layer (`popover="manual"` + `showPopover()`, with a fixed-position fallback) and places it below or above its field anchor on open, scroll, and resize.
+   - **Upstream change to delete it:** Render `MultiCalendarDatePicker`'s calendar popup in a portal (on `document.body` or top-layer `popover`) with viewport-aware positioning and portal-safe outside-click handling.
+
+4. **Bulk upload sample file download in Import dialog (#386, G2R-803)**
+   - **Why it exists:** Staff had to obtain the four crop import CSV templates from repository documentation instead of the **Import from file** dialog.
+   - **Files:** `ui/staff-ui/overrides/src/features/intake-form/components/ImportModal.tsx`, `ui/staff-ui/overrides/src/oan/sampleFiles.ts`, `docker/staff-ui/Dockerfile` (test: `test/test_import_sample_files.py`).
+   - **Change vs. `29d2a23`:** Copies upstream `ImportModal.tsx` to add a **Download sample file** link above `FileUploadField` keyed by `importFileConfig?.data_model_id` in `sampleFiles.ts`, while `docker/staff-ui/Dockerfile` copies the four CSVs from `import-templates/` into `.app/public/import-templates/`. Upstream `ImportModal.tsx` has no sample-file link or template download support on import configurations.
+   - **Upstream change to delete it:** Add an optional sample/template file or download endpoint to import configurations (`g2p_registry_import_file_configurations` / `importFileConfig`) and render the download link in upstream `ImportModal.tsx`.
+
+5. **Record number link on the farmer's page**
+   - **Why it exists:** The platform's table widgets have no link setting, and a read-only cell shows any custom widget as plain text; only `parent-lookup` is looked up in the widget registry.
+   - **Files:** `ui/staff-ui/overrides/src/oan/widgets/RecordLinkWidget.tsx`, `recordLink.ts`, `register.ts` (column settings `oan-record-register` and `oan-record-rows`; tests: `test/record-link.test.mjs`, `ci/widgets/check-record-link.sh`, which no pipeline runs: run it by hand whenever the pinned widget library changes).
+   - **Change vs. `29d2a23`:** Registers `parent-lookup` as a pass-through: a marked column shows a link to the one row with that record number, every other column renders the platform's lookup.
+   - **Upstream change to delete it:** A link setting on table columns.
+
+6. **Crop rows that fill themselves**
+   - **Why it exists:** `DialogTableWidget` drops enable and disable conditions inside its row window and gives a widget no way to fill or lock the other cells of the row.
+   - **Files:** `ui/staff-ui/overrides/src/oan/widgets/`: `rowRules.ts` (the rules and the column marks), `farmRows.ts` (what is read), `RowFill.tsx`, `RowFields.tsx`, `useRowsGuard.tsx`, `varietyFilter.ts`, `useVarietyFilter.ts`, `useOptions.ts`, `OanDateWidget.tsx`, `useRecordContext.ts`; `overrides/src/shared/widgets/RegistryWidgetProvider.tsx` hands the rows the season of their crop record (tests: `test/row-rules.test.mjs`, `test/farm-rows.test.mjs`, `test/variety-filter.test.mjs`).
+   - **Change vs. `29d2a23`:** Registers `dialog-table` and `date` as pass-throughs. In a table whose columns carry `oan-fill` marks, the row window reads the farmer's lands and earlier records, writes what is picked into the row and shows it grey. The window's Save checks static settings only, so these rules inform; the server decides.
+   - **Upstream change to delete it:** Enable and disable conditions, and filling from a picked record, inside `DialogTableWidget`.
+
+7. **Multi-select list closes after a tick and stays under its field**
+   - **Why it exists:** In Add sowing and Add harvest a tick on Cluster / non cluster status shows the rest of the row; the centred dialog grows, the field moves up, and the list stayed open where the field had been, over other fields. Land preparation method used the same list.
+   - **Files:** `ui/staff-ui/overrides/src/oan/widgets/OanMultiSelectWidget.tsx`, `ui/staff-ui/overrides/src/oan/widgets/multiSelectPopup.ts`, `ui/staff-ui/overrides/src/oan/widgets/register.ts` (test: `test/multi-select-popup.test.mjs`).
+   - **Change vs. `29d2a23`:** Registers `multi-select` as a pass-through around `MultiSelectWidget`. Upstream portals the list to `document.body` with fixed coordinates taken when it opens, recomputes them only on a window resize, and closes only on an outside mousedown or a scroll outside the list. The wrapper sends a `scroll` event from the field when the value changes, which closes the list, and while the list is open it checks the field's place each frame and sends a window `resize` when the field has moved.
+   - **Upstream change to delete it:** In `MultiSelectWidget`, close the list after a toggle (or make it configurable) and place it again when its trigger moves (`ResizeObserver` or anchored positioning).
+
+8. **Infestation incidents that belong to a Sowing row**
+   - **Why it exists:** A table cannot offer the rows of another section, and the intake form keeps its values in a store of its own, so nothing checks one section against another at Submit.
+   - **Files:** `ui/staff-ui/overrides/src/oan/widgets/`: `incidentRules.ts` (the rules and the marks), `IncidentTable.tsx`, `useIncidentStop.ts`, `register.ts`; `overrides/src/features/intake-form/components/IntakeFormSections.tsx`, the platform's component that holds the Submit of the new form and of a reopened draft (test: `test/incident-rules.test.mjs`).
+   - **Change vs. `29d2a23`:** A table with `oan-sowing-register` offers the lands of that register's rows; columns with `oan-sowing` take their value from the picked one. `oan-row-validation` on a column adds checks to the row window only: `widget-data-validation` is checked again at Submit for every row, which would hold drafts from ODK, files and iFarm. Submit stops, on both pages, while a land with Pest / Disease Occurrence Yes has no incident or an incident names a land, crop or cluster no Sowing row has. What either side leaves empty is no contradiction. The server does not check these rules.
+   - **Upstream change to delete it:** Options from another section's rows, checks across sections at Submit, and checks for typed rows only.
+
+## Lands from the Farmer Registry
+
+`overrides/src/app/api/farmer-registry/lands/route.ts` adds `POST /api/farmer-registry/lands` with
+`{"farmer_id": "<10 digits>"}`. It asks the Farmer Registry's staff API (`FARMER_STAFF_API_URL`, set in the chart's
+`staffUi.envVars`) with the signed-in user's own token, so the user needs `register:view` there. The answer holds the
+active lands and only the fields the crop forms use. Test: `test/farmer-lands-route.test.mjs`.
+
 ## Docker
 
 The image has no `.app/`, so `npm install` clones once. `npm run build` then skips the clone and applies `overrides/` before the Next build.

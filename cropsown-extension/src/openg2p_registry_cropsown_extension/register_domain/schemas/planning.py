@@ -31,6 +31,7 @@ class G2PSchemaPlanning:
     zone: Optional[str] = None
     woreda: Optional[str] = None
     kebele: Optional[str] = None
+    other_kebele: Optional[str] = None
     gps_coordinate: Optional[str] = None
     latitude: Optional[str] = None
     longitude: Optional[str] = None
@@ -87,7 +88,7 @@ class G2PRegisterSchemaPlanning(G2PRegisterBaseSchema, G2PSchemaPlanning):
     def validate_planned_area(cls, values):
         land_area = values.get('land_area')
         planned_area = values.get('planned_area')
-        if land_area is not None and planned_area is not None:
+        if planned_area is not None and land_area is not None and (land_area or values.get("sync_id") == "INGESTED"):
             if planned_area > land_area:
                 raise ValueError("Planned crop area cannot be greater than total land area")
         return values
@@ -110,7 +111,7 @@ class G2PIntakeFormSchemaPlanning(G2PIntakeFormSchemaBase, G2PRegisterBaseSchema
     def validate_planned_area(cls, values):
         land_area = values.get('land_area')
         planned_area = values.get('planned_area')
-        if land_area is not None and planned_area is not None:
+        if planned_area is not None and land_area is not None and (land_area or values.get("sync_id") == "INGESTED"):
             if planned_area > land_area:
                 raise ValueError("Planned crop area cannot be greater than total land area")
         return values

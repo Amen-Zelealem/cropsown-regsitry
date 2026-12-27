@@ -8,8 +8,6 @@ import logging
 from datetime import date
 
 from openg2p_registry_core.services import G2PRegisterDomainService
-from ...farmer_reference.profile import FarmerReferenceError, validate_identity_fields
-from .domain_validation_utils import validation_error
 
 _logger = logging.getLogger("g2p-register-domain-service-farmer")
 
@@ -22,22 +20,41 @@ _SEARCH_FIELDS = [
 
 class G2PRegisterDomainServiceFarmer(G2PRegisterDomainService):
 
-    async def post_ingest(self, register_id, register_row, session):
-        # Farmers are held in the Farmer Registry; this registry only links to them by Farmer ID.
-        validation_error("Farmers are registered in the Farmer Registry, not here. Enter the farmer's Farmer ID on the crop record")
-
     async def validate_domain_attributes(self, records: list[dict], session=None, **kwargs):
         from .field_rules import validate_record_fields
         await validate_record_fields(records)
         for rec in records or []:
-            try:
-                validate_identity_fields(rec)
-            except FarmerReferenceError as error:
-                validation_error(str(error))
             self._fill_farmer_name(rec)
-            if not rec.get("registration_date"):
+            if (not rec.get("registration_date")
+                    and rec.get("edit_action") != "UPDATE"
+                    and not rec.get("internal_record_id")):
                 rec["registration_date"] = date.today().isoformat()
         return
+
+    async def post_approve(self, change_request, session) -> None:
+        """Reflect an approved Farmer status change on the farmer's active Crop Sown records."""
+        from sqlalchemy import or_, select
+        from ...pipeline_change_request import INACTIVE_REASON, STATUS_SECTION_SUFFIX
+        from ..models import G2PRegisterCropSown, G2PRegisterFarmer
+
+        section_id = getattr(change_request, "section_id", None) or ""
+        if not section_id.endswith(STATUS_SECTION_SUFFIX):
+            return
+        farmer = await session.get(G2PRegisterFarmer, change_request.internal_record_id)
+        if farmer is None:
+            return
+        conditions = [G2PRegisterCropSown.link_internal_record_id == farmer.internal_record_id]
+        if farmer.functional_record_id:
+            conditions.append(G2PRegisterCropSown.farmer_id == farmer.functional_record_id)
+        rows = (await session.execute(select(G2PRegisterCropSown).where(
+            G2PRegisterCropSown.record_status == "ACTIVE",
+            or_(*conditions),
+        ))).scalars().all()
+        for row in rows:
+            if farmer.record_status == "INACTIVE":
+                row.record_status_reason = INACTIVE_REASON
+            elif farmer.record_status == "ACTIVE" and row.record_status_reason == INACTIVE_REASON:
+                row.record_status_reason = None
 
     def _fill_farmer_name(self, payload: dict) -> None:
         if payload.get("farmer_name"):

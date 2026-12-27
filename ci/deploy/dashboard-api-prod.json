@@ -1,0 +1,6 @@
+{
+  "component": "cropsown-registry-dashboard-api",
+  "sourceRepository": "https://github.com/Centre-for-Open-Societal-Systems/cropsown-registry-dashboard-api.git",
+  "sourceBranch": "main",
+  "promoted": false
+}

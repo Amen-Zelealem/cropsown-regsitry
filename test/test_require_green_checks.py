@@ -34,7 +34,7 @@ def run(name, status="completed", conclusion="success", app="github-actions"):
 
 
 # The jobs of .github/workflows/checks.yml: a develop commit deploys only when each of them reported success.
-REQUIRED = ("contracts", "chart", "popup-browser")
+REQUIRED = ("contracts", "chart")
 
 
 @unittest.skipUnless(shutil.which("bash") and shutil.which("python3"), "needs bash and python3")

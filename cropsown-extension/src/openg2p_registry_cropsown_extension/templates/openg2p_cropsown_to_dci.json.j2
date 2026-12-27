@@ -37,7 +37,7 @@
 
 {%- macro water_source(value) -%}
 {%- set v = norm(value) -%}
-{%- if v in ['RAINFED', 'RAIN_FED'] -%}Rainfed
+{%- if v in ['RAINFALL', 'RAINFED', 'RAIN_FED'] -%}Rainfed
 {%- elif v in ['RIVER'] -%}Surface water (river)
 {%- elif v in ['POND'] -%}Surface water (pond)
 {%- elif v in ['WELL', 'BOREHOLE'] -%}Groundwater
@@ -171,7 +171,7 @@
         {{ sowing.get('fertilizer_type') | tojson }}
         {%- endif %}
       ],
-      "irrigation": {{ 'true' if planning.get('water_source') and norm(planning.get('water_source')) not in ['RAINFED', 'RAIN_FED'] else 'false' }},
+      "irrigation": {{ 'true' if planning.get('water_source') and norm(planning.get('water_source')) not in ['RAINFALL', 'RAINFED', 'RAIN_FED'] else 'false' }},
       "irrigation_water": [
         {%- if planning.get('water_source') %}
         {{ water_source(planning.get('water_source')) | tojson }}

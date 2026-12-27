@@ -9,7 +9,9 @@ from collections import Counter
 from pathlib import Path
 
 from .config import load_config
-from .consumer import Pipeline, build_pipeline, process_json_text, process_payload, run_forever
+from .consumer import (
+    Pipeline, adopt_earlier_intakes, build_pipeline, process_json_text, process_payload, run_forever,
+)
 from .models import DatashareEvent
 from .populate import EventPopulator
 from .registry_intake import (
@@ -76,11 +78,14 @@ def main(argv: list[str] | None = None) -> int:
 
 def retry_pending(pipeline: Pipeline) -> int:
     """Re-apply every held event and set-aside message; report what is left."""
+    adopt_earlier_intakes(pipeline)
     approval_dir = pipeline.populator.approval_directory
     counts: Counter[str] = Counter()
 
     for path in sorted(approval_dir.glob("*/*.json")):
-        note = json.loads(path.read_text(encoding="utf-8"))
+        note = _read_pending(path)
+        if note is None:
+            continue
         if note.get("mode") != "held":
             continue
         message = pipeline.store.load(str(note.get("event_id")))
@@ -92,7 +97,9 @@ def retry_pending(pipeline: Pipeline) -> int:
 
     failed_dir = pipeline.dead_letters.directory
     for path in sorted(failed_dir.glob("*/*.json")):
-        record = json.loads(path.read_text(encoding="utf-8"))
+        record = _read_pending(path)
+        if record is None:
+            continue
         message = record.get("message")
         if not isinstance(message, dict):
             logging.error("not a readable event, fix it by hand: %s", path)
@@ -101,7 +108,9 @@ def retry_pending(pipeline: Pipeline) -> int:
         counts[_retry_one(pipeline, message, path)] += 1
 
     for path in sorted(pipeline.populator.drafts_directory.glob("*/*.json")):
-        note = json.loads(path.read_text(encoding="utf-8"))
+        note = _read_pending(path)
+        if note is None:
+            continue
         message = pipeline.store.load(str(note.get("event_id")))
         if message is None:
             logging.error("draft event not in the event store event_id=%s", note.get("event_id"))
@@ -111,6 +120,14 @@ def retry_pending(pipeline: Pipeline) -> int:
 
     print("retry: " + ", ".join(f"{k}={v}" for k, v in sorted(counts.items())) if counts else "retry: nothing pending")
     return 1 if counts["registry_unavailable"] else 0
+
+
+def _read_pending(path: Path) -> dict | None:
+    """A pending file, or None when the running consumer has just removed it."""
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
 
 
 def _retry_one(pipeline: Pipeline, message: dict, path: Path) -> str:
@@ -131,11 +148,13 @@ def _retry_one(pipeline: Pipeline, message: dict, path: Path) -> str:
 
 
 def _state(pipeline: Pipeline, message: dict) -> str:
-    """Where an event stands now: applied, draft, still_held or unknown."""
+    """Where an event stands now: applied, review, draft, still_held or superseded."""
     populator = pipeline.populator
     name = f"{_safe(str(message.get('share_id')))}/{_safe(str(message.get('event_id')))}.json"
     if (populator.direct_directory / name).is_file():
         return "applied"
+    if (populator.review_directory / name).is_file():
+        return "review"
     if (populator.drafts_directory / name).is_file():
         return "draft"
     held = populator.approval_directory / name
@@ -144,6 +163,9 @@ def _state(pipeline: Pipeline, message: dict) -> str:
             return "still_held"
     except (OSError, ValueError):
         pass
+    known = populator.ledger.load(DatashareEvent.from_dict(message))
+    if known is not None and known.event_id != message.get("event_id"):
+        return "superseded"
     return "unknown"
 
 

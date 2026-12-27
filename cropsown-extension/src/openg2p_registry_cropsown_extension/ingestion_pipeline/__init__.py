@@ -1,1 +1,1 @@
-from .enricher_services import G2PDciCropSownCreateEnricherService, G2PPassThroughEnricherService
+from .enricher_services import G2PFarmerRegistryEnricherService, G2PPassThroughEnricherService

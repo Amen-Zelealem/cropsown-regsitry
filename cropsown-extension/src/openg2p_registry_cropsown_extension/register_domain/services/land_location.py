@@ -2,13 +2,13 @@
 
 A Land ID names one plot, so every row of a farmer that gives a location for the same Land ID
 (Planning, Cultivation, and the Independent side of Sowing and Harvest) must give the same
-Region, Zone, Woreda and Kebele. Only levels both rows fill in are compared; a row without a
-location is not compared. Checked within the rows saved, against the intake's other sections,
-and against the farmer's registered crop records of any crop year and season.
+Region, Zone, Woreda and Kebele. Only levels both rows fill in are compared; not compared: a row without a
+location, a form row (its sync_id has no mark) and a stored kebele name with nothing above it.
+Checked within the rows saved, the intake's other sections and the farmer's registered records of any season.
 """
 from sqlalchemy import text
 
-from .cropsown_intake_validation_service import is_record_deleted, row_lands
+from .cropsown_intake_validation_service import farmer_record_ids, is_record_deleted, row_lands
 from .domain_validation_utils import validation_error
 
 LEVELS = (("region", "Region"), ("zone", "Zone"), ("woreda", "Woreda"), ("kebele", "Kebele"))
@@ -45,7 +45,7 @@ def validate_rows_one_location(records: list[dict]) -> None:
     """The rows saved together give one location per Land ID."""
     seen: dict[str, dict] = {}
     for record in records or []:
-        if not isinstance(record, dict) or is_record_deleted(record):
+        if not isinstance(record, dict) or is_record_deleted(record) or record.get("sync_id") != "INGESTED":
             continue
         _, land_id = row_lands(record)
         location = location_of(record)
@@ -76,7 +76,7 @@ async def validate_farmer_land_locations(session, rows, submission_id, own_secti
     farmer's registered crop records (any crop year and season) give it."""
     wanted: dict[str, tuple[dict, set]] = {}
     for record in rows or []:
-        if not isinstance(record, dict) or is_record_deleted(record):
+        if not isinstance(record, dict) or is_record_deleted(record) or record.get("sync_id") != "INGESTED":
             continue
         _, land_id = row_lands(record)
         location = location_of(record)
@@ -96,16 +96,7 @@ async def validate_farmer_land_locations(session, rows, submission_id, own_secti
             {"sid": str(submission_id), "lands": lands})).fetchall()
         _compare(found, wanted, f" in {name} of this intake")
 
-    farmer = (await session.execute(
-        text("SELECT farmer_id FROM g2p_intake_form_crop_sowns WHERE submission_id = :sid "
-             "AND NULLIF(TRIM(farmer_id), '') IS NOT NULL LIMIT 1"),
-        {"sid": str(submission_id)})).first()
-    if not farmer:
-        return
-    records = [str(r[0]) for r in (await session.execute(
-        text("SELECT internal_record_id FROM g2p_register_crop_sowns "
-             "WHERE TRIM(farmer_id) = :farmer AND record_status = 'ACTIVE'"),
-        {"farmer": str(farmer[0]).strip()})).fetchall()]
+    records = await farmer_record_ids(session, {"submission_id": submission_id}, any_season=True)
     if not records:
         return
     for table, name in SECTIONS:
@@ -119,8 +110,8 @@ async def validate_farmer_land_locations(session, rows, submission_id, own_secti
 
 def _compare(found, wanted, where, skip_own=False):
     for row in found:
-        land_id = str(row[0] or "").strip()
-        if land_id not in wanted:
+        land_id, kebele = (str(row[index] or "").strip() for index in (0, 4))
+        if land_id not in wanted or not (any(row[1:4]) or kebele.lower().removeprefix("et").removesuffix("_pula_new").isdigit()):
             continue
         location, own_ids = wanted[land_id]
         if skip_own and str(row[-1]) in own_ids:

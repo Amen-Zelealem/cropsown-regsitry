@@ -29,10 +29,6 @@ imagePullSecrets:
 commonEnv:
   CONNECTOR_CORS_ORIGINS: https://connector-cropsown-registry.qa.oanstaging.com
 
-# The image bakes the New Dev admin-auth issuer (docker/registry-connector/admin-auth.json). Staging
-# tokens come from keycloak.qa.oanstaging.com, so the API must expect that issuer, or every admin call
-# (the definitions hook included) is 401 "Invalid issuer". Same values as the staging Farmer connector.
-#
 # Farmer-reference receivers (WebSub topics oan.farmer-reference.changed.v1 and
 # farmer-registry.farmer-profile.changed.v1): the connector signs the registry payload with the staging
 # crop lookup key, as the livestock connector does. Without a key every delivery goes to the dead-letter

@@ -6,7 +6,7 @@ ARG PYTHON_IMAGE=python:3.11-slim
 FROM ${PYTHON_IMAGE}
 
 # Same openg2p-data commit as docker/db-seed, so kebele codes match the registry's locations.
-ARG OPENG2P_DATA_REF=22bdfd892067433f76c84a5ec590676bc333998a
+ARG OPENG2P_DATA_REF=3a632bb1104badb22472ff78a07fc922e3ac6311
 # The pack before the Gen1 geography (openg2p-data #97), whose woreda, zone and region codes iFarm may
 # still send: the kebele table translates those places to Gen1 (ifarm_datashare/locations.py).
 ARG OPENG2P_LEGACY_DATA_REF=6fd66b59b792980e32121587c33252b9d43275d0

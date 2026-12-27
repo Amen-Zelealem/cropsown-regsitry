@@ -10,7 +10,7 @@ from datetime import date
 
 from openg2p_registry_core.models.g2p_intake_form import G2PIntakeForm
 from openg2p_registry_core.models import G2PRegister, G2PRegisterHistory
-from sqlalchemy import Boolean, Date, Integer, Numeric, String, select, event, func
+from sqlalchemy import Boolean, Date, Integer, Numeric, String, select, event, func, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 import datetime
@@ -29,7 +29,7 @@ class G2PInfestation:
     cluster_status: Mapped[str] = mapped_column(String, nullable=True)
     cluster_name: Mapped[str] = mapped_column(String, nullable=True)
     infestation_type: Mapped[str] = mapped_column(String, nullable=True)      # Attribute lookup (INFESTATION_TYPE)
-    pest_name: Mapped[str] = mapped_column(String, nullable=True)             # Typed text (zz-oan/97j_pest_name_text.sql)
+    pest_name: Mapped[str] = mapped_column(String, nullable=True)             # Typed text
     weed_name: Mapped[str] = mapped_column(String, nullable=True)             # Attribute lookup (WEED)
     disease_name: Mapped[str] = mapped_column(String, nullable=True)          # Attribute lookup (CROP_DISEASE)
     disease_type: Mapped[list[str]] = mapped_column(JSONB, nullable=True)     # Attribute lookup (CROP_DISEASE), several allowed
@@ -104,17 +104,6 @@ class G2PIntakeFormInfestation(G2PIntakeForm, G2PRegister, G2PInfestation):
     __tablename__ = "g2p_intake_form_infestations"
     __table_args__ = {"extend_existing": True}
 
-    async def get_link_internal_record_id(self, session):
-        from .crop_sown import G2PIntakeFormCropSown
-        result = await session.execute(
-            select(G2PIntakeFormCropSown).where(
-                G2PIntakeFormCropSown.submission_id == self.submission_id
-            )
-        )
-        crop_sown = result.scalars().first()
-        if crop_sown:
-            self.link_internal_record_id = crop_sown.internal_record_id
-
     def get_search_text_fields(self) -> str:
         """Return infestation incident fields used to build search_text."""
         return G2PRegisterDomainServiceInfestation().construct_search_text(self.to_dict())
@@ -124,24 +113,21 @@ class G2PIntakeFormInfestation(G2PIntakeForm, G2PRegister, G2PInfestation):
         return G2PRegisterDomainServiceInfestation().construct_record_name(self.to_dict())
 
 def generate_infestation_id(mapper, connection, target):
-    if not getattr(target, 'infestation_id', None):
-        current_year = datetime.date.today().year
-        prefix = f"PI/{current_year}/"
-
-        table = target.__table__
-        stmt = select(func.max(table.c.infestation_id)).where(table.c.infestation_id.like(f"{prefix}%"))
-
-        result = connection.execute(stmt).scalar()
-        if result:
-            try:
-                last_seq = int(result.split("/")[-1])
-                new_seq = last_seq + 1
-            except ValueError:
-                new_seq = 1
-        else:
-            new_seq = 1
-
-        target.infestation_id = f"{prefix}{new_seq:05d}"
+    if getattr(target, 'infestation_id', None):
+        return
+    prefix = f"PI/{datetime.date.today().year}/"
+    # As for cluster ids: a transaction-scoped lock serialises concurrent saves, and rows written
+    # in the same flush are numbered from a per-connection counter.
+    if connection.dialect.name == "postgresql":
+        connection.execute(text("SELECT pg_advisory_xact_lock(hashtext('cropsown-infestation-id'))"))
+    table = target.__table__
+    highest = connection.execute(
+        select(func.max(table.c.infestation_id)).where(table.c.infestation_id.like(f"{prefix}%"))).scalar()
+    tail = (highest or "")[len(prefix):]
+    key = ("cropsown_infestation_id", prefix)
+    number = max(int(tail) if tail.isdigit() else 0, connection.info.get(key, 0)) + 1
+    connection.info[key] = number
+    target.infestation_id = f"{prefix}{number:05d}"
 
 event.listen(G2PRegisterInfestation, 'before_insert', generate_infestation_id)
 event.listen(G2PIntakeFormInfestation, 'before_insert', generate_infestation_id)

@@ -3,6 +3,7 @@
 import importlib.util
 import json
 import pathlib
+import ssl
 import unittest
 from unittest import mock
 
@@ -20,6 +21,21 @@ RECEIVER = {
 ROW = {"connector_id": "abc", "name": "Receiver", "platform": "internal_registry",
        "transport_type": "websub", "g2p_sender_id": "S", "g2p_register_mnemonic": "Farmer",
        "webhook_path_slug": "slug-1", "source_config_json": '{"topics": ["t"], "hub_url": "http://hub"}'}
+
+
+class SecretTests(unittest.TestCase):
+    def test_kubernetes_secret_read_uses_cluster_ca_and_tls_1_2(self):
+        create_context = ssl.create_default_context
+        with (mock.patch("builtins.open", mock.mock_open(read_data="fixture")),
+              mock.patch.object(ad.ssl, "create_default_context", side_effect=lambda cafile: create_context()) as tls,
+              mock.patch.object(ad, "http", return_value=(200, {"data": {"key": "Zml4dHVyZQ=="}})) as http):
+            ref = {"namespace": "example", "name": "example", "key": "key"}
+            self.assertEqual(ad.read_client_secret({"clientSecret": ref}), "fixture")
+        tls.assert_called_once_with(cafile=f"{ad.SA_DIR}/ca.crt")
+        context = http.call_args.kwargs["context"]
+        self.assertEqual(context.minimum_version, ssl.TLSVersion.TLSv1_2)
+        self.assertTrue(context.check_hostname)
+        self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
 
 
 class PlanTests(unittest.TestCase):
@@ -172,3 +188,17 @@ class DeclaredDataModelTests(unittest.TestCase):
             odk = [d for d in definitions if d["platform"] == "odk_central"]
             self.assertEqual(len(odk), 4, env)
             self.assertEqual({d["data_model_mnemonic"] for d in odk}, {"ODK_TO_CROP_INTAKE"}, env)
+
+    def test_odk_deliveries_are_signed_as_the_crop_partner(self):
+        import yaml
+        for env in ("newdev", "staging"):
+            values = yaml.safe_load((ROOT / f"definitions.{env}.yaml").read_text(encoding="utf-8"))
+            definitions = values["connectorDefinitions"]["definitions"]
+            for d in [d for d in definitions if d["platform"] == "odk_central"]:
+                with self.subTest(env=env, definition=d["name"]):
+                    self.assertEqual(d["g2p_sender_id"], "Crop_sown_partner_internal")
+                    self.assertIs(d["source_config"]["sign_registry_payload"], True)
+        # The connector signs message.payload, so that is what the Partner API has to verify.
+        paths = (self.META / "registry-inbound-message-rules/incoming_model_key_paths.sql").read_text(encoding="utf-8")
+        row = next(line for line in paths.splitlines() if "'odk_to_crop_intake_key_path'" in line)
+        self.assertIn("'$.body.header.signature','$.body.message.payload'", row)

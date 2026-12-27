@@ -1,15 +1,11 @@
 """Identity and Production Season are independently saveable intake sections."""
 
 import asyncio
-import importlib
-import os
 import sys
 import unittest
 from datetime import date
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
-from uuid import uuid4
 
 import pytest
 
@@ -33,13 +29,15 @@ def validate(record):
     "identity",
     [
         {
-            "farmer_id": "FR-000000000001",
-            "fayda_fin": "001234567890",
+            "farmer_id": "FR-0000000001",
             "fayda_fan_id": None,
         },
         {
-            "farmer_id": "FR-000000000001",
-            "fayda_fin": None,
+            "farmer_id": "FR-0000000001",
+            "fayda_fan_id": "0012345678901234",
+        },
+        {
+            "farmer_id": "",
             "fayda_fan_id": "0012345678901234",
         },
     ],
@@ -55,7 +53,6 @@ def test_production_season_next_does_not_require_identity_in_same_payload():
 @pytest.mark.parametrize(
     "values,field",
     [
-        ({"crop_year": "", "production_season": "SEASON_MEHER"}, "Crop year"),
         ({"crop_year": YEAR, "production_season": None}, "Production season"),
     ],
 )
@@ -67,11 +64,11 @@ def test_missing_season_values_name_the_owning_section(values, field):
     assert "Farmer Identity" not in error.value.message
 
 
-def test_identity_required_values_still_apply():
-    with pytest.raises(G2PRegistryException):
-        validate({"farmer_id": "", "fayda_fin": "001234567890", "fayda_fan_id": None})
-    # Fayda is optional: a Farmer ID alone identifies the farmer.
-    validate({"farmer_id": "FR-000000000001", "fayda_fin": None, "fayda_fan_id": None})
+def test_identity_takes_either_the_farmer_id_or_the_fan():
+    # Either one is enough: a Farmer ID alone, or a FAN alone, identifies the farmer. Saving a section
+    # with neither is allowed (a partial draft); the required widgets and the Submit check ask for one.
+    validate({"farmer_id": "FR-0000000001", "fayda_fan_id": None})
+    validate({"farmer_id": "", "fayda_fan_id": "0012345678901234"})
 
 
 def test_submit_validation_keeps_season_required_even_when_not_visited():
@@ -79,7 +76,13 @@ def test_submit_validation_keeps_season_required_even_when_not_visited():
         validate_production_season_fields(
             {"crop_year": None, "production_season": None}
         )
-    assert "Crop year" in error.value.message
+    assert "Production season" in error.value.message
+
+
+def test_the_crop_year_is_left_to_its_list_and_required_widget():
+    # Not a year rule of this service: CROP_YEAR (Master Data) and the required widget own it.
+    validate({"crop_year": "2024", "production_season": "SEASON_MEHER"})
+    validate_production_season_fields({"crop_year": "", "production_season": "SEASON_MEHER"})
 
 
 @pytest.mark.parametrize("season", ["SEASON_MEHER", "SEASON_BELG", "SEASON_IRRIGATION", "MEHER", "CROP_SEASON_BELG"])
@@ -169,159 +172,3 @@ def test_native_record_payload_keeps_established_year_and_season(
         assert "Keep its original value" in error.value.message
     else:
         asyncio.run(check)
-
-
-@unittest.skipUnless(
-    os.environ.get("FARMER_TEST_DATABASE_URL"), "Requires disposable PostgreSQL"
-)
-class NativeSectionTests(unittest.IsolatedAsyncioTestCase):
-    async def asyncSetUp(self):
-        self.fixture = importlib.import_module("native_db_fixture").NativeDbFixture()
-        await self.fixture.asyncSetUp()
-        from openg2p_fastapi_common.context import dbengine
-
-        self.previous_engine = dbengine.get()
-        dbengine.set(self.fixture.engine)
-
-    async def asyncTearDown(self):
-        from openg2p_fastapi_common.context import dbengine
-
-        dbengine.set(self.previous_engine)
-        await self.fixture.asyncTearDown()
-
-    async def test_all_four_forms_replay_and_save_identity_then_season(self):
-        from openg2p_registry_core.models import (
-            G2PIntakeFormDefinition,
-            G2PIntakeFormUITab,
-            G2PIntakeFormUITabSection,
-            G2PRegisterChangeRequest,
-            G2PRegisterSection,
-        )
-        from sqlalchemy import func, select
-
-        from openg2p_registry_core.services.intake_form_data_service import G2PIntakeFormDataService
-        package = importlib.import_module("openg2p_registry_cropsown_extension")
-        paths = sorted(
-            (Path(package.__file__).parent / "meta_data/register-metadata").glob(
-                "*.sql"
-            )
-        )
-        snapshots = []
-        for _ in range(2):
-            async with self.fixture.engine.begin() as connection:
-                raw = await connection.get_raw_connection()
-                for path in paths:
-                    sql = (
-                        path.read_text(encoding="utf-8")
-                        .replace('"public".', '"' + self.fixture.schema + '".')
-                        .replace("public.", '"' + self.fixture.schema + '".')
-                    )
-                    await raw.driver_connection.execute(sql)
-            async with self.fixture.sessions() as session:
-                snapshots.append(
-                    list(
-                        (
-                            await session.execute(
-                                select(
-                                    G2PIntakeFormUITabSection.tab_id,
-                                    G2PIntakeFormUITabSection.section_id,
-                                    G2PIntakeFormUITabSection.section_order,
-                                ).order_by(G2PIntakeFormUITabSection.tab_section_id)
-                            )
-                        ).all()
-                    )
-                )
-        self.assertEqual(*snapshots)
-        service = G2PIntakeFormDataService.get_component()
-        root = importlib.import_module("openg2p_registry_extensions.register_domain.models").G2PIntakeFormCropSown
-        async with self.fixture.sessions.begin() as session:
-            bindings = (
-                await session.execute(
-                    select(G2PIntakeFormDefinition, G2PRegisterSection)
-                    .join(
-                        G2PIntakeFormUITab,
-                        G2PIntakeFormUITab.form_id == G2PIntakeFormDefinition.form_id,
-                    )
-                    .join(
-                        G2PIntakeFormUITabSection,
-                        G2PIntakeFormUITabSection.tab_id == G2PIntakeFormUITab.tab_id,
-                    )
-                    .join(
-                        G2PRegisterSection,
-                        G2PRegisterSection.section_id
-                        == G2PIntakeFormUITabSection.section_id,
-                    )
-                    .where(
-                        G2PRegisterSection.section_mnemonic.in_(
-                            ["cs_intake_record", "cs_common_intake_record"]
-                        )
-                    )
-                )
-            ).all()
-            self.assertEqual(len(bindings), 4)
-            for form, identity in bindings:
-                season_id = identity.section_id.replace(
-                    "record_section", "season_section"
-                )
-                season = await session.get(G2PRegisterSection, season_id)
-                submission = await service.save_intake_form_submission_with_session(
-                    None,
-                    identity.section_id,
-                    [
-                        {
-                            "farmer_id": "FR-000000000001",
-                            "fayda_fin": "001234567890",
-                            "fayda_fan_id": None,
-                        }
-                    ],
-                    identity.section_register_id,
-                    form.form_id,
-                    form.register_id,
-                    "synthetic-section-test",
-                    session,
-                )
-                # Native references have a time-based default; give each owned
-                # scratch submission a unique reference for the rapid form loop.
-                submission.application_reference = "section-" + uuid4().hex
-                await session.flush()
-                row = (
-                    await session.execute(
-                        select(root).where(
-                            root.submission_id == submission.submission_id
-                        )
-                    )
-                ).scalar_one()
-                # Submit cannot skip Production Season or create a Farmer CR.
-                with self.assertRaises(G2PRegistryException) as missing:
-                    await service.finalize_submission_with_session(
-                        submission.submission_id, session, bearer_token="not-sent"
-                    )
-                self.assertIn("Crop Year", missing.exception.message)
-                await service.save_intake_form_submission_with_session(
-                    submission.submission_id,
-                    season.section_id,
-                    [
-                        {
-                            "internal_record_id": row.internal_record_id,
-                            "crop_year": YEAR,
-                            "production_season": "SEASON_MEHER",
-                        }
-                    ],
-                    season.section_register_id,
-                    form.form_id,
-                    form.register_id,
-                    "synthetic-section-test",
-                    session,
-                )
-                await session.refresh(row)
-                self.assertEqual(row.farmer_id, "FR-000000000001")
-                self.assertEqual(row.fayda_fin, "001234567890")
-                self.assertEqual(row.crop_year, YEAR)
-                self.assertEqual(row.production_season, "SEASON_MEHER")
-                self.assertEqual(submission.draft_status, "DRAFT")
-            self.assertEqual(
-                await session.scalar(
-                    select(func.count()).select_from(G2PRegisterChangeRequest)
-                ),
-                0,
-            )

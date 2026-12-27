@@ -33,13 +33,15 @@ TEXT_KEYS = {
 KEEP = {
     "ID", "FAN", "FIN", "GPS", "Fayda", "Kebele", "Woreda", "Zone", "Region", "Ethiopian", "Ethiopic", "Gregorian",
     "Amharic", "Farmer", "Registry", "Crop", "Sown", "Maresha", "Debo", "Jigi", "Shilshalo", "Meher", "Belg", "Bega",
-    "Kolla", "Dega", "Wurch", "Bereha", "Woina", "Timad", "Land", "Fayda", "Ethiopia",
+    "Kolla", "Dega", "Wurch", "Bereha", "Woina", "Timad", "Land", "Fayda", "Ethiopia", "Alias", "Number",
 }
 ALLOWED_CODES = {"GPS", "FAN", "FIN", "ID", "NGO", "DAP", "NPS", "NPSB", "MCPA", "TFM", "BH-660"}
 ABBREVIATION = re.compile(r"\b(GC|EC|DA|FPC|ha|Quintial|pct|qty)\b|\(ha\)")
 PROPER = {
     "Adi Daero", "Laelay Koraro", "North Western", "South Eastern", "Tahtay Koraro", "Seyemti Adyabo", "Tahtay Adiyabo",
     "Shire Endaslasie town", "South West Ethiopia", "Kuncho Teff", "Crop Sown Registry", "Crop Sown Registry intake form",
+    # the field reads as on the ODK Sowing form
+    "Estimated Crop Damage (%)",
     # regions, the Region filter options
     "Addis Ababa", "Central Ethiopia", "Dire Dawa", "South Ethiopia People", "South West Ethiopia People",
 }
@@ -86,9 +88,7 @@ class ReadableTextTests(unittest.IsolatedAsyncioTestCase):
     async def replay(self):
         files = sorted(
             [p for p in (META / "register-metadata").glob("*.sql")]
-            + [p for p in (META / "registry-configurations").glob("registry_languages*.sql")]
-            + [p for p in (META / "zz-oan").glob("*.sql")]
-            + [META / "zzzzzz_field_translations.sql"])
+            + [p for p in (META / "registry-configurations").glob("registry_languages*.sql")])
         async with self.fixture.engine.begin() as connection:
             raw = await connection.get_raw_connection()
             for path in files:
@@ -158,7 +158,7 @@ class ReadableTextTests(unittest.IsolatedAsyncioTestCase):
 
 
 def test_every_farmer_lookup_refusal_has_a_sentence():
-    messages = importlib.import_module(PACKAGE + ".farmer_reference.messages")
+    messages = importlib.import_module(PACKAGE + ".ingestion_pipeline.enricher_services.g2p_cropsown_enricher_services")
     raised = set()
     for path in SRC.rglob("*.py"):
         raised.update(re.findall(r'FarmerReferenceError\("(FARMER_REFERENCE_[A-Z_]+)"\)', path.read_text(encoding="utf-8")))

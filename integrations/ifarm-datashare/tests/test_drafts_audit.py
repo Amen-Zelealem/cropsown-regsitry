@@ -114,7 +114,7 @@ def test_missing_farmer_id_saved_as_draft_then_completed(tmp_path: Path):
     assert populator.populate(_event(), require_approval=False).created is False
     assert len(registry.calls) == calls
 
-    done = populator.populate(_event("FR-000000000001"), require_approval=False)
+    done = populator.populate(_event("FR-0000000001"), require_approval=False)
     assert done.mode == "direct" and done.created
     assert set(registry.saved["sub-1"]) == {"season", "harvest", "lookup"}
     assert registry.finalized == ["sub-1"]
@@ -124,7 +124,7 @@ def test_missing_farmer_id_saved_as_draft_then_completed(tmp_path: Path):
 
 def test_finalize_off_keeps_every_intake_a_draft(tmp_path: Path):
     registry = Registry(finalize=False)
-    result = _populator(tmp_path, registry).populate(_event("FR-000000000001"), require_approval=False)
+    result = _populator(tmp_path, registry).populate(_event("FR-0000000001"), require_approval=False)
     assert result.mode == "draft"
     assert json.loads(result.path.read_text(encoding="utf-8"))["draft_reason"] == "finalize_disabled"
     assert registry.finalized == []
@@ -145,7 +145,7 @@ def test_audit_reads_back_and_reports_every_gap(tmp_path: Path):
     [report] = _audit_lines(tmp_path)
     assert report["outcome"] == "draft" and report["application_reference"] == "REF-1"
     harvest = report["sections"]["cs_harvest_details"]
-    assert harvest["stored_ok"] == harvest["compared"] == 3
+    assert harvest["stored_ok"] == harvest["compared"] == 4  # the mark among them
     assert harvest["mismatched"] == []
     assert harvest["required_empty"] == ["harvest_date"]
     assert harvest["sent_empty"] == ["harvest_date"]
@@ -153,7 +153,7 @@ def test_audit_reads_back_and_reports_every_gap(tmp_path: Path):
     assert harvest["unverified_codes"] == ['cluster_status=["approved"] (CLUSTER_STATUS)']
     assert report["sections"]["crop_farmer_lookup"]["stored"] == "not submitted"
     line = summary_line(report)
-    assert "outcome=draft" in line and "stored=5/5" in line and "required_empty=1[harvest_date]" in line
+    assert "outcome=draft" in line and "stored=6/6" in line and "required_empty=1[harvest_date]" in line
 
 
 def test_compare_spots_a_value_stored_differently():

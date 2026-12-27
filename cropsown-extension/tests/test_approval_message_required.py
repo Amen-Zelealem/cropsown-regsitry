@@ -17,7 +17,7 @@ from openg2p_registry_cropsown_extension.awe_proxy import ScopedAweProxyControll
 
 def decide(comment):
     service = object.__new__(ScopedAweProxyControllerService)
-    payload = SimpleNamespace(task_id="t1", action="approve", comment=comment)
+    payload = SimpleNamespace(task_id="t1", action="approve", comment=comment, artifact_type="registry.change_request")
     with mock.patch.object(G2PAweProxyControllerService, "submit_task_decision",
                            new=mock.AsyncMock(return_value={"decision": "ok"})) as platform:
         result = asyncio.run(service.submit_task_decision(payload, bearer_token="token"))

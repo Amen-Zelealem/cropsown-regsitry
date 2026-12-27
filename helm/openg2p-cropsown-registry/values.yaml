@@ -1,7 +1,6 @@
 global:
   registryVariant: cropsown-registry
   registryHostname: crop-registry.development.oanstaging.com
-  keycloakBaseUrl: https://keycloak.development.oanstaging.com
   minioHost: minio-farmer.development.oanstaging.com
   idGeneratorHostname: '{{ .Release.Name }}-id-generator.{{ .Release.Namespace }}.svc.cluster.local'
   aweHostname: awe.development.oanstaging.com
@@ -10,10 +9,7 @@ global:
     }}.svc.cluster.local/awe/webhooks/decision
   baseDomain: development.oanstaging.com
   keycloakRealm: staff
-  keycloakIssuerUrl: https://keycloak.development.oanstaging.com/realms/staff
   keycloakInternalUrl: http://commons-keycloak.commons.svc.cluster.local:80
-  keycloakExternalIssuerUrl: https://keycloak.development.oanstaging.com/realms/staff
-  masterDataTokenUrl: https://keycloak.development.oanstaging.com/realms/staff/protocol/openid-connect/token
   postgresqlHost: commons-postgresql.commons.svc.cluster.local
   minioSecure: true
   iamServiceUrl: http://commons-services-iam-staff-portal-api.commons.svc.cluster.local
@@ -40,11 +36,30 @@ registry:
     # supply it from a secret store; an empty value creates no usable sample login.
     aweApproverUserPassword: ''
   staffApi:
+    # Startup mirrors the base image CMD of openg2p/openg2p-registry-staff-api 1.2.2 (docker/staff-api/Dockerfile in
+    # registry-platform, the platform line this chart pins), except that ";" after migrate is "&&" and the server start
+    # is prefixed with "exec". With ";" a failed migrate was swallowed: gunicorn started and the pod went Ready on an
+    # empty schema. Now a failed migrate exits non-zero and the pod crash-loops until it works. Revisit when the platform
+    # pin (appVersion) changes.
+    command: ["sh", "-c"]
+    args:
+      - >-
+        python3 -m openg2p_registry_staff_api.main migrate &&
+        exec ${STAFF_PORTAL_WORKER_TYPE} "openg2p_registry_staff_api.main:app" --workers ${STAFF_PORTAL_NO_OF_WORKERS}
+        --worker-class uvicorn.workers.UvicornWorker --bind ${STAFF_PORTAL_HOST}:${STAFF_PORTAL_PORT}
+    # Wait until the app user can create tables in the app database, not only until the server answers. The grants come
+    # from the postgres-init Job, which runs alongside this pod. PGPASSWORD is mapped from the pod's own secret env.
+    postgresCheckerInit:
+      args:
+        - -c
+        - |-
+          export PGPASSWORD="${REGISTRY_STAFF_PORTAL_API_DB_PASSWORD}"
+          until [ "$(psql -h "${REGISTRY_STAFF_PORTAL_API_DB_HOSTNAME}" -p "${REGISTRY_STAFF_PORTAL_API_DB_PORT:-5432}" -U "${REGISTRY_STAFF_PORTAL_API_DB_USERNAME}" -d "${REGISTRY_STAFF_PORTAL_API_DB_DBNAME:-registrydb}" -tAc "select has_schema_privilege(current_user,'public','CREATE')")" = t ]; do sleep 3; done
     image:
       repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/cropsown-registry/staff-api
       tag: develop-88@sha256:4132c53e98e1082ec38e2694efb8aa6f4c1a1abd76011842e60d797254773f83
     envVars:
-      KEYCLOAK_BASE_URL: https://keycloak.development.oanstaging.com
+      KEYCLOAK_BASE_URL: '{{ tpl .Values.global.keycloakBaseUrl $ }}'
       KEYCLOAK_REALM: '{{ tpl (default "staff" .Values.global.keycloakRealm) $ }}'
       AUTH_CLIENT_ID: '{{ tpl (default (printf "%s-staff-portal" .Release.Name) .Values.global.authClientId)
         $ }}'
@@ -52,10 +67,8 @@ registry:
       REGISTRY_CORE_REGISTRANT_AUTH_REDIS_URL: redis://commons-redis-master.commons.svc.cluster.local:6379/0
       REGISTRY_STAFF_PORTAL_API_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
       REGISTRY_STAFF_PORTAL_API_MASTER_DATA_API_URL: http://commons-services-master-data-api.commons.svc.cluster.local
-      REGISTRY_STAFF_PORTAL_API_MASTER_DATA_TOKEN_URL: https://keycloak.development.oanstaging.com/realms/staff/protocol/openid-connect/token
       REGISTRY_STAFF_PORTAL_API_PARTNER_MGMT_API_URL: http://commons-services-pm-partner-api.commons.svc.cluster.local
       REGISTRY_STAFF_PORTAL_API_PARTNER_MGMT_ADMIN_API_URL: http://commons-services-pm-staff-portal-api.commons.svc.cluster.local
-      REGISTRY_STAFF_PORTAL_API_PARTNER_MGMT_ADMIN_TOKEN_URL: https://keycloak.development.oanstaging.com/realms/staff/protocol/openid-connect/token
       REGISTRY_STAFF_PORTAL_API_AWE_BASE_URL: http://commons-services-awe.commons.svc.cluster.local
       REGISTRY_STAFF_PORTAL_API_AWE_DEFAULT_CALLBACK_URL: http://{{ .Release.Name
         }}-staff-portal-api.{{ .Release.Namespace }}.svc.cluster.local/awe/webhooks/decision
@@ -82,6 +95,25 @@ registry:
       gateway:
         host: staff-crop.development.oanstaging.com
   partnerApi:
+    # Startup mirrors the base image CMD of openg2p/openg2p-registry-partner-api 1.2.2 (docker/partner-api/Dockerfile in
+    # registry-platform, the platform line this chart pins), except that ";" after migrate is "&&" and the server start
+    # is prefixed with "exec". With ";" a failed migrate was swallowed: gunicorn started and the pod went Ready on an
+    # empty schema. Now a failed migrate exits non-zero and the pod crash-loops until it works. Revisit when the platform
+    # pin (appVersion) changes.
+    command: ["sh", "-c"]
+    args:
+      - >-
+        python3 -m openg2p_registry_partner_api.main migrate &&
+        exec ${PARTNER_WORKER_TYPE} "openg2p_registry_partner_api.main:app" --workers ${PARTNER_NO_OF_WORKERS}
+        --worker-class uvicorn.workers.UvicornWorker --bind ${PARTNER_HOST}:${PARTNER_PORT}
+    # Wait until the app user can create tables in the app database, not only until the server answers. The grants come
+    # from the postgres-init Job, which runs alongside this pod. PGPASSWORD is mapped from the pod's own secret env.
+    postgresCheckerInit:
+      args:
+        - -c
+        - |-
+          export PGPASSWORD="${REGISTRY_PARTNER_API_DB_PASSWORD}"
+          until [ "$(psql -h "${REGISTRY_PARTNER_API_DB_HOSTNAME}" -p "${REGISTRY_PARTNER_API_DB_PORT:-5432}" -U "${REGISTRY_PARTNER_API_DB_USERNAME}" -d "${REGISTRY_PARTNER_API_DB_DBNAME:-registrydb}" -tAc "select has_schema_privilege(current_user,'public','CREATE')")" = t ]; do sleep 3; done
     image:
       repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/cropsown-registry/partner-api
       tag: develop-88@sha256:36f3bd02e1d7f7160791b0a8fe1a3290ae4d85c5cc613f69b857b2301eb99662
@@ -96,15 +128,13 @@ registry:
       REGISTRY_PARTNER_API_KEYMANAGER_API_BASE_URL: http://commons-services-keymanager.commons.svc.cluster.local/v1/keymanager
       REGISTRY_PARTNER_API_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
       REGISTRY_PARTNER_API_MASTER_DATA_API_URL: http://commons-services-master-data-api.commons.svc.cluster.local
-      REGISTRY_PARTNER_API_MASTER_DATA_TOKEN_URL: https://keycloak.development.oanstaging.com/realms/staff/protocol/openid-connect/token
       REGISTRY_PARTNER_API_PARTNER_MGMT_API_URL: http://commons-services-pm-partner-api.commons.svc.cluster.local
       REGISTRY_PARTNER_API_PARTNER_MGMT_ADMIN_API_URL: http://commons-services-pm-staff-portal-api.commons.svc.cluster.local
-      REGISTRY_PARTNER_API_PARTNER_MGMT_ADMIN_TOKEN_URL: https://keycloak.development.oanstaging.com/realms/staff/protocol/openid-connect/token
       REGISTRY_PARTNER_API_AUDIT_MANAGER_URL: http://commons-services-auditmanager.commons.svc.cluster.local:80
       COMMON_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
       NOTIFICATION_ENABLED: 'false'
       NOTIFICATION_PROVIDER_URL: ''
-      KEYCLOAK_BASE_URL: https://keycloak.development.oanstaging.com
+      KEYCLOAK_BASE_URL: '{{ tpl .Values.global.keycloakBaseUrl $ }}'
       REGISTRY_PARTNER_API_MASTER_DATA_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
       REGISTRY_CORE_VALIDATE_ATTRIBUTE_VALUES: 'true'
   celeryWorker:
@@ -112,25 +142,52 @@ registry:
       repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/cropsown-registry/celery
       tag: develop-88@sha256:dab5d392746d1580402a1ff02c61af7ed8e2dcfd317bcae166705d81e4cf625b
     envVars:
+      # The worker's task modules each run their own event loop but share pooled database connections, and a
+      # connection only works on the loop that opened it: 0 replaces it at every use. The pool then logs
+      # "Exception terminating connection" often; that is expected. Remove when the platform no longer pools
+      # connections across its task loops.
+      REGISTRY_CELERY_WORKERS_DB_POOL_RECYCLE: '0'
       REGISTRY_CELERY_WORKERS_MASTER_DATA_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
       CELERY_OPTS: worker -Q registry_worker_queue --concurrency=8 --loglevel=info
       REGISTRY_CELERY_WORKERS_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
       REGISTRY_CELERY_WORKERS_MASTER_DATA_API_URL: http://commons-services-master-data-api.commons.svc.cluster.local
-      REGISTRY_CELERY_WORKERS_MASTER_DATA_TOKEN_URL: https://keycloak.development.oanstaging.com/realms/staff/protocol/openid-connect/token
       REGISTRY_CELERY_WORKERS_PARTNER_MGMT_API_URL: http://commons-services-pm-partner-api.commons.svc.cluster.local
       REGISTRY_CELERY_WORKERS_PARTNER_MGMT_ADMIN_API_URL: http://commons-services-pm-staff-portal-api.commons.svc.cluster.local
-      REGISTRY_CELERY_WORKERS_PARTNER_MGMT_ADMIN_TOKEN_URL: https://keycloak.development.oanstaging.com/realms/staff/protocol/openid-connect/token
       REGISTRY_CELERY_WORKERS_AWE_BASE_URL: http://commons-services-awe.commons.svc.cluster.local
       REGISTRY_CELERY_WORKERS_AWE_DEFAULT_CALLBACK_URL: http://{{ .Release.Name }}-staff-portal-api.{{
         .Release.Namespace }}.svc.cluster.local/awe/webhooks/decision
-      REGISTRY_CELERY_WORKERS_AWE_TOKEN_ISSUER_BASE_URL: https://keycloak.development.oanstaging.com
-      REGISTRY_CELERY_WORKERS_AWE_TOKEN_URL: https://keycloak.development.oanstaging.com/realms/staff/protocol/openid-connect/token
+      REGISTRY_CELERY_WORKERS_AWE_TOKEN_ISSUER_BASE_URL: '{{ tpl .Values.global.keycloakBaseUrl $ }}'
+      REGISTRY_CELERY_WORKERS_AWE_TOKEN_URL: '{{ tpl .Values.global.keycloakIssuerUrl $ }}/protocol/openid-connect/token'
       COMMON_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
       NOTIFICATION_ENABLED: 'false'
       NOTIFICATION_PROVIDER_URL: ''
-      KEYCLOAK_BASE_URL: https://keycloak.development.oanstaging.com
+      KEYCLOAK_BASE_URL: '{{ tpl .Values.global.keycloakBaseUrl $ }}'
       REGISTRY_CORE_VALIDATE_ATTRIBUTE_VALUES: 'true'
+      # Celery loads its settings before the core attribute validator is imported.
+      REGISTRY_CELERY_WORKERS_VALIDATE_ATTRIBUTE_VALUES: 'true'
   celeryBeat:
+    # Gate the producer on the same Redis broker that Celery uses.
+    initContainers: |
+      - name: wait-for-redis
+        image: docker.io/library/redis:7.4-alpine
+        securityContext:
+          runAsUser: 65534
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        command: ["/bin/sh", "-ec"]
+        args:
+          - |
+            until [ "$(timeout 5 redis-cli --raw -u "$REGISTRY_CELERY_BEAT_CELERY_BROKER_URL" PING 2>/dev/null)" = PONG ]; do
+              echo "Waiting for the Celery Redis broker"
+              sleep 2
+            done
+        env:
+          {{- $broker := pick (merge (deepCopy .Values.celeryBeat.envVars) .Values.celeryBeat.envVarsFrom) "REGISTRY_CELERY_BEAT_CELERY_BROKER_URL" }}
+          {{- $context := merge (dict "Values" (merge (deepCopy .Values.celeryBeat) (dict "global" .Values.global))) $ }}
+          {{- include "celeryBeat.baseEnvVars" (dict "envVars" $broker "context" $context) | nindent 4 }}
     image:
       repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/cropsown-registry/celery
       tag: develop-88@sha256:dab5d392746d1580402a1ff02c61af7ed8e2dcfd317bcae166705d81e4cf625b
@@ -183,13 +240,13 @@ registry:
     envVars:
       COOKIE_DOMAIN: .development.oanstaging.com
       IAM_URL: https://staff-iam.development.oanstaging.com
-      KEYCLOAK_LOGOUT_URL: https://keycloak.development.oanstaging.com/realms/staff/protocol/openid-connect/logout
       APP_URL: https://crop-registry.development.oanstaging.com
       REDIRECT_URL: https://crop-registry.development.oanstaging.com
       VERIFY_SERVICE_URL: https://crop-registry.development.oanstaging.com/v1/verify
       CSP_SRC_IMG: 'self blob: data: https://minio-farmer.development.oanstaging.com
         https://tile.openstreetmap.org'
       MASTERDATA_BACKEND_API_URL: http://commons-services-master-data-api.commons.svc.cluster.local
+      FARMER_STAFF_API_URL: http://farmer-registry-staff-portal-api.farmer.svc.cluster.local
       PARTNER_INGEST_URL: https://partner-crop.development.oanstaging.com/partner/ingest_data?data_model=dcivc
       NOTIFICATION_BACKEND_URL: ''
       NOTIFICATION_WEBSOCKET_URL: ''
@@ -277,8 +334,9 @@ dashboardApi:
   envFrom: []
   auth:
     enabled: true
-    issuer: '{{ tpl .Values.global.keycloakBaseUrl $ }}/realms/{{ .Values.global.keycloakRealm
-      | default "staff" }}'
+    issuer: '{{ tpl (.Values.global.keycloakBaseUrl | default (printf "https://keycloak.%s.openg2p.org"
+      .Release.Namespace)) $ }}/realms/{{ tpl (.Values.global.keycloakRealm | default
+      "staff") $ }}'
     iamUrl: ''
     audience: cropsown-registry-dashboard-api
     role: charts:read
@@ -312,7 +370,7 @@ odkGeoSync:
     digest: ''
   masterData:
     apiUrl: '{{ .Values.global.masterDataApiUrl }}'
-    tokenUrl: '{{ .Values.global.masterDataTokenUrl }}'
+    tokenUrl: '{{ tpl (.Values.global.masterDataTokenUrl | default (printf "%s/protocol/openid-connect/token" (tpl (.Values.global.keycloakIssuerUrl | default (printf "%s/realms/%s" (tpl (.Values.global.keycloakBaseUrl | default (printf "https://keycloak.%s.openg2p.org" .Release.Namespace)) $) (tpl (.Values.global.keycloakRealm | default "staff") $))) $))) $ }}'
     clientId: ''
     clientSecret:
       name: ''

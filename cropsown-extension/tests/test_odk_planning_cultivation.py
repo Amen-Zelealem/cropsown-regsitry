@@ -13,7 +13,7 @@ ROOT = Path(importlib.import_module(PACKAGE).__file__).parent
 
 pytestmark = pytest.mark.skipif('cropsown' not in PACKAGE, reason='crop transform')
 
-IDENTITY = {'farmer_identity': {'farmer_id': 'FR-000000000001', 'fayda_id': '001234567890'},
+IDENTITY = {'farmer_identity': {'farmer_id': 'FR-0000000001', 'fayda_id': '0000123456789012'},
             'production_season_info': {'crop_year': '2026', 'production_season': 'SEASON_MEHER'}}
 LAND = ('plot_category', 'ownership_type', 'soil_fertility_type', 'region', 'zone', 'woreda', 'kebele',
         'latitude', 'longitude')
@@ -60,5 +60,5 @@ def test_cultivation_no_carries_the_land_details():
 
 def test_cultivation_from_an_older_form_is_read_as_before():
     row = render(cult_land_prep=[{'land_info_id': 'L3', 'crop_name_id': 'CROP_TEFF'}])['cs_cultivation_details'][0]
-    assert row['is_planning_record_created'] is None and row['is_plot_not_registered'] is False
+    assert row['is_planning_record_created'] is None and row['is_plot_not_registered'] is None
     assert all(row[k] == '' for k in LAND)

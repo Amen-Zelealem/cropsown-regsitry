@@ -14,7 +14,7 @@ The workflow uses the built-in `GITHUB_TOKEN` for the version commit. That
 commit does not trigger push workflows, so the bot explicitly dispatches
 `checks.yml` on `develop`. The Jenkins develop gate
 (`REQUIRE_DEVELOP_CHECKS=1 ci/deploy/require-green-checks.sh`) requires the
-`contracts`, `chart` and `popup-browser` jobs to succeed on its exact source commit. No repository secret is
+`contracts` and `chart` jobs to succeed on its exact source commit. No repository secret is
 required.
 
 Before it commits, the bot checks that each dispatched workflow declares

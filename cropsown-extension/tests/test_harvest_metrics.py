@@ -12,6 +12,7 @@ from openg2p_registry_cropsown_extension.register_domain.services import harvest
 from openg2p_registry_cropsown_extension.register_domain.services.domain_compute_utils import (
     compute_harvest_yield,
 )
+from seed_rows import sections, widgets
 
 PLANNING = {"land_id": "L1", "commodity": "CROP_TEFF", "expected_yield": 40, "planned_area": 2}
 CULTIVATION = {"land_id": "L1", "commodity": "CROP_TEFF", "actual_crop_area": 1.5,
@@ -101,16 +102,11 @@ def test_harvest_planning_and_cultivation_recalculate_after_ingest_and_approval(
 
 
 def test_the_five_figures_show_next_to_their_label():
-    from pathlib import Path
-
-    zz_oan = Path(hm.__file__).resolve().parents[2] / "meta_data" / "zz-oan"
-    sql = (zz_oan / "97a_harvest_results_left_aligned.sql").read_text(encoding="utf-8")
-    assert "'cropsown_harvest_details_section_01'" in sql and '{"textAlign": "left"}' in sql
-    for field in hm.FIELDS:
-        assert f"'{field}'" in sql
-    names = sorted(p.name for p in zz_oan.glob("*.sql"))
-    assert names[-1] == "98_ethiopian_dates.sql"
-    assert names.index("97a_harvest_results_left_aligned.sql") > names.index("41_crop_record_tab_layout.sql")
+    found = [node for node in widgets(sections()["cropsown_harvest_details_section_01"])
+             if str(node.get("column-key") or node.get("widget-data-path", "")).split(".")[-1] in hm.FIELDS]
+    assert len(found) >= len(hm.FIELDS)
+    for node in found:
+        assert "'textAlign': 'left'" in str(node), node
 
 
 def test_a_failed_recalculation_never_blocks_the_save():

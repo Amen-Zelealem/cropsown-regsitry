@@ -1,0 +1,247 @@
+"""A Farmer taken from the Farmer Registry's signed search answer.
+
+The intake template turns the answer's farmer_reference block into the Farmer sections; the approval gate and
+Submit decide when a Farmer this registry does not hold is asked for. No network, no database."""
+import asyncio
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from jinja2 import Environment
+from seed_rows import rows
+
+PACKAGE = Path(__file__).resolve().parents[1] / "src/openg2p_registry_cropsown_extension"
+
+REFERENCE = {
+    "farmer_id": "FR-8137503625", "fan": "0000202611240001", "first_name": "Abebe",
+    "middle_name": "Kebede", "last_name": "Tadesse", "gender": "Female", "birth_date": "1985-03-15",
+    "language_spoken": "Amharic", "first_name_amh": "አበበ", "marital_status": "SINGLE", "disabled": False,
+    "income_sources": ["crop", "livestock"], "mobile_number": "912345678", "email": None,
+    "latitude": 9.0054, "geo_lowest_level_value_id": "ET14010101", "geo_code_hierarchy_json": {"l0": "ET"},
+}
+
+
+def render(reference):
+    environment = Environment()
+    environment.filters["tojson"] = lambda value: json.dumps(value, ensure_ascii=False)
+    template = (PACKAGE / "templates/crop_farmer_search_response_intake.j2").read_text(encoding="utf-8")
+    return json.loads(environment.from_string(template).render(expanded={"farmer_reference": reference}))
+
+
+def test_the_answer_fills_the_farmer_sections():
+    sections = render(REFERENCE)
+    assert set(sections) == {"cs_farmer_identity", "cs_farmer_personal", "cs_farmer_socio_economic",
+                             "cs_farmer_contact", "cs_farmer_location"}
+    identity = sections["cs_farmer_identity"][0]
+    assert identity["farmer_id"] == "FR-8137503625"
+    assert identity["fayda_fan_id"] == "0000202611240001"
+    assert identity["date_of_birth"] == "1985-03-15"
+    assert sections["cs_farmer_personal"][0]["first_name_amh"] == "አበበ"
+    assert sections["cs_farmer_socio_economic"][0]["income_sources"] == ["crop", "livestock"]
+    assert sections["cs_farmer_location"][0]["geo_lowest_level_value_id"] == "ET14010101"
+    with_reg_date = render({**REFERENCE, "registration_date": "2019-04-12"})["cs_farmer_identity"][0]
+    assert with_reg_date["registration_date"] == "2019-04-12"
+    assert "registration_date" not in identity
+
+
+def section_fields(section_id):
+    """The fields a section shows: what the platform accepts in a change request on it."""
+    (section,) = [r for r in rows("g2p_register_sections") if r["section_id"] == section_id]
+
+    def paths(node):
+        if isinstance(node, dict):
+            if isinstance(node.get("widget-data-path"), str):
+                yield node["widget-data-path"].rsplit(".", 1)[-1]
+            node = list(node.values())
+        for item in node if isinstance(node, list) else []:
+            yield from paths(item)
+
+    return set(paths(json.loads(section["section_ui_schema"])))
+
+
+def test_a_changed_name_reaches_the_farmers_full_name():
+    assert render(REFERENCE)["cs_farmer_identity"][0]["farmer_name"] == "Abebe Kebede Tadesse"
+    without_middle = {**REFERENCE, "middle_name": None, "last_name": "Alemu"}
+    assert render(without_middle)["cs_farmer_identity"][0]["farmer_name"] == "Abebe Alemu"
+    padded = {**REFERENCE, "first_name": "Abebe ", "middle_name": "  ", "last_name": " Alemu"}
+    assert render(padded)["cs_farmer_identity"][0]["farmer_name"] == "Abebe Alemu"
+    too_long = {**REFERENCE, "first_name": "A" * 60, "last_name": "B" * 60}
+    assert "farmer_name" not in render(too_long)["cs_farmer_identity"][0]
+
+
+def test_the_record_title_takes_the_new_name_of_an_updated_farmer():
+    from openg2p_registry_cropsown_extension.register_domain.services.g2p_register_domain_service_farmer import (
+        G2PRegisterDomainServiceFarmer)
+
+    stored = {"farmer_id": REFERENCE["farmer_id"], "farmer_name": "Abebe Kebede Alemu"}
+    # Approval writes the change onto the stored row, then the platform rebuilds the title from the row.
+    updated = {**stored, **render(REFERENCE)["cs_farmer_identity"][0]}
+    assert G2PRegisterDomainServiceFarmer().construct_record_name(updated) == f"Abebe Kebede Tadesse {REFERENCE['farmer_id']}"
+
+
+def test_an_inactive_farmer_is_added_inactive_with_the_reason_when_there_is_one():
+    sections = render({**REFERENCE, "record_status": "INACTIVE", "record_status_reason": "Moved"})
+    assert sections["cs_farmer_intake_status"] == [{"record_status": "INACTIVE", "record_status_reason": "Moved"}]
+    # The status never travels on the identity section: a Farmer already here has its own status change request.
+    assert "record_status" not in sections["cs_farmer_identity"][0]
+    assert render({**REFERENCE, "record_status": "INACTIVE"})["cs_farmer_intake_status"] == [
+        {"record_status": "INACTIVE"}]
+    assert "cs_farmer_intake_status" not in render({**REFERENCE, "record_status": "ACTIVE"})
+
+
+def test_the_intake_form_holds_every_section_the_template_can_send():
+    form_sections = {r["section_id"] for r in rows("g2p_intake_form_ui_tab_sections")
+                     if r["tab_id"] == "farmer_registry_search_response_tab"}
+    mnemonics = {r["section_mnemonic"] for r in rows("g2p_register_sections") if r["section_id"] in form_sections}
+    assert set(render({**REFERENCE, "record_status": "INACTIVE"})) == mnemonics
+
+
+def test_the_identity_section_shows_every_field_the_template_puts_on_it():
+    identity = render({**REFERENCE, "record_status": "ACTIVE", "registration_date": "2019-04-12"})["cs_farmer_identity"][0]
+    # functional_record_id is removed from a change request before the section is checked.
+    assert set(identity) - {"functional_record_id"} <= section_fields("cropsown_farmer_identity_section_01")
+
+
+def test_the_identity_section_carries_the_marital_status_code():
+    # An update of a known farmer is a change request on the identity section only, so the code the Farmer
+    # Registry holds (its MARITAL_STATUS list) travels there, and the section shows it as a word.
+    assert render(REFERENCE)["cs_farmer_identity"][0]["marital_status"] == "SINGLE"
+    section = [r for r in rows("g2p_register_sections") if r["section_id"] == "cropsown_farmer_identity_section_01"][0]
+    (widget,) = [w for p in json.loads(section["section_ui_schema"])["panels"] for q in p["panels"]
+                 for w in q["widgets"] if w["widget-id"] == "marital_status"]
+    assert widget["widget-data-path"].endswith(".marital_status")
+    assert {o["value"]: o["label"] for o in widget["widget-data-source"]["options"]} == {
+        "SINGLE": "Single", "MARRIED": "Married", "WIDOWED": "Widowed", "DIVORCED": "Divorced",
+        "SEPARATED": "Separated", "UNKNOWN": "Unknown"}
+
+
+def test_a_value_the_answer_lacks_is_left_out_but_false_is_kept():
+    sections = render(REFERENCE)
+    assert "fayda_fin" not in sections["cs_farmer_identity"][0]
+    assert "email" not in sections["cs_farmer_contact"][0]
+    assert sections["cs_farmer_socio_economic"][0]["disabled"] is False
+
+
+def test_a_farmer_with_only_an_id_still_renders():
+    sections = render({"farmer_id": "FR-0123456789"})
+    assert sections["cs_farmer_identity"] == [{"functional_record_id": "FR-0123456789", "farmer_id": "FR-0123456789"}]
+    assert all(rows == [{}] for name, rows in sections.items() if name != "cs_farmer_identity")
+
+
+def test_seeded_rows_name_the_template_the_form_and_the_policy():
+    documents = str(rows("g2p_registry_documents")) + str(rows("incoming_templates"))
+    assert "crop_farmer_search_response_intake" in documents
+    bindings = rows("g2p_registry_awe_policy_configurations")
+    keys = [r["policy_key"] for r in bindings]
+    approvals = (PACKAGE / "awe_meta_data/60_farmer_from_registry_auto_approve.sql").read_text(encoding="utf-8")
+    for key in ("registry.intake_form.cropsown-farmer.auto-approve",
+                "registry.change_request.cropsown-farmer.verified-update-skips-review"):
+        assert key in keys and key in approvals
+    # One binding per scope: the identity section's existing binding carries the verified-update policy.
+    (binding,) = [r for r in bindings if r["awe_policy_config_id"] == "d7114c08-d44a-5977-a6b7-e3ca91ad582d"]
+    assert binding["policy_key"] == "registry.change_request.cropsown-farmer.verified-update-skips-review"
+
+
+def test_the_profile_notice_goes_through_the_same_form_template_and_identity_section():
+    seeded = str(rows("data_models")) + str(rows("incoming_model_semantic_patterns")) + str(rows("incoming_templates")) \
+        + str(rows("incoming_model_register_semantic_patterns")) + str(rows("incoming_model_key_paths"))
+    for expected in ("farmer-registry[.]farmer-profile[.]v1", "farmer_registry_search_response_form",
+                     "cropsown_farmer_identity_section_01", "crop_farmer_search_response_intake_document",
+                     "$.body.message.payload.farmer_reference.farmer_id", "G2PPassThroughEnricherService"):
+        assert expected in seeded, expected
+
+
+def _service():
+    from openg2p_registry_cropsown_extension.register_domain.services import crop_intake_service
+    return crop_intake_service
+
+
+class _Gate:
+    """farmer_gate with the register read, the setting and the request replaced."""
+
+    def __init__(self, monkeypatch, local, enabled):
+        intake = _service()
+        self.asked = []
+
+        async def local_farmer(session, farmer_id):
+            return local
+
+        async def request_farmer(farmer_id):
+            self.asked.append(farmer_id)
+            return True
+        monkeypatch.setattr(intake, "local_farmer", local_farmer)
+        monkeypatch.setattr(intake, "request_farmer", request_farmer)
+        monkeypatch.setattr(intake, "fetching_enabled", lambda: enabled)
+        self.run = lambda *ids: asyncio.run(intake.farmer_gate(None, "FR-0123456789", *ids))
+
+
+def test_the_gate_asks_for_a_farmer_that_is_not_here_when_switched_on(monkeypatch):
+    gate = _Gate(monkeypatch, None, True)
+    assert "is being added from the Farmer Registry" in gate.run("0012 3456 7890 1234")
+    assert gate.asked == ["FR-0123456789"]
+
+
+def test_the_gate_refuses_a_farmer_that_is_not_here_when_switched_off(monkeypatch):
+    gate = _Gate(monkeypatch, None, False)
+    assert "not switched on" in gate.run(None) and gate.asked == []
+
+
+def test_fetching_is_switched_on_by_the_search_url(monkeypatch):
+    monkeypatch.delenv("REGISTRY_FARMER_REFERENCE_DCI_URL", raising=False)
+    assert _service().fetching_enabled() is False
+    assert asyncio.run(_service().request_farmer("FR-0123456789")) is False
+    monkeypatch.setenv("REGISTRY_FARMER_REFERENCE_DCI_URL", "http://farmer/dci/registry/sync/search")
+    assert _service().fetching_enabled() is True
+
+
+def test_the_gate_lets_a_farmer_through_whose_ids_agree_and_refuses_one_whose_ids_differ(monkeypatch):
+    gate = _Gate(monkeypatch, ("0012345678901234", "ACTIVE"), True)
+    assert gate.run("0012 3456 7890 1234") is None and gate.run(None) is None
+    assert "does not belong to farmer FR-0123456789" in gate.run("9999999999999999")
+    assert gate.asked == []
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_the_gate_refuses_an_inactive_local_farmer_without_asking_the_farmer_registry(monkeypatch, enabled):
+    gate = _Gate(monkeypatch, ("0012345678901234", "INACTIVE"), enabled)
+    message = gate.run("0012 3456 7890 1234")
+    assert "FR-0123456789" in message and "inactive in the Farmer Registry" in message
+    assert "being added" not in message and "not switched on" not in message
+    assert gate.asked == []
+
+
+def _identity_problem(monkeypatch, outcome, *ids):
+    def search(self, farmer_id, fan=None):
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+    monkeypatch.setattr(_service().G2PFarmerRegistryEnricherService, "search", search)
+    return asyncio.run(_service().registry_identity_problem("FR-0123456789", *ids))
+
+
+from openg2p_registry_cropsown_extension.ingestion_pipeline.enricher_services.g2p_cropsown_enricher_services import FarmerReferenceError  # noqa: E402
+
+
+def test_a_fan_the_farmer_registry_says_is_not_the_farmers_is_a_sentence_at_submit(monkeypatch):
+    mismatch = FarmerReferenceError("FARMER_REFERENCE_IDENTITY_MISMATCH")
+    text = _identity_problem(monkeypatch, mismatch, "1234567890123456")
+    assert "belong to different farmers" in text and "FR-0123456789" in text
+
+
+def test_an_inactive_farmer_in_the_farmer_registry_stops_submit(monkeypatch):
+    inactive = FarmerReferenceError("FARMER_REFERENCE_SOURCE_INACTIVE")
+    text = _identity_problem(monkeypatch, inactive, "1234567890123456")
+    assert "FR-0123456789" in text and "inactive in the Farmer Registry" in text
+
+
+@pytest.mark.parametrize("code", ["FARMER_REFERENCE_NOT_FOUND", "FARMER_REFERENCE_SOURCE_NOT_APPROVED",
+                                  "FARMER_REFERENCE_LOOKUP_UNAVAILABLE",
+                                  "FARMER_REFERENCE_LOOKUP_CONFIGURATION_REQUIRED"])
+def test_a_farmer_the_registry_has_not_got_or_cannot_answer_for_is_left_to_the_approval_check(monkeypatch, code):
+    assert _identity_problem(monkeypatch, FarmerReferenceError(code), "1234567890123456") is None
+
+
+def test_a_matching_fan_passes_and_no_fan_asks_nothing(monkeypatch):
+    assert _identity_problem(monkeypatch, {}, "1234567890123456") is None
+    assert _identity_problem(monkeypatch, AssertionError("asked without a FAN"), None) is None

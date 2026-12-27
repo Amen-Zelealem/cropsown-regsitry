@@ -146,8 +146,8 @@ export default function IntakeFormPage() {
             total={pagination.total}
             onPrev={() => setCurrentPage((p) => Math.max(p - 1, 1))}
             onNext={() => setCurrentPage((p) => p + 1)}
-            defaultView="card"
-            viewStorageKey="intakeFormView"
+            defaultView="list"
+            viewStorageKey="intakeFormListView"
             showSearch
             searchValue={searchQuery}
             searchPlaceholder={t('search')}

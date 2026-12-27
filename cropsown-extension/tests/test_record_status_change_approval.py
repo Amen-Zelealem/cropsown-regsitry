@@ -12,7 +12,7 @@ crop year, or while the linked Farmer is not ACTIVE.
 import asyncio
 from datetime import datetime
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 
@@ -42,27 +42,28 @@ def change_request(section_id):
                            change_request_id="cr-1", submission_id=None)
 
 
-RECORD = SimpleNamespace(internal_record_id="record-1", farmer_id="FR-000000000001",
-                         crop_year="2026", record_name="FR-000000000001", functional_record_id="REG/S1/2026/71870",
+RECORD = SimpleNamespace(internal_record_id="record-1", farmer_id="FR-0000000001",
+                         crop_year="2026", record_name="FR-0000000001", functional_record_id="REG/S1/2026/71870",
                          created_by="Nina Patel", created_at=datetime(2026, 10, 30, 10, 21, 49, 271780))
-# What the header widget sends: the status and its reason, and the header's other values unchanged.
-ECHO = {"internal_record_id": "record-1", "edit_action": "UPDATE", "record_name": "FR-000000000001",
+# What a request holds: the status and its reason, and the header's other values unchanged. Requests made before the
+# header lost created_* and last_approved_* still carry those four.
+ECHO = {"internal_record_id": "record-1", "edit_action": "UPDATE", "record_name": "FR-0000000001",
         "functional_record_id": "REG/S1/2026/71870", "created_by": "Nina Patel",
         "created_at": "2026-10-30T10:21:49.271780", "last_approved_at": "2026-10-30T10:24:25.262330",
         "last_approved_by": "Nina Patel"}
 
 
-def run_pre_approve(section_id, payload_row=None, farmer_status="ACTIVE", unique=None):
+def run_pre_approve(section_id, payload_row=None, farmer_status="ACTIVE", unique=None, lookup_error=None):
     """pre_approve with the data checks replaced by mocks that fail if they run
     (except the farmer-per-year check, which a reopening runs)."""
     from openg2p_registry_core.services import g2p_register_change_request_service as cr_module
-    from openg2p_registry_cropsown_extension.register_domain import models
 
     service = G2PRegisterDomainServiceCropSown()
     mocks = {name: AsyncMock(side_effect=AssertionError(name + " ran")) for name in CHECKS}
     mocks["_check_unique_farmer_per_year"] = unique or AsyncMock()
-    lookup = AsyncMock(return_value=None if farmer_status == "ACTIVE" else (
-        "FARMER_NOT_FOUND", "No farmer with Farmer ID FR-000000000001 is in the Farmer Registry."))
+    from openg2p_registry_cropsown_extension.ingestion_pipeline.enricher_services.g2p_cropsown_enricher_services import FarmerReferenceError
+    error = lookup_error or (None if farmer_status == "ACTIVE" else FarmerReferenceError("FARMER_REFERENCE_SOURCE_INACTIVE"))
+    search = Mock(side_effect=error, return_value={})
 
     async def get(model, key):
         return RECORD
@@ -71,7 +72,7 @@ def run_pre_approve(section_id, payload_row=None, farmer_status="ACTIVE", unique
         return_value=SimpleNamespace(change_payload=[payload_row or {**ECHO, "record_status": "INACTIVE",
                                                                      "record_status_reason": "closed"}])))
     with patch.multiple(G2PRegisterDomainServiceCropSown, **mocks), \
-            patch("openg2p_registry_cropsown_extension.farmer_reference.validate.farmer_problem", lookup), \
+            patch("openg2p_registry_cropsown_extension.ingestion_pipeline.enricher_services.g2p_cropsown_enricher_services.G2PFarmerRegistryEnricherService.search", search), \
             patch.object(cr_module.G2PRegisterChangeRequestService, "get_component", return_value=cr_service):
         asyncio.run(service.pre_approve(change_request(section_id), session=session))
     return mocks
@@ -98,8 +99,27 @@ def test_reopening_with_another_active_record_that_year_is_refused():
 
 
 def test_reopening_for_an_inactive_farmer_is_refused():
-    with pytest.raises(G2PRegistryException, match="farmer is not active"):
+    with pytest.raises(G2PRegistryException, match="inactive in the Farmer Registry") as caught:
         run_pre_approve("cropsown_record_header", {**ECHO, "record_status": "ACTIVE"}, farmer_status="INACTIVE")
+    assert "not active in the Farmer Registry" in caught.value.message
+
+
+def test_reopening_for_an_unknown_farmer_distinguishes_not_found():
+    from openg2p_registry_cropsown_extension.ingestion_pipeline.enricher_services.g2p_cropsown_enricher_services import FarmerReferenceError
+
+    with pytest.raises(G2PRegistryException, match="No farmer with Farmer ID") as caught:
+        run_pre_approve("cropsown_record_header", {**ECHO, "record_status": "ACTIVE"},
+                        lookup_error=FarmerReferenceError("FARMER_REFERENCE_NOT_FOUND"))
+    assert "not active in the Farmer Registry" in caught.value.message
+
+
+def test_reopening_when_lookup_is_unavailable_reports_unavailable():
+    from openg2p_registry_cropsown_extension.ingestion_pipeline.enricher_services.g2p_cropsown_enricher_services import FarmerReferenceError
+
+    with pytest.raises(G2PRegistryException, match="could not be reached") as caught:
+        run_pre_approve("cropsown_record_header", {**ECHO, "record_status": "ACTIVE"},
+                        lookup_error=FarmerReferenceError("FARMER_REFERENCE_LOOKUP_UNAVAILABLE", "ConnectError"))
+    assert "not active in the Farmer Registry" not in caught.value.message
 
 
 def test_closing_for_an_inactive_farmer_is_allowed():
@@ -130,3 +150,19 @@ def test_closing_a_record_moves_no_lifecycle_stage():
     session = SimpleNamespace(get=AsyncMock(side_effect=AssertionError("record read")))
     asyncio.run(service.post_approve(change_request("cropsown_record_header"), session))
     session.get.assert_not_awaited()
+
+
+def test_the_one_record_rule_is_per_farmer_year_and_season():
+    """A farmer may hold one active record per season of a year (REG/S1.., REG/S2..)."""
+    from openg2p_registry_cropsown_extension.register_domain import models
+
+    record = SimpleNamespace(internal_record_id="record-1", farmer_id="FR-0000000001", crop_year="2026",
+                             production_season="SEASON_MEHER")
+    asked = []
+
+    async def execute(statement):
+        asked.append(statement.compile(compile_kwargs={"literal_binds": True}).string)
+        return SimpleNamespace(scalar_one=lambda: 0)
+    session = SimpleNamespace(get=AsyncMock(return_value=record), execute=execute)
+    asyncio.run(G2PRegisterDomainServiceCropSown()._check_unique_farmer_per_year(change_request("s"), session))
+    assert "production_season = 'SEASON_MEHER'" in asked[0]

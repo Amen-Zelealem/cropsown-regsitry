@@ -42,6 +42,8 @@ class AppConfig:
     failed_directory: Path = Path("data/failed")
     drafts_directory: Path = Path("data/drafts")
     audit_directory: Path = Path("data/audit")
+    records_directory: Path = Path("data/records")
+    review_directory: Path = Path("data/review")
 
 
 def load_config(path: str | Path | None = None) -> AppConfig:
@@ -89,6 +91,9 @@ def load_config(path: str | Path | None = None) -> AppConfig:
     failed_dir = _resolve_dir(config_path, processing_raw.get("failed_directory"), "./data/failed")
     drafts_dir = _resolve_dir(config_path, processing_raw.get("drafts_directory"), "./data/drafts")
     audit_dir = _resolve_dir(config_path, processing_raw.get("audit_directory"), "./data/audit")
+
+    records_dir = _resolve_dir(config_path, processing_raw.get("records_directory"), "./data/records")
+    review_dir = _resolve_dir(config_path, processing_raw.get("review_directory"), "./data/review")
 
     direct_target_url = os.environ.get("IFARM_DIRECT_TARGET_URL", "").strip() or None
     direct_timeout_seconds = _read_int_env("IFARM_DIRECT_TIMEOUT_SECONDS", default=15)
@@ -143,6 +148,8 @@ def load_config(path: str | Path | None = None) -> AppConfig:
         failed_directory=failed_dir,
         drafts_directory=drafts_dir,
         audit_directory=audit_dir,
+        records_directory=records_dir,
+        review_directory=review_dir,
     )
 
 

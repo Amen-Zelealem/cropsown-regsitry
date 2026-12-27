@@ -125,8 +125,8 @@ CROP_PIGEON_PEA,Pigeon pea,CROPCAT_FOOD_LEGUME,Food legumes
 CROP_ALFALFA,Alfalfa,CROPCAT_OTHER,Other
 CROP_BRACHIARIA,Brachiaria,CROPCAT_OTHER,Other
 wheat,Wheat,cereals,Cereals
-tea,Tea,vegetables,Vegetables
-cumin,Cumin,vegetables,Vegetables
+tea,Tea,CROPCAT_STIMULANT,Stimulant crops
+cumin,Cumin,CROPCAT_SPICE_MEDICINAL_AROMATIC,"Spices, condiments, medicinal and aromatic plants"
 CROP_MILLET,Millet,cereals,Cereals
 CROP_FOOD_OAT,Food oat,cereals,Cereals
 CROP_SUMMARSQUASH,Summarsquash,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables

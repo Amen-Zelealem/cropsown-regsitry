@@ -166,6 +166,7 @@ class WorkflowTests(unittest.TestCase):
                          '      contents: write\n      actions: write\n      pull-requests: read\n    runs-on'):
             self.assertIn(expected, text)
         self.assertNotIn('secrets.', text)
+        self.assertNotIn('pull_request_target:', text)
         self.assertNotIn('pull_request.head.sha }}', text)
 
     def test_checks_can_be_dispatched_and_run_these_tests(self):

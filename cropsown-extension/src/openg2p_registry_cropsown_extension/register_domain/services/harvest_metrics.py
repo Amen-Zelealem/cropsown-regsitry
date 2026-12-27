@@ -15,14 +15,12 @@ or that would divide by zero, is left blank.
 
 The figures are recalculated for the whole crop record whenever its Harvest,
 Planning or Cultivation rows are ingested or a change to them is approved, so a
-later correction to Planning or Cultivation shows up on the harvest. Existing
-records can be filled in once with (see harvest_backfill.py):
-
-    python -m openg2p_registry_cropsown_extension.harvest_backfill --backfill
+later correction to Planning or Cultivation shows up on the harvest.
 """
 
 import logging
 
+from .cropsown_intake_validation_service import commodity_matches
 from .domain_validation_utils import as_float
 
 _logger = logging.getLogger("g2p-register-domain-service")
@@ -86,10 +84,6 @@ def harvest_metrics(harvest, planning=None, cultivation=None) -> dict:
     }
 
 
-def _same(a, b) -> bool:
-    return str(a or "").strip().upper() == str(b or "").strip().upper()
-
-
 def matching_row(rows, harvest):
     """The row with the harvest's Land ID and crop; Land ID alone when the harvest
     names no crop (a cluster row). None when nothing matches."""
@@ -99,7 +93,7 @@ def matching_row(rows, harvest):
     same_land = [r for r in rows if str(_get(r, "land_id") or "").strip() == land_id]
     commodity = _get(harvest, "commodity")
     if commodity:
-        return next((r for r in same_land if _same(_get(r, "commodity"), commodity)), None)
+        return next((r for r in same_land if commodity_matches(_get(r, "commodity"), commodity)), None)
     return same_land[0] if same_land else None
 
 
@@ -171,22 +165,3 @@ async def refresh_after_change(session, record_id) -> None:
             await refresh_harvest_metrics(session, crop_record_id)
     except Exception:
         _logger.exception("Harvest figures not recalculated for record %s", record_id)
-
-
-async def backfill(session) -> tuple[int, int]:
-    """Recalculate every crop record that has an active harvest row."""
-    from sqlalchemy import text
-
-    result = await session.execute(
-        text(
-            "SELECT DISTINCT link_internal_record_id FROM g2p_register_harvests "
-            "WHERE record_status = 'ACTIVE' AND link_internal_record_id IS NOT NULL"
-        )
-    )
-    records = [row[0] for row in result.fetchall()]
-    changed = 0
-    for crop_record_id in records:
-        changed += await refresh_harvest_metrics(session, crop_record_id)
-    return len(records), changed
-
-

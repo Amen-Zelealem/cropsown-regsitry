@@ -58,7 +58,7 @@ def test_not_more_than_compares_only_given_values():
 
 
 @pytest.mark.parametrize("module,method", [
-    ("g2p_register_domain_service_planning", "self._validate_season_window(record)"),
+    ("g2p_register_domain_service_planning", "validate_season_window(record)"),
     ("g2p_register_domain_service_cultivation", "validate_season_window(record)"),
     ("g2p_register_domain_service_cluster", "validate_season_window(record)"),
     ("g2p_register_domain_service_cultivation_cluster", "validate_season_window(record)"),
@@ -115,14 +115,16 @@ def test_an_area_needs_total_land_area(module, cls, method, area_field, message)
     check({area_field: None, "land_area": None})  # no area: nothing needed
     for blank in (None, "", "  "):
         with pytest.raises(G2PRegistryException) as error:
-            check({area_field: 2, "land_area": blank})
+            check({area_field: 2, "land_area": blank, "sync_id": "INGESTED"})
         assert error.value.message == message
+        check({area_field: 2, "land_area": blank})  # a form row: the Farmer Registry may hold no area
 
 
 def test_area_sown_cluster_needs_total_cultivated_area_on_a_clustered_row():
     source = (ROOT / "cropsown-extension/src/openg2p_registry_cropsown_extension/register_domain/services"
               / "g2p_register_domain_service_sowing.py").read_text(encoding="utf-8")
     body = source.split("async def validate_domain_attributes")[1].split("\n    def ")[0].split("\n    async def ")[0]
-    assert ('if clustered and not is_blank(record.get("cluster_area_sown")) and is_blank(record.get("cluster_area_hectare")):'
+    assert ('if clustered and not is_blank(record.get("cluster_area_sown")) and is_blank(record.get("cluster_area_hectare"))'
+            ' and record.get("sync_id") == "INGESTED":'
             in body)
     assert 'validation_error("Enter Total cultivated area first: Area sown, cluster needs Total cultivated area.")' in body
