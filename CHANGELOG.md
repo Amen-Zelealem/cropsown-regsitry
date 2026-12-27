@@ -19,7 +19,8 @@ the git log and the pull requests.
 - Several Crop services starting at the same time no longer fail while old text columns are converted to lists.
 - The headers of the crop record and of the Crop farmer record no longer carry who created and who last approved the
   record, nor when: a change request could alter it there. The values stay in the database, and for the rows of a crop
-  record they are in the read-only Enumeration tab.
+  record they are in the read-only Enumeration tab. The header no longer prints their four labels with a dash; a label
+  shows only when it has a value.
 - Crop rows fill themselves on the screen: Land ID is picked from the farmer's lands in the Farmer Registry or, with Yes
   to the question about an earlier record, from the approved rows of the earlier stages; what comes from there is grey.
   A land without a Land ID is listed but cannot be picked: add it in the Farmer Registry first.
@@ -71,6 +72,9 @@ the git log and the pull requests.
 
 ### Fixed
 
+- Planning and Cultivation accept every crop of the list. The scientific names of Triticale, Pearl millet, Pigeon pea,
+  Okra, Enset, Lemongrass, Spanish mint and Korerima hold ×, brackets or an apostrophe, and the section could not be
+  saved with them. Local name accepts the same characters.
 - Infestation incidents of the types Nutrient deficiency and Climate shock show their own fields (nutrient type, shock
   type, control method and so on). The form tested for codes that Master Data does not have, so they never appeared.
 - Add sowing and Add harvest: a row for clustered land only can be submitted, corrected, and added to an approved

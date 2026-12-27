@@ -154,7 +154,7 @@ def validate_alphabetical_name(value, field_name: str) -> None:
         return
     import re
     # Non-person botanical/local names retain their separate legacy contract.
-    if not re.match(r"^[a-zA-Z0-9\s\.\-_]+$", str(value).strip()):
+    if not re.match(r"^[a-zA-Z0-9\s\.\-_×()']+$", str(value).strip()):
         validation_error(f"{field_name} can contain only letters, numbers and spaces")
 
 
