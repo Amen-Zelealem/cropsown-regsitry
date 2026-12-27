@@ -31,11 +31,11 @@ YES, NO = {"yes": True}, {"yes": False}
 CASES = {
     "another total area": ([("planning", {})], "cultivation", [{**NO, "land_area": 3}],
                            "is not the Total land area"),
-    "another region": ([("planning", {})], "cultivation", [{**NO, "region": "ET07"}], "already recorded with Region"),
+    "another region": ([("planning", {})], "cultivation", [{**NO, "region": "ET07"}], None),
     "a crop nobody recorded": ([("cultivation", NO)], "sowing", [{**NO, "commodity": "CROP_MAIZE"}],
                                "is not recorded for Land ID"),
-    "soil outside the list": ([], "planning", [{"soil_fertility_type": "Medium"}], "from the list"),
-    "ownership outside the list": ([], "sowing", [{**NO, "ownership_type": "Family land"}], "from the list"),
+    "soil outside the list": ([], "planning", [{"soil_fertility_type": "Medium"}], "not a value of SOIL_FERTILITY"),
+    "ownership outside the list": ([], "sowing", [{**NO, "ownership_type": "Family land"}], "not a value of LAND_OWNERSHIP_TYPE"),
     "no total area": ([], "cultivation", [{**NO, **NO_AREA}], "Enter Total land area first"),
     "clustered without a total area": ([], "sowing", [{**NO, **NO_AREA, **CLUSTERED}],
                                        "Enter Total cultivated area first"),
@@ -163,7 +163,11 @@ class CropChecksByChannelTests(CropFormsCase):
                 if channel is file and len(rows) > 1:
                     continue  # a line of a file is an intake of its own
                 with self.subTest(case=name, channel=channel.__name__):
-                    await self.assert_refused(refusal, self.save(stage, channel(stage, rows), "PARTNER"))
+                    call = self.save(stage, channel(stage, rows), "PARTNER")
+                    if refusal is None:
+                        self.assertEqual(await self.problems(await call), [])
+                    else:
+                        await self.assert_refused(refusal, call)
 
     async def test_a_form_row_takes_the_land_as_it_is(self):
         async for name, stage, rows, _ in self.cases():

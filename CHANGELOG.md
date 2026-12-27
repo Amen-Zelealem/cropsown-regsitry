@@ -12,6 +12,10 @@ the git log and the pull requests.
 
 ### Removed
 
+- Harvest yield per hectare, yield performance, fertilizer efficiency, land utilization and seed productivity figures, and their calculation.
+- The translated friendly message for an invalid code; the raw code-choice refusal remains.
+- The check that refused different locations for one Land ID across web, file and ODK rows.
+- Translated words in new crop record names; new names use stored crop, season and area codes.
 - Staff-role approver rules: approvals name `alex.carter` then `nina.patel`, plus `admin`, as OpenG2P's reference setup names users.
 - The read-only Latitude and Longitude under Kebele in Crop location: the map's own Latitude and Longitude set the
   same values, so the section showed them twice.
@@ -19,6 +23,8 @@ the git log and the pull requests.
   Longitude stay and are filled with the land as before; the Crop location map in Planning and Cultivation stays too.
 - Crop location as a step of the Planning form. The place of the record is filled from the land of the first row that
   has one when the rows are saved. The record page still shows it.
+
+Database columns and stored values remain; no data is dropped or rewritten.
 
 ### Changed
 

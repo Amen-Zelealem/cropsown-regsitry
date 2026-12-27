@@ -9,22 +9,11 @@ from .domain_compute_utils import (
 )
 
 from .domain_validation_utils import as_float, parse_date, validation_error, field_label
-from .plain_text import planning_record_name
 
 _logger = logging.getLogger("g2p-register-domain-service")
 
 
 class G2PRegisterDomainServicePlanning(G2PRegisterDomainService):
-    # Planning feeds the Harvest performance figures (harvest_metrics.py):
-    # recalculate them when a planning row reaches the register or is changed.
-    async def post_ingest(self, register_id, register_row, session):
-        from .harvest_metrics import refresh_after_change
-        await refresh_after_change(session, getattr(register_row, "link_internal_record_id", None))
-
-    async def post_approve(self, change_request, session):
-        from .harvest_metrics import refresh_after_change
-        await refresh_after_change(session, change_request.internal_record_id)
-
     async def validate_domain_attributes(self, records: list[dict], session=None, **kwargs):
         from .field_rules import validate_record_fields
         await validate_record_fields(records, table=True)
@@ -74,12 +63,6 @@ class G2PRegisterDomainServicePlanning(G2PRegisterDomainService):
             self._validate_planned_date(record)
         self._validate_cumulative_planned_area(active_records)
         self._validate_no_duplicate_commodity_season(active_records)
-        # One Land ID, one location: within these rows, then against the intake's other
-        # sections and the farmer's registered crop records.
-        from .land_location import section_check, validate_rows_one_location
-        validate_rows_one_location(active_records)
-        from .domain_validation_utils import run_previous_section_validation
-        await run_previous_section_validation(section_check("plannings"), active_records, session)
 
     def _validate_planned_area(self, record: dict) -> None:
         planned_area = as_float(record.get("planned_area"))
@@ -182,4 +165,5 @@ class G2PRegisterDomainServicePlanning(G2PRegisterDomainService):
     def construct_record_name(self, payload: dict, extra: list[str] = None) -> str:
         _logger.info("Constructing record name for planning")
 
-        return planning_record_name(payload, extra)
+        values = [*(extra or []), *(payload.get(key) for key in ("commodity", "season", "planned_area"))]
+        return " ".join(str(value).strip() for value in values if str(value or "").strip())

@@ -371,6 +371,41 @@
       "path": "supervisor_mobile_number",
       "mechanism": "left_form",
       "reason": "The form no longer asks for the development agent and supervisor; ODK and file import still store them and the database column stays"
+    },
+    {
+      "from_section": "cropsown_harvest_details_section_01",
+      "path": "fertilizer_efficiency",
+      "mechanism": "retired_field",
+      "replaced_by": "qty_harvested",
+      "reason": "Harvest performance figures are no longer calculated or shown; the entered quantity stays and the database column stays"
+    },
+    {
+      "from_section": "cropsown_harvest_details_section_01",
+      "path": "land_utilization_rate",
+      "mechanism": "retired_field",
+      "replaced_by": "qty_harvested",
+      "reason": "Harvest performance figures are no longer calculated or shown; the entered quantity stays and the database column stays"
+    },
+    {
+      "from_section": "cropsown_harvest_details_section_01",
+      "path": "seed_productivity",
+      "mechanism": "retired_field",
+      "replaced_by": "qty_harvested",
+      "reason": "Harvest performance figures are no longer calculated or shown; the entered quantity stays and the database column stays"
+    },
+    {
+      "from_section": "cropsown_harvest_details_section_01",
+      "path": "yield_kg_ha",
+      "mechanism": "retired_field",
+      "replaced_by": "qty_harvested",
+      "reason": "Harvest performance figures are no longer calculated or shown; the entered quantity stays and the database column stays"
+    },
+    {
+      "from_section": "cropsown_harvest_details_section_01",
+      "path": "yield_performance_pct",
+      "mechanism": "retired_field",
+      "replaced_by": "qty_harvested",
+      "reason": "Harvest performance figures are no longer calculated or shown; the entered quantity stays and the database column stays"
     }
   ]
 }

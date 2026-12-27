@@ -5,7 +5,7 @@ from functools import partial
 from openg2p_registry_core.services import G2PRegisterDomainService
 from .calendar_utils import ethiopian_date_text
 
-from .domain_compute_utils import compute_harvest_yield, compute_ec_date
+from .domain_compute_utils import compute_ec_date
 
 from .domain_validation_utils import as_float, parse_date, validation_error, get_attribute_variants
 from .cropsown_intake_validation_service import commodity_matches, row_lands
@@ -14,16 +14,6 @@ _logger = logging.getLogger("g2p-register-domain-service")
 
 
 class G2PRegisterDomainServiceHarvest(G2PRegisterDomainService):
-    # Harvest performance figures (harvest_metrics.py): recalculated for the crop
-    # record when a harvest row reaches the register or a change to it is approved.
-    async def post_ingest(self, register_id, register_row, session):
-        from .harvest_metrics import refresh_after_change
-        await refresh_after_change(session, getattr(register_row, "link_internal_record_id", None))
-
-    async def post_approve(self, change_request, session):
-        from .harvest_metrics import refresh_after_change
-        await refresh_after_change(session, change_request.internal_record_id)
-
     async def validate_domain_attributes(self, records: list[dict], session=None, **kwargs):
         from .field_rules import validate_record_fields
         await validate_record_fields(records, table=True)
@@ -58,8 +48,6 @@ class G2PRegisterDomainServiceHarvest(G2PRegisterDomainService):
                     validation_error(
                         f"Season '{season}' in Harvest details does not match the Production season '{prod_season}' specified in Farmer identity."
                     )
-
-            compute_harvest_yield(record)
 
             self._validate_post_harvest_loss(record)
             self._validate_disposal_quantities(record)
@@ -99,12 +87,6 @@ class G2PRegisterDomainServiceHarvest(G2PRegisterDomainService):
                 if isinstance(record.get(key), (int, float)) and not isinstance(record.get(key), bool):
                     record[key] = str(record[key])
         self._validate_no_duplicate_commodity_season(active_records)
-        # One Land ID, one location: within these rows, then against the intake's other
-        # sections and the farmer's registered crop records.
-        from .land_location import section_check, validate_rows_one_location
-        validate_rows_one_location(active_records)
-        from .domain_validation_utils import run_previous_section_validation
-        await run_previous_section_validation(section_check("harvests"), active_records, session)
         # Cross-section (on Next): Harvest date >= matching Sowing date.
         from .domain_validation_utils import run_previous_section_validation
         from .cropsown_intake_validation_service import validate_harvest_against_sowing

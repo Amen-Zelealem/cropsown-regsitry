@@ -57,11 +57,6 @@ def test_rows_of_odk_and_files_keep_the_checks_a_form_row_no_longer_has(name, me
     service, extra = STAGES[name]
     save(service, [row(extra)], Session())
     assert message in refused(service, [row(extra, **MARK)], Session())
-    places = [row(extra, land_area=9, commodity=crop, kebele=kebele)
-              for crop, kebele in (("faba_bean", "ET04040101"), ("teff", "Example kebele"))]
-    save(service, places, Session())
-    assert "A Land ID has one location" in refused(
-        service, [{**place, **MARK} for place in places], Session())
 
 
 @pytest.mark.parametrize("name", ["cultivation", "sowing", "harvest"])
@@ -110,36 +105,6 @@ def test_one_land_id_may_come_with_two_locations(name):
     save(service, [row(extra, land_id="L1", land_area=9, region="ET04", kebele="ET04040101"),
                    row(extra, land_id="L1", land_area=9, commodity="teff", region="ET07", kebele="Example kebele")],
          Session())
-
-
-@pytest.mark.parametrize("field, listed", [("soil_fertility_type", "SOIL_FERTILITY"), ("ownership_type", "LAND_OWNERSHIP_TYPE")])
-def test_the_master_data_check_lets_land_words_pass_and_still_refuses_other_codes(field, listed, monkeypatch):
-    from openg2p_fastapi_common.context import component_registry
-    from openg2p_registry_core.services import g2p_attribute_value_validator as validation
-
-    from openg2p_registry_cropsown_extension.register_domain.services import field_rules
-    from openg2p_registry_cropsown_extension.register_domain.services.attribute_messages import (
-        install_attribute_messages,
-    )
-
-    monkeypatch.setattr(validation, "_config", SimpleNamespace(validate_attribute_values=True))
-    monkeypatch.setattr(validation.G2PAttributeValueValidator, "_load",
-                        AsyncMock(return_value={listed: {"LISTED"}, "CROP_COMMODITY": {"CROP_TEFF"}}))
-    monkeypatch.setattr(field_rules, "_translations", AsyncMock(return_value={}))
-    registered = component_registry[:]
-    try:
-        validator = install_attribute_messages()
-        fields = {field: listed, "commodity": "CROP_COMMODITY"}
-        asyncio.run(validator.validate_records([{field: "Any word", "commodity": "CROP_TEFF"}], field_map=fields))
-        with pytest.raises(G2PRegistryException) as error:
-            asyncio.run(validator.validate_records([{field: "Any word", "commodity": "NOPE"}], field_map=fields))
-        assert error.value.message == "Crop: choose a crop from the list."
-        with pytest.raises(G2PRegistryException) as error:  # it describes the crop, not the land
-            asyncio.run(validator.validate_records([{"plot_category": "Any word"}],
-                                                   field_map={"plot_category": listed}))
-        assert error.value.message.endswith(": choose a category from the list.")
-    finally:
-        component_registry[:] = registered
 
 
 SOWN_ONLY = {"sowings": [stage(5, sowing_date="2026-06-01")]}

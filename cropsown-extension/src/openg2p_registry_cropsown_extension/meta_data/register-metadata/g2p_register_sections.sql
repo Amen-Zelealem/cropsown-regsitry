@@ -2762,61 +2762,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-path": "qty_sold",
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
          "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}}
-        },
-        {
-         "widget": "number",
-         "column-key": "yield_kg_ha",
-         "widget-type": "input",
-         "column-group": "Production result",
-         "widget-label": "Yield (kg per hectare)",
-         "widget-readonly": true,
-         "widget-data-path": "yield_kg_ha",
-         "widget-data-format": {"textAlign": "left", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
-         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}}
-        },
-        {
-         "widget": "number",
-         "column-key": "yield_performance_pct",
-         "widget-type": "input",
-         "column-group": "Production result",
-         "widget-label": "Yield performance (%)",
-         "widget-readonly": true,
-         "widget-data-path": "yield_performance_pct",
-         "widget-data-format": {"textAlign": "left", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
-         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}}
-        },
-        {
-         "widget": "number",
-         "column-key": "fertilizer_efficiency",
-         "widget-type": "input",
-         "column-group": "Production result",
-         "widget-label": "Fertilizer Efficiency",
-         "widget-readonly": true,
-         "widget-data-path": "fertilizer_efficiency",
-         "widget-data-format": {"textAlign": "left", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
-         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}}
-        },
-        {
-         "widget": "number",
-         "column-key": "land_utilization_rate",
-         "widget-type": "input",
-         "column-group": "Production result",
-         "widget-label": "Land utilization rate",
-         "widget-readonly": true,
-         "widget-data-path": "land_utilization_rate",
-         "widget-data-format": {"textAlign": "left", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
-         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}}
-        },
-        {
-         "widget": "number",
-         "column-key": "seed_productivity",
-         "widget-type": "input",
-         "column-group": "Production result",
-         "widget-label": "Seed Productivity",
-         "widget-readonly": true,
-         "widget-data-path": "seed_productivity",
-         "widget-data-format": {"textAlign": "left", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
-         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}}
         }
        ],
        "widget-data-add-label": "add_harvest_line",

@@ -267,18 +267,3 @@ class FarmerRecordLookupDatabaseTests(NativeDbFixture):
             self.assertEqual(await window(row, session), (None, None))
             await planned(None, X, "2026", "2026-07-15")  # this farmer's old record, FAN only
             self.assertEqual(await window(row, session), (date(2026, 7, 15), date(2026, 7, 15)))
-
-    async def test_an_old_fan_only_record_keeps_its_land_location(self):
-        check = importlib.import_module(services + "land_location").validate_farmer_land_locations
-        async with self.sessions() as session:
-            await self.reset(session)
-            for farmer_id, fan, region in ((None, X, "ET04"), (G, Y, "ET07")):  # one Land ID, two farmers
-                record_id = await self.record(session, farmer_id, fan)
-                await self.add(session, models.G2PRegisterPlanning, **EARLIER["planning"], region=region,
-                               link_internal_record_id=record_id, record_status="ACTIVE")
-            submission_id = await self.submission(session, {"farmer_id": F})
-            row = {"land_id": "9657", "sync_id": "INGESTED"}  # marked, as an ODK or file row is
-            await check(session, [{**row, "region": "ET04"}], submission_id, "cultivations")
-            with self.assertRaises(Exception) as caught:
-                await check(session, [{**row, "region": "ET07"}], submission_id, "cultivations")
-            self.assertIn("Region 'ET04'", getattr(caught.exception, "message", str(caught.exception)))
