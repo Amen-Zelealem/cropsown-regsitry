@@ -69,6 +69,8 @@ the git log and the pull requests.
   harvested areas stay. Rows from ODK, files and other systems are checked as before: their templates mark them in
   `sync_id`, so the templates must be loaded before or together with the new code. A stored location that is only a
   kebele name no longer refuses a later row with location codes, whatever sends it.
+- Hand-entered Gregorian dates in crop rows and the Farmer form show their Ethiopian date beside them as staff enter
+  the date; the twin is read-only.
 
 ### Fixed
 

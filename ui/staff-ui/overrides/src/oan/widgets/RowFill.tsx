@@ -13,7 +13,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useTranslations } from 'next-intl';
-import { DialogTableWidget, setValues, shouldShowWidget, useWidgetContext, type WidgetRootState } from '@openg2p/registry-widgets';
+import { DialogTableWidget, getValueByPath, setValueByPath, setValues, shouldShowWidget, useWidgetContext, type WidgetRootState } from '@openg2p/registry-widgets';
 import { withCsrfHeaders } from '@/shared/utils/csrf';
 import { farmerLands, farmerStages, forgetLands, isOtherFarmer, shared, stagesKeyOf, topValue, type Answers, type LandsCode, type Post } from './farmRows';
 import { isCompleteId, isYes, normalizeId, type Handler } from './lookups';
@@ -456,6 +456,29 @@ function FillingTable({ config }: { config: Config }) {
 }
 
 export function OanDialogTableWidget({ config }: { config: Config }) {
+    const dispatch = useDispatch();
+    const values = useSelector((state: WidgetRootState) => state.widget.values as Record<string, any>);
+    const recordsPath = String(config['widget-data-path'] ?? '');
+    const displayOnlyTwins = useMemo<string[]>(
+        () => (config['widget-data-columns'] ?? NO_COLUMNS)
+            .filter((column: Config) => column.widget === 'oan-ethiopian-twin' && column['widget-twin-save'] !== true)
+            .map((column: Config) => String(column['column-key'])),
+        [config],
+    );
+    useEffect(() => {
+        if (!recordsPath || !displayOnlyTwins.length) return;
+        const rows = getValueByPath(values, recordsPath);
+        const hasSavedNullTwin = (row: any) => row && ['ADD', 'UPDATE'].includes(row.edit_action)
+            && displayOnlyTwins.some((key) => Object.prototype.hasOwnProperty.call(row, key) && row[key] === null);
+        if (!Array.isArray(rows) || !rows.some(hasSavedNullTwin)) return;
+        const cleanRows = rows.map((row) => {
+            if (!row || typeof row !== 'object' || !hasSavedNullTwin(row)) return row;
+            const clean = { ...row };
+            displayOnlyTwins.forEach((key) => { if (clean[key] === null) delete clean[key]; });
+            return clean;
+        });
+        dispatch(setValues(setValueByPath({}, recordsPath, cleanRows) as never));
+    }, [dispatch, displayOnlyTwins, recordsPath, values]);
     const marked = (config['widget-data-columns'] ?? NO_COLUMNS).some((column: Config) => column[FILL]);
     if (!marked || config['widget-readonly']) return <DialogTableWidget config={config as never} />;
     return <FillingTable config={config} />;

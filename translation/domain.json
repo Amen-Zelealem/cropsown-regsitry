@@ -2325,5 +2325,12 @@
   "oan_plan_pick": "The farmer's plans",
   "oan_plan_pick_choose": "Choose a plan (plot, season and crop)",
   "oan_plan_pick_none": "No plan of this farmer for this crop year and season is in Crop yet; enter the Land ID of the plan.",
-  "oan_unit_hectare": "hectares"
+  "oan_unit_hectare": "hectares",
+  "planned_date_ec": "Planned date (Ethiopian calendar)",
+  "actual_cultivation_date_ec": "Actual cultivation date (Ethiopian calendar)",
+  "sowing_date_ec": "Sowing date (Ethiopian calendar)",
+  "harvest_date_ec": "Harvest date (Ethiopian calendar)",
+  "cluster_harvest_date_ec": "Harvest date (cluster) (Ethiopian calendar)",
+  "observation_date_ec": "Date of observation (Ethiopian calendar)",
+  "establishing_date_ec": "Establishing date (Ethiopian calendar)"
 }
