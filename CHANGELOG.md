@@ -30,6 +30,17 @@ Database columns and stored values remain; no data is dropped or rewritten.
 
 ### Changed
 
+- Region, Zone, Woreda, Kebele, Kebele (other), Latitude and Longitude (Plot latitude and Plot longitude in cluster
+  rows) of the land in the row windows of Planning, Cultivation, Sowing and Harvest show only when the land has a value
+  for them; total land area, Sub-kebele and the crop map point stay.
+- Crop category is required on the screen in Planning and Cultivation crop rows (ODK and file import are unchanged).
+  Crop and Variety stay closed with a prompt until a crop category or crop is chosen, unless Master Data has no
+  categories or the row already holds a value.
+- Approved cluster plans are listed directly below Land ID with their full cluster name and Cluster ID.
+- Cluster ID is shown as a read-only column in the cluster tables of Planning and Cultivation, and not in Sowing.
+- Sowing Pest / Disease Occurrence in crop and cluster rows is a Yes/No dropdown with an empty Select choice.
+- Cluster rows no longer compare their Land ID with the first crop row when the intake contains multiple lands.
+- The FAN field shows its 16-digit help text on hover.
 - The staff portal shows the ARTI logo and tab icon: openg2p-data is pinned to `7c216d4` (its PR #119; was `3a632bb`).
 - Intake form Previous and Next (G2R-919): a button that can be used has a filled, contrasting look with its label
   and arrow; one that cannot is muted and cannot be clicked, tapped or reached with the keyboard. The first section

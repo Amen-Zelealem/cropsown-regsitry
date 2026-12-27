@@ -16,7 +16,7 @@ import { useRow } from './RowFill';
 import { VARIETY_OF } from './rowRules';
 import { useOptions } from './useOptions';
 import { loadCrops } from './useCropFilter';
-import { namesCrops, varietyFits, varietyOptions } from './varietyFilter';
+import { isVarietyBlocked, namesCrops, varietyFits, varietyOptions } from './varietyFilter';
 
 type Config = Record<string, any>;
 
@@ -38,7 +38,7 @@ function useValues(source: Config | null | undefined): CropValue[] | 'failed' | 
     return list;
 }
 
-export function useVarietyFilter(config: Config): { config: Config; none: boolean } {
+export function useVarietyFilter(config: Config): { config: Config; none: boolean; blocked: boolean } {
     const dispatch = useDispatch();
     const row = useRow(config);
     const prefix = config[VARIETY_OF] ? rowPrefix(config) : null;
@@ -67,14 +67,16 @@ export function useVarietyFilter(config: Config): { config: Config; none: boolea
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [crop, variety, list]);
 
+    const unavailable = list !== null && !varieties;
+    const blocked = isVarietyBlocked(!!cropCell, unavailable, crop, variety);
     const options = useMemo(
-        () => (!cropCell || (list !== null && !varieties) ? null : varietyOptions(varieties ?? [], crop, variety)),
-        [crop, cropCell, list, varieties, variety],
+        () => (!cropCell || unavailable ? null : varietyOptions(varieties ?? [], crop, variety)),
+        [crop, cropCell, unavailable, varieties, variety],
     );
     useOptions(widgetId, options);
     const effective = useMemo(
         () => (options ? { ...config, 'widget-data-source': { type: 'static', options } } : config),
         [config, options],
     );
-    return { config: effective, none: !!varieties && !!crop && !options?.length };
+    return { config: effective, none: !!varieties && !!crop && !options?.length, blocked };
 }

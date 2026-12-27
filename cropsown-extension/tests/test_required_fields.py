@@ -239,3 +239,19 @@ def test_the_land_row_sections_keep_their_required_columns():
                 if column.get("widget-required") or any(a.get("action") == "require" for a in actions):
                     required.add(column["column-key"])
     assert {"sowing_date", "area_sown", "harvest_date", "qty_harvested", "commodity"} <= required
+
+
+def test_crop_category_is_not_server_required_in_planning_or_cultivation():
+    seeded = sections()
+    for section_id in ("cropsown_planning_details_section_01", "cropsown_cultivation_details_section_01"):
+        ui = seeded[section_id]
+        table = rf.table_of(ui)
+        columns = table.get("widget-data-columns") or []
+        column = next(c for c in columns if c.get("column-key") == "crop_category")
+        assert column.get("oan-required") is True
+        assert column.get("widget-required") is not True
+        visible, required = rf.widget_state(column, {"is_planning_record_created": False})
+        assert visible is True and required is False
+        # A row with land_id and commodity (and no crop_category) passes server checks for crop_category.
+        found = rf.section_problems(ui, True, [{"land_id": "LAND-1", "commodity": "CROP_TEFF"}], {}, messages={})
+        assert not any("crop category" in msg.lower() for msg in found)

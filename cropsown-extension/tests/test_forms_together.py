@@ -66,7 +66,8 @@ def accepted(stage, records, session):
     schema = SECTIONS[f"cs_{stage}_details"]
     columns = required_fields.table_of(schema)["widget-data-columns"]
     for record in records:  # nothing the form would not show
-        assert set(record) <= {c["column-key"] for c in columns if required_fields.widget_state(c, record)[0]}
+        shown = {c["column-key"] for c in columns if required_fields.widget_state(c, record)[0]}
+        assert {key for key, value in record.items() if not required_fields.is_blank(value)} <= shown
     assert required_fields.section_problems(schema, True, records, {}) == []
     assert clean_records(records) == []
     save(STAGES[stage][0], records, session)

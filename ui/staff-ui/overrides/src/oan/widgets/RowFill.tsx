@@ -44,6 +44,7 @@ import {
     recordsOn,
     rowOf,
     rowParts,
+    rowWindowColumns,
     withPrefix,
     type Cells,
     type Earlier,
@@ -448,9 +449,16 @@ function FillingTable({ config }: { config: Config }) {
             setNames: (cells) => setNames({ prefix, cells: Object.fromEntries(Object.entries(cells).map(([cell, value]) => [cell.slice(prefix.length), value])) }),
         }
         : null;
+    const dialogConfig = useMemo(() => {
+        if (!prefix) return config;
+        const nextColumns = rowWindowColumns(columns, row, shouldShowWidget as never);
+        return nextColumns.some((column, index) => column !== columns[index])
+            ? { ...config, 'widget-data-columns': nextColumns }
+            : config;
+    }, [columns, config, prefix, row]);
     return (
         <RowContext.Provider value={view}>
-            <DialogTableWidget config={config as never} />
+            <DialogTableWidget config={dialogConfig as never} />
         </RowContext.Provider>
     );
 }

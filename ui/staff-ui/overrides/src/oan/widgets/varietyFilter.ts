@@ -15,6 +15,15 @@ export const sameOptions = (a: Option[] | undefined, b: Option[]): boolean =>
 // Whether this Master Data says which crop a variety is of; else the full list stays.
 export const namesCrops = (varieties: CropValue[]) => varieties.some((variety) => cropOf(variety) !== '');
 
+// Whether the Variety select waits disabled until a crop is chosen: never when Master Data is
+// unavailable/unlinked, and never when the row already holds a variety.
+export const isVarietyBlocked = (
+    enabled: boolean,
+    unavailable: boolean,
+    crop: unknown,
+    variety: unknown,
+): boolean => enabled && !unavailable && text(crop) === '' && text(variety) === '';
+
 // The varieties of a crop. An older row's own variety stays listed.
 export function varietyOptions(varieties: CropValue[], crop: unknown, current?: unknown): Option[] {
     const wanted = bare(crop);

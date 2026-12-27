@@ -184,3 +184,40 @@ test('the Submit of every intake form asks for the incidents, on the new form an
   assert.match(shared, /onClick=\{submit\}/);
   assert.doesNotMatch(shared, /onClick=\{onSubmit\}/);
 });
+
+test('Sowing pest select handles Yes, No and Select with incidents present', () => {
+  // Mirrors SelectWidget in @openg2p/registry-widgets 1.1.9-dev.17.
+  const options = [{ label: 'Yes', value: true }, { label: 'No', value: false }];
+  const shown = (value) => (value === undefined || value === null ? '' : String(value));
+  const picked = (raw) => {
+    if (raw === '') return null;
+    const match = options.find((option) => String(option.value) === raw);
+    return match ? match.value : raw;
+  };
+  assert.equal(shown(true), 'true');
+  assert.equal(shown(false), 'false');
+  assert.equal(shown(null), '');
+  assert.equal(shown(undefined), '');
+  assert.equal(picked('true'), true);
+  assert.equal(picked('false'), false);
+  assert.equal(picked(''), null);
+
+  for (const [kind, base, field] of [
+    ['independent', independent, 'has_pest_disease'],
+    ['clustered', clustered, 'cluster_has_pest_disease'],
+  ]) {
+    const existing = kind === 'independent'
+      ? incident
+      : { land_id: 'CL-9', cluster_status: 'CLUSTERED', cluster_name: 'North cluster', commodity: null };
+    const sequence = [picked('true'), picked(''), picked('false')];
+    for (const answer of sequence) {
+      const withIncident = incidentReport([{ ...base, [field]: answer }], [existing], columns);
+      assert.deepEqual(withIncident.missing, [], `${kind}: ${String(answer)} with incident`);
+      assert.deepEqual(withIncident.stale, [], `${kind}: ${String(answer)} stale`);
+      assert.equal(withIncident.nothingNeeded, false, `${kind}: ${String(answer)} keeps existing incident`);
+      const withoutIncident = incidentReport([{ ...base, [field]: answer }], [], columns);
+      assert.deepEqual(withoutIncident.missing, answer === true ? [kind === 'independent' ? 'LAND-1' : 'CL-9'] : []);
+      assert.equal(withoutIncident.nothingNeeded, answer !== true);
+    }
+  }
+});
