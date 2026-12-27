@@ -46,6 +46,10 @@ def _assign(mapper, connection, target):
         return
     # A save that blanks the read-only Cluster ID keeps the one the row had.
     earlier = [v for v in inspect(target).attrs.cluster_id.history.deleted if str(v or "").strip()]
+    # The ID of a cluster plan leaves the Cultivation row together with the plan.
+    plans = [t for t in _TABLES if "cultivation" not in t.name] if "cultivation" in mapper.local_table.name else []
+    if earlier and any(connection.execute(select(t.c.cluster_id).where(t.c.cluster_id == earlier[0])).first() for t in plans):
+        earlier = []
     target.cluster_id = earlier[0] if earlier else next_cluster_id(connection)
 
 
