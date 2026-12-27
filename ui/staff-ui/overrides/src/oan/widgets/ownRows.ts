@@ -51,9 +51,17 @@ export function tableColumns(node: any): Column[] {
 
 export type Shows = (options: any, row: Row) => boolean;
 
+const isBlank = (value: unknown) => value === null || value === undefined || text(value) === '';
+
 // The columns with a show rule that the row shows.
 export const shownColumns = (row: Row, columns: Column[], shows: Shows): string[] =>
-    columns.filter((column) => column['widget-data-options'] && shows(column['widget-data-options'], row)).map((column) => column['column-key']);
+    columns
+        .filter((column) =>
+            column['widget-data-options']
+            && shows(column['widget-data-options'], row)
+            && (!column['oan-hide-when-empty'] || !isBlank(row[column['column-key']])),
+        )
+        .map((column) => column['column-key']);
 
 // The row with the fields of its former types emptied. once: the columns it showed when loaded or at any
 // save, also one that failed.

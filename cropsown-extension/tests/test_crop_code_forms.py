@@ -19,7 +19,6 @@ from openg2p_registry_cropsown_extension.register_domain.services.g2p_register_d
 from openg2p_registry_cropsown_extension.register_domain.services.g2p_register_domain_service_sowing import (  # noqa: E402
     G2PRegisterDomainServiceSowing,
 )
-from openg2p_registry_cropsown_extension.register_domain.services.harvest_metrics import matching_row  # noqa: E402
 
 MASTER = (["rec-1"], "fan", "2026", "SEASON_MEHER")
 
@@ -189,8 +188,3 @@ def test_the_service_lookups_skip_another_crop(prefix, extra):
            harvest_date="2026-06-15", **extra)
 
 
-@pytest.mark.parametrize("harvested, earlier", BOTH_WAYS)
-def test_harvest_figures_use_the_row_of_the_same_crop_in_either_form(harvested, earlier):
-    rows = [{"land_id": "L1", "commodity": "CROP_MAIZE"}, {"land_id": "L1", "commodity": earlier}]
-    assert matching_row(rows, {"land_id": "L1", "commodity": harvested}) is rows[1]
-    assert matching_row(rows[:1], {"land_id": "L1", "commodity": harvested}) is None

@@ -11,7 +11,6 @@ import pytest
 pytest.importorskip("openg2p_registry_core")
 
 from openg2p_registry_cropsown_extension import required_fields  # noqa: E402
-from openg2p_registry_cropsown_extension.register_domain.services.attribute_messages import field_label  # noqa: E402
 from openg2p_registry_cropsown_extension.register_domain.services.field_rules import clean_records  # noqa: E402
 from seed_rows import rows as seeded, translations, widgets  # noqa: E402
 from test_cross_stage_land_and_crop import Session, odk, refused, save  # noqa: E402
@@ -67,7 +66,8 @@ def accepted(stage, records, session):
     schema = SECTIONS[f"cs_{stage}_details"]
     columns = required_fields.table_of(schema)["widget-data-columns"]
     for record in records:  # nothing the form would not show
-        assert set(record) <= {c["column-key"] for c in columns if required_fields.widget_state(c, record)[0]}
+        shown = {c["column-key"] for c in columns if required_fields.widget_state(c, record)[0]}
+        assert {key for key, value in record.items() if not required_fields.is_blank(value)} <= shown
     assert required_fields.section_problems(schema, True, records, {}) == []
     assert clean_records(records) == []
     save(STAGES[stage][0], records, session)
@@ -122,12 +122,6 @@ def test_a_yes_without_an_earlier_record_names_the_question_the_form_asks(stage,
     assert translations()[question["widget-label"]] == f"Is there an {asked}?"
     message = refused(STAGES[stage][0], [filled(stage, "TEFF")], Session())
     assert message.endswith(f"or choose No for the question about an {asked}.")
-
-
-@pytest.mark.parametrize("stage", STAGES)
-def test_a_refused_crop_life_cycle_is_named_as_on_the_form(stage):
-    [column] = [c for c in widgets(SECTIONS[f"cs_{stage}_details"]) if c.get("column-key") == "plot_category"]
-    assert field_label("plot_category")[0] == translations()[column["widget-label"]] == "Crop life cycle"
 
 
 @pytest.mark.parametrize("stage", ["planning", "cultivation"])

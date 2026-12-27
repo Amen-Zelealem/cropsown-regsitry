@@ -20,7 +20,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { SelectWidget, setValues, type WidgetRootState } from '@openg2p/registry-widgets';
 import { SowingCell, useFromSowing } from './IncidentTable';
-import { EarlierCrop, EarlierNote, Field, GreyField, Note, OverlookedNote } from './RowFields';
+import { Choices, EarlierCrop, EarlierNote, Field, GreyField, Note, OverlookedNote, SaveError } from './RowFields';
 import { useRow, useSay } from './RowFill';
 import { LEVEL_VALUES } from './farmRows';
 import { useCropFilter } from './useCropFilter';
@@ -46,7 +46,7 @@ export function parentCellId(config: Config): string | null {
 
 export function CascadingSelectWidget({ config: given }: { config: Config }) {
     // A Crop column marked "oan-crop-filter" lists the crops of the row's category (G2R-921).
-    const config = useCropFilter(given);
+    const { config, blocked: cropBlocked } = useCropFilter(given);
     const say = useSay();
     const row = useRow(config);
     const fromSowing = useFromSowing(config);
@@ -93,7 +93,7 @@ export function CascadingSelectWidget({ config: given }: { config: Config }) {
         return { ...config, 'widget-data-source': { ...source, params, dependsOn: parentId } };
     }, [config, parentId, parentChosen]);
     // A Variety column marked "oan-variety-of" lists the varieties of the row's crop.
-    const { config: effective, none: noVariety } = useVarietyFilter(located);
+    const { config: effective, none: noVariety, blocked: varietyBlocked } = useVarietyFilter(located);
 
     if (fromSowing) return <SowingCell config={effective} />;
     const select = <SelectWidget config={effective as never} />;
@@ -107,6 +107,24 @@ export function CascadingSelectWidget({ config: given }: { config: Config }) {
         if (grey) return <GreyField config={effective} />;
         const missed = cropParts.find((part) => part.overlooked);
         if (missed) return <>{select}<OverlookedNote part={missed} /></>;
+    }
+    if (cropBlocked) {
+        return (
+            <Field config={effective} required={!!effective['widget-required']}>
+                <Choices config={effective} value="" choices={[]} prompt={say('oan_crop_category_short', 'Category first')} onPick={() => undefined} />
+                <SaveError config={effective} value="" />
+                <Note>{say('oan_crop_category_first', 'Choose a crop category first.')}</Note>
+            </Field>
+        );
+    }
+    if (varietyBlocked) {
+        return (
+            <Field config={effective} required={!!effective['widget-required']}>
+                <Choices config={effective} value="" choices={[]} prompt={say('oan_variety_crop_short', 'Crop first')} onPick={() => undefined} />
+                <SaveError config={effective} value="" />
+                <Note>{say('oan_variety_crop_first', 'Choose a crop first.')}</Note>
+            </Field>
+        );
     }
     // A crop without varieties: nothing to choose, and nothing required.
     if (noVariety) {

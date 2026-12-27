@@ -166,7 +166,6 @@ export function LandPicker({ config, part }: { config: Config; part: PartView })
     const ownership = `${part.part.prefix}ownership_type`;
     const words = useWords(`${rowPrefix(config)}${ownership}`, part.part.land.includes(ownership) ? undefined : 'LAND_OWNERSHIP_TYPE');
     const listed = part.yes ? earlierLands(part.records).map((item) => item.row) : part.landList.map((item) => item.land);
-    const crops = useWords(`${rowPrefix(config)}primary_commodity`);
     const placeName = usePlaces([part.held, ...listed]);
     const heldLabel = part.land || Object.values(part.held).some((value) => value !== null && value !== undefined && value !== '')
         ? landLabel(part.held, words, placeName(part.held)) : '';
@@ -205,15 +204,22 @@ export function LandPicker({ config, part }: { config: Config; part: PartView })
                 onPick={part.pickLand}
             />
             {part.plans.length > 1 && (
-                <div className="mt-1">
-                    <Choices
-                        config={{ 'widget-id': `${config['widget-id']}-plan` }}
-                        value={part.plan}
-                        choices={part.plans.map((item) => ({ value: item.key, label: clusterPlanLabel(item, crops) }))}
-                        prompt={say('oan_cluster_plan_pick', 'Choose an approved cluster plan')}
-                        onPick={part.pickPlan}
-                    />
-                </div>
+                // Not a list: a field of the row window is too narrow for a name and an ID, and a list cuts them off.
+                <fieldset className="mt-2 min-w-0 text-sm">
+                    <legend className="mb-1 font-medium">{say('oan_cluster_plan_pick', 'Choose an approved cluster plan')}</legend>
+                    {part.plans.map((item) => (
+                        <label key={item.key} className="mb-1 flex items-start gap-2">
+                            <input
+                                type="radio"
+                                name={`${config['widget-id']}-plan`}
+                                className="mt-1 shrink-0"
+                                checked={part.plan === item.key}
+                                onChange={() => part.pickPlan(item.key)}
+                            />
+                            <span className="min-w-0 break-words">{clusterPlanLabel(item)}</span>
+                        </label>
+                    ))}
+                </fieldset>
             )}
             {part.part.clusterPlan && part.earlier === 'error' && (
                 <>

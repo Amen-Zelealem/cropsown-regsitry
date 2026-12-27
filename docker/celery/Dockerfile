@@ -17,7 +17,7 @@ ENV REGISTRY_EXTENSION_MODULE=openg2p_registry_cropsown_extension
 # The iFarm enricher's kebele table, from the same openg2p-data commit as docker/db-seed so its codes
 # match the registry's locations, and from the pack before the Gen1 geography (openg2p-data #97),
 # whose woreda, zone and region codes iFarm may still send (enricher_services/ifarm_codes.py reads it).
-ARG OPENG2P_DATA_REF=3a632bb1104badb22472ff78a07fc922e3ac6311
+ARG OPENG2P_DATA_REF=7c216d41fb4dae2e38d6a64c3d52fee8a9d9ddd5
 ARG OPENG2P_LEGACY_DATA_REF=6fd66b59b792980e32121587c33252b9d43275d0
 
 COPY cropsown-extension/ /app/cropsown-extension/

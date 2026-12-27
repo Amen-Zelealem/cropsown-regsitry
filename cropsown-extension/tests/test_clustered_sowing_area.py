@@ -18,6 +18,9 @@ from openg2p_registry_cropsown_extension.register_domain.services import (  # no
 from openg2p_registry_cropsown_extension.register_domain.services.g2p_register_domain_service_sowing import (  # noqa: E402
     G2PRegisterDomainServiceSowing,
 )
+from openg2p_registry_cropsown_extension.register_domain.services.g2p_register_domain_service_harvest import (  # noqa: E402
+    G2PRegisterDomainServiceHarvest,
+)
 
 MASTER = (["rec-1"], "fan", "2026", "SEASON_MEHER")
 
@@ -148,6 +151,32 @@ def test_cultivation_actual_crop_area_bounds_clustered_rows_carrying_a_crop():
         clustered("FPC 1", 10, 30, commodity="CROP_TEFF"),
         clustered("FPC 1", 10, 30, commodity="CROP_TEFF"),
     ], session)
+
+
+def test_clustered_harvest_duplicate_is_refused_without_cluster_land_id():
+    rows = [
+        {"cluster_status": ["CLUSTERED"], "cluster_name": "FPC 1", "land_id": "L1", "season": "MEHER"},
+        {"cluster_status": ["CLUSTERED"], "cluster_name": "FPC 1", "land_id": "L1", "season": "MEHER"},
+    ]
+    with pytest.raises(G2PRegistryException, match="Duplicate cluster harvest entries"):
+        G2PRegisterDomainServiceHarvest()._validate_no_duplicate_cluster(rows)
+
+
+def test_clustered_harvest_same_name_on_different_cluster_lands_is_allowed():
+    rows = [
+        {"cluster_status": ["CLUSTERED"], "cluster_name": "FPC 1", "cluster_land_id": "C1", "season": "MEHER"},
+        {"cluster_status": ["CLUSTERED"], "cluster_name": "FPC 1", "cluster_land_id": "C2", "season": "MEHER"},
+    ]
+    G2PRegisterDomainServiceHarvest()._validate_no_duplicate_cluster(rows)
+
+
+def test_clustered_harvest_same_name_on_same_cluster_land_is_refused():
+    rows = [
+        {"cluster_status": ["CLUSTERED"], "cluster_name": "FPC 1", "cluster_land_id": "C1", "season": "MEHER"},
+        {"cluster_status": ["CLUSTERED"], "cluster_name": "FPC 1", "cluster_land_id": "C1", "season": "MEHER"},
+    ]
+    with pytest.raises(G2PRegistryException, match="Duplicate cluster harvest entries"):
+        G2PRegisterDomainServiceHarvest()._validate_no_duplicate_cluster(rows)
 
 
 def test_recorded_cluster_land_total_applies_when_rows_leave_total_blank():

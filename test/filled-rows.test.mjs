@@ -5,9 +5,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
+  HIDE_WHEN_EMPTY,
   bareCrop, canPick, changeFill, clusterPlanCells, clusterPlanLabel, earlierCells, earlierRecords, isGrey, landCells, landKey, matchedFill,
-  planOfRow, recordsOn, rowParts,
+  planOfRow, recordsOn, rowParts, rowWindowColumns,
 } from '../ui/staff-ui/overrides/src/oan/widgets/rowRules.ts';
+import { shownColumns, withoutFormerFields } from '../ui/staff-ui/overrides/src/oan/widgets/ownRows.ts';
 
 const read = (path) => readFileSync(new URL(`../cropsown-extension/${path}`, import.meta.url), 'utf8');
 const { land, earlier, filled } = JSON.parse(read('tests/fixtures/filled_rows.json'));
@@ -128,10 +130,39 @@ test('an inactive plan and a plan of another land do not count', () => {
 
 test('several plans of one land are all offered, by names a person can tell apart', () => {
   const plans = recordsOn(plansOf(planRow(), planRow({ internal_record_id: 'p2', cluster_id: 'CLTR/2026/00008', cluster_name: null, last_approved_at: '2026-05-02T00:00:00' })), landKey(farmerLand));
-  const words = { name: (code) => ({ CROP_COMMODITY_TEFF: 'Teff' })[code] ?? code };
-  assert.deepEqual(plans.map((plan) => clusterPlanLabel(plan, words)), [
-    'REF-1 · CLTR/2026/00008 · Teff · 2026-05-02', 'North cluster · CLTR/2026/00007 · Teff · 2026-05-01',
+  assert.deepEqual(plans.map((plan) => clusterPlanLabel(plan)), [
+    'REF-1 · CLTR/2026/00008', 'North cluster · CLTR/2026/00007',
   ]);
+});
+
+test('cluster plan labels leave out establishment and approval dates', () => {
+  const [first] = plansOf(planRow());
+  const dated = { ...first, row: { ...first.row, start_gc: '2025-06-01', last_approved_at: '2026-05-02T00:00:00' } };
+  assert.equal(clusterPlanLabel(dated), 'North cluster · CLTR/2026/00007');
+});
+
+test('the approved cluster plan list is rendered directly below the Land ID choices', () => {
+  const fields = readFileSync(new URL('../ui/staff-ui/overrides/src/oan/widgets/RowFields.tsx', import.meta.url), 'utf8');
+  const picker = fields.indexOf('<Choices');
+  const plans = fields.indexOf('{part.plans.length > 1 && (');
+  const label = fields.indexOf('{clusterPlanLabel(item)}');
+  assert.ok(picker >= 0 && plans > picker && label > plans);
+  assert.match(fields.slice(plans, label), /fieldset className="mt-2 min-w-0 text-sm"/);
+  assert.match(fields.slice(plans, label), /break-words/);
+});
+
+test('Sowing pest occurrence fields are optional selects with the same boolean values and row rules', () => {
+  const columns = tablesOf().flatMap((table) => table).filter((column) =>
+    ['has_pest_disease', 'cluster_has_pest_disease'].includes(column['column-key']));
+  assert.equal(columns.length, 2);
+  for (const column of columns) {
+    assert.equal(column.widget, 'select');
+    assert.equal(column['widget-required'] ?? false, false);
+    assert.deepEqual(column['widget-data-source'].options, [
+      { label: 'Yes', value: true }, { label: 'No', value: false },
+    ]);
+    assert.equal(column['widget-data-options'].condition.operator, 'contains');
+  }
 });
 
 test('another plan changes the Cluster ID and the details; what the first alone had goes', () => {
@@ -184,4 +215,151 @@ test('Sowing takes over the Cluster ID with the clustered land', () => {
   const cells = earlierCells({ key: 'k', row: planRow() }, part);
   assert.equal(cells.cluster_id, DETAILS.cluster_id);
   assert.equal(isGrey(column, cells, { source: 'earlier', key: 'k', cells }), true);
+});
+
+// --- Region, Zone and Woreda hidden when empty across all four forms -----------------------
+
+// Matches registry-widgets evaluateCondition/shouldShowWidget for the operators these columns use.
+function platformShows(options, values) {
+  const rules = options?.actions ?? (options?.action && options?.condition ? [options] : []);
+  let visible = true;
+  for (const rule of rules) {
+    const { field, operator, value } = rule.condition ?? {};
+    const current = values?.[field];
+    const match = operator === 'notEmpty'
+      ? current !== null && current !== undefined && current !== ''
+      : operator === 'contains'
+        ? (typeof current === 'string' ? current.includes(value) : Array.isArray(current) && current.includes(value))
+        : false;
+    if (rule.action === 'show') visible = match;
+    if (rule.action === 'hide') visible = !match;
+  }
+  return visible;
+}
+
+const dialogVisible = (columns, row) =>
+  new Set(rowWindowColumns(columns, row, platformShows)
+    .filter((column) => platformShows(column['widget-data-options'], row))
+    .map((column) => column['column-key']));
+
+const saveDialogRow = (columns, current, typed) => {
+  const raw = { ...current, ...typed };
+  const shown = dialogVisible(columns, raw);
+  const cleaned = {};
+  for (const column of columns) {
+    const key = column['column-key'];
+    if (!shown.has(key)) continue;
+    const val = raw[key];
+    cleaned[key] = val === null || val === undefined || val === '' ? null : val;
+  }
+  const merged = { ...current, ...cleaned, edit_action: current.edit_action ?? 'UPDATE' };
+  for (const column of columns) {
+    if (!(column['column-key'] in cleaned)) delete merged[column['column-key']];
+  }
+  return merged;
+};
+
+const ALL_PLACE_TABLES = [
+  ['planning crop', () => columnsOf('planning'), ['region', 'zone', 'woreda', 'kebele', 'other_kebele', 'latitude', 'longitude'], {}],
+  ['planning cluster', () => tablesOf().find((t) => t.some((c) => c['column-key'] === 'cluster_area_hectare') && !t.some((c) => c['oan-cluster-plan'])), ['region', 'zone', 'woreda', 'kebele', 'latitude', 'longitude'], {}],
+  ['cultivation crop', () => columnsOf('cultivation'), ['region', 'zone', 'woreda', 'kebele', 'other_kebele', 'latitude', 'longitude'], {}],
+  ['cultivation cluster', () => clusterTable, ['region', 'zone', 'woreda', 'kebele', 'latitude', 'longitude'], {}],
+  ['sowing crop', () => columnsOf('sowing'), ['region', 'zone', 'woreda', 'kebele', 'other_kebele', 'latitude', 'longitude'], { cluster_status: ['INDEPENDENT'] }],
+  ['sowing cluster', () => columnsOf('sowing'), ['cluster_region', 'cluster_zone', 'cluster_woreda', 'cluster_kebele', 'cluster_latitude', 'cluster_longitude'], { cluster_status: ['CLUSTERED'] }],
+  ['harvest crop', () => columnsOf('harvest'), ['region', 'zone', 'woreda', 'kebele', 'other_kebele', 'latitude', 'longitude'], { cluster_status: ['INDEPENDENT'] }],
+  ['harvest cluster', () => columnsOf('harvest'), ['cluster_region', 'cluster_zone', 'cluster_woreda', 'cluster_kebele', 'cluster_latitude', 'cluster_longitude'], { cluster_status: ['CLUSTERED'] }],
+];
+
+test('Region, Zone, Woreda, Kebele, Kebele (other) and land coordinates hide when empty across all four forms; area, sub-kebele and crop point stay', () => {
+  const withAll = { region: 'ET01', zone: 'ET0101', woreda: 'ET010101', kebele: 'ET01010101', other_kebele: 'Other K', latitude: '9.1', longitude: '38.7' };
+  const coordsOnly = { region: null, zone: null, woreda: null, kebele: null, other_kebele: null, latitude: '9.1', longitude: '38.7' };
+  const otherOnly = { region: null, zone: null, woreda: null, kebele: null, other_kebele: 'Other K', latitude: null, longitude: null };
+  const none = { region: null, zone: null, woreda: null, kebele: null, other_kebele: null, latitude: null, longitude: null };
+  for (const [name, getColumns, keys, base] of ALL_PLACE_TABLES) {
+    const columns = getColumns();
+    const prefix = keys[0].startsWith('cluster_') ? 'cluster_' : '';
+    const mapValues = (row) => Object.fromEntries(Object.entries(row).map(([k, v]) => [`${prefix}${k}`, v]));
+    const full = { ...base, ...mapValues(withAll) };
+    const onlyCoords = { ...base, ...mapValues(coordsOnly) };
+    const onlyOther = { ...base, ...mapValues(otherOnly) };
+    const empty = { ...base, ...mapValues(none) };
+    const shownFull = dialogVisible(columns, full);
+    const shownCoords = dialogVisible(columns, onlyCoords);
+    const shownOther = dialogVisible(columns, onlyOther);
+    const shownEmpty = dialogVisible(columns, empty);
+    for (const key of keys) {
+      const bare = key.replace(/^cluster_/, '');
+      assert.ok(shownFull.has(key), `${name}: ${key} shown with value`);
+      assert.equal(shownCoords.has(key), bare === 'latitude' || bare === 'longitude', `${name}: ${key} with coords only`);
+      assert.equal(shownOther.has(key), bare === 'other_kebele', `${name}: ${key} with Kebele (other) only`);
+      assert.ok(!shownEmpty.has(key), `${name}: ${key} hidden with none`);
+      const column = columns.find((c) => c['column-key'] === key);
+      assert.equal(column['widget-readonly'], true, `${name}: ${key} stays read-only`);
+      if (prefix || 'cluster_status' in base) assert.equal(column[HIDE_WHEN_EMPTY], true, `${name}: ${key}`);
+      else assert.deepEqual(column['widget-data-options'], { action: 'show', condition: { field: key, operator: 'notEmpty' } }, `${name}: ${key}`);
+    }
+    for (const keep of (prefix ? ['cluster_sub_kebele'] : ['land_area', 'sub_kebele', 'crop_map_location', 'crop_latitude', 'crop_longitude'])) {
+      if (!columns.some((c) => c['column-key'] === keep)) continue;
+      assert.ok(shownEmpty.has(keep), `${name}: ${keep} stays visible when empty`);
+    }
+  }
+});
+
+test('changing land in both directions and reopening a saved draft keeps only the current land place', () => {
+  const fullLand = { land_id: 'LAND-1', region: 'ET01', zone: 'ET0101', woreda: 'ET010101', kebele: 'K1', other_kebele: 'Other K', latitude: '9.1', longitude: '38.7' };
+  const kebeleLand = { land_id: 'LAND-2', region: null, zone: null, woreda: null, kebele: 'K2', other_kebele: null, latitude: null, longitude: null };
+  for (const [name, getColumns, keys, base] of ALL_PLACE_TABLES) {
+    const columns = getColumns();
+    const part = rowParts(columns).find((p) => keys[0].startsWith('cluster_') ? p.prefix === 'cluster_' : p.prefix === '');
+    const draft = { ...base, ...landCells(fullLand, part), internal_record_id: 'r1' };
+    // Reopened draft keeps showing region, zone and woreda.
+    for (const key of keys) assert.ok(dialogVisible(columns, draft).has(key), `${name}: reopened ${key}`);
+    const once = new Set(shownColumns(draft, columns, platformShows));
+    // Switch from all -> kebele only.
+    const toKebele = saveDialogRow(columns, draft, landCells(kebeleLand, part));
+    for (const key of keys) {
+      if (key === `${part.prefix}kebele`) assert.equal(toKebele[key], 'K2', `${name}: ${key} updated`);
+      else assert.ok(!(key in toKebele), `${name}: ${key} omitted after switching to kebele-only land`);
+    }
+    const sentToKebele = withoutFormerFields(toKebele, once, columns, platformShows);
+    for (const key of keys) {
+      if (key === `${part.prefix}kebele`) continue;
+      assert.equal(sentToKebele[key], null, `${name}: ${key} cleared on server after switching to kebele-only land`);
+    }
+    // Switch to a land with nothing -> kebele hidden and cleared too.
+    const emptyLand = { land_id: 'LAND-3', region: null, zone: null, woreda: null, kebele: null, other_kebele: null, latitude: null, longitude: null };
+    const toEmpty = saveDialogRow(columns, draft, landCells(emptyLand, part));
+    for (const key of keys) assert.ok(!(key in toEmpty), `${name}: ${key} omitted for empty land`);
+    const sentToEmpty = withoutFormerFields(toEmpty, once, columns, platformShows);
+    for (const key of keys) assert.equal(sentToEmpty[key], null, `${name}: ${key} cleared on server for empty land`);
+    // Switch back from kebele only -> all three.
+    const toFull = saveDialogRow(columns, { ...sentToKebele, ...base }, landCells(fullLand, part));
+    for (const key of keys) {
+      assert.ok(dialogVisible(columns, toFull).has(key), `${name}: ${key} reappears`);
+      assert.equal(toFull[key], fullLand[key.replace(/^cluster_/, '')], `${name}: ${key} saved again`);
+    }
+  }
+});
+
+test('switching Sowing and Harvest between clustered and independent never shows or saves the other place', () => {
+  for (const stage of ['sowing', 'harvest']) {
+    const columns = columnsOf(stage);
+    const clusteredWithPlace = {
+      cluster_status: ['CLUSTERED'],
+      cluster_region: 'ET01', cluster_zone: 'ET0101', cluster_woreda: 'ET010101',
+      region: 'ET02', zone: 'ET0202', woreda: 'ET020202',
+    };
+    const asClustered = dialogVisible(columns, clusteredWithPlace);
+    for (const key of ['cluster_region', 'cluster_zone', 'cluster_woreda']) assert.ok(asClustered.has(key), `${stage}: ${key}`);
+    for (const key of ['region', 'zone', 'woreda']) assert.ok(!asClustered.has(key), `${stage}: ${key} hidden while clustered`);
+    const savedIndependent = saveDialogRow(columns, clusteredWithPlace, { cluster_status: ['INDEPENDENT'] });
+    for (const key of ['cluster_region', 'cluster_zone', 'cluster_woreda']) {
+      assert.ok(!(key in savedIndependent), `${stage}: ${key} not saved when switched to independent`);
+    }
+    for (const key of ['region', 'zone', 'woreda']) assert.equal(savedIndependent[key], clusteredWithPlace[key]);
+    const savedClustered = saveDialogRow(columns, { ...clusteredWithPlace, cluster_status: ['INDEPENDENT'] }, { cluster_status: ['CLUSTERED'] });
+    for (const key of ['region', 'zone', 'woreda']) {
+      assert.ok(!(key in savedClustered), `${stage}: ${key} not saved when switched to clustered`);
+    }
+  }
 });

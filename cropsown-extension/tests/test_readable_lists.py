@@ -1,7 +1,7 @@
 """Lists, tasks and labels read as words, not codes.
 
-Covers the planning record name, the list words (gender, change action, intake
-source and form status, commodity and season), the Fayda number and farmer
+Covers the list words (gender, change action, intake source and form status,
+commodity and season), the Fayda number and farmer
 status names, the intake form names, the register name and the planning labels
 that did not say what they are. The seed overlay is zz-oan/86_readable_lists.sql.
 """
@@ -13,7 +13,6 @@ import os
 import re
 import unittest
 from datetime import date
-from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -36,43 +35,13 @@ INTAKE_FORMS = {
     "52150a37-153d-496d-9cd9-2a3815d6e13b": "Crop 4 harvesting intake",
 }
 
-# --- the planning record name -------------------------------------------------
-
-@pytest.mark.parametrize("payload, name", [
-    ({"commodity": "CROP_MAIZE", "season": "SEASON_MEHER", "planned_date": date(2026, 6, 15)}, "Maize, Meher 2026"),
-    ({"commodity": "CROP_MAIZE", "season": "SEASON_MEHER", "planned_date": "2026-06-15"}, "Maize, Meher 2026"),
-    ({"commodity": "CROP_MAIZE", "season": "SEASON_MEHER"}, "Maize, Meher"),
-    ({"commodity": "CROP_TEFF", "season": "SEASON_MEHER", "planned_date": "2026-06-15", "planned_area": Decimal("1.50")},
-     "Teff, Meher 2026, 1.5 hectares"),
-    ({"commodity": "CROP_BLACK_CUMIN", "season": "SEASON_IRRIGATION", "planned_area": 10},
-     "Black cumin, Irrigation, 10 hectares"),
-    ({"commodity": "CROP_MARJORAM_OREGANO", "season": "CROP_SEASON_BELG"}, "Marjoram / oregano, Belg"),
-    ({"commodity": "CROP_LEMON_SCENTED_EUCALYPTUS"}, "Lemon-scented eucalyptus"),
-    ({"commodity": "Maize", "season": "Meher"}, "Maize, Meher"),
-    ({"planned_date": "2026-06-15"}, ""),
-])
-def test_planning_name_is_words(payload, name):
-    assert plain.planning_record_name(payload) == name
-
-
-def test_planning_name_never_shows_a_code():
-    name = plain.planning_record_name({"commodity": "CROP_ALFALFA", "season": "SEASON_BELG",
-                                       "planned_date": "2027-03-01", "planned_area": "0.25"})
-    assert name == "Alfalfa, Belg 2027, 0.25 hectares"
-    assert "_" not in name and not re.search(r"\b[A-Z]{3,}\b", name)
-
-
-def test_the_extra_lead_words_come_first():
-    assert plain.planning_record_name({"commodity": "CROP_MAIZE"}, ["Plot 4"]) == "Plot 4 Maize"
-
-
-def test_the_domain_service_builds_the_name_from_words():
+def test_the_domain_service_builds_the_name_from_codes():
     services = importlib.import_module(PACKAGE + ".register_domain.services")
     service = services.G2PRegisterDomainServicePlanning()
     payload = {"commodity": "CROP_MAIZE", "season": "SEASON_MEHER", "planned_date": date(2026, 7, 1), "planned_area": 2}
-    assert service.construct_record_name(payload) == "Maize, Meher 2026, 2 hectares"
+    assert service.construct_record_name(payload) == "CROP_MAIZE SEASON_MEHER 2"
     assert service.construct_intake_record_name({**payload, "application_reference": "APP-7"}) == \
-        "Maize, Meher 2026, 2 hectares APP-7"
+            "CROP_MAIZE SEASON_MEHER 2 APP-7"
     assert "CROP_MAIZE" in service.construct_search_text(payload)  # search still finds the stored code
 
 

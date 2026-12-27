@@ -9,6 +9,7 @@ from datetime import date
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
+import httpx
 import pytest
 
 pytest.importorskip("openg2p_registry_core")
@@ -40,8 +41,8 @@ class Rows:
     def all(self):
         return self.rows
 
-    def scalar_one_or_none(self):
-        return "Abebe Kebede"
+    def first(self):
+        return "Abebe Kebede", None  # the Farmer name and FAN
 
 
 def service(rows, mnemonic="CropSown", local_ids=()):
@@ -352,6 +353,48 @@ def test_submit_refuses_a_missing_farmer_who_is_inactive_in_farmer_registry_with
         submit(svc, session)
     assert GOOD in caught.value.message and "inactive in the Farmer Registry" in caught.value.message
     ask.assert_not_awaited()
+
+
+@pytest.mark.parametrize("fan", [None, "1234567890123456"], ids=["Farmer ID only", "with a FAN"])
+@pytest.mark.parametrize("answer, stopped", [
+    ("FARMER_REFERENCE_SOURCE_INACTIVE", True),
+    ("FARMER_REFERENCE_NOT_FOUND", False),
+    ("FARMER_REFERENCE_SOURCE_NOT_APPROVED", False),
+    ("FARMER_REFERENCE_LOOKUP_UNAVAILABLE", False),
+])
+def test_submit_of_a_farmer_not_here_yet_by_the_farmer_registry_answer(answer, stopped, fan):
+    """Only an inactive Farmer stops Submit; any other answer, or none, is left to the approval check. A refusal
+    comes before the platform's submit, so the saved draft stays as typed."""
+    svc, session = service([row(fayda_fan_id=fan)])
+    ask = AsyncMock(return_value=True)
+    with patch.object(intake, "local_farmer", AsyncMock(return_value=None)), \
+            patch.object(intake, "request_farmer", ask), patch.object(intake, "fetching_enabled", return_value=True), \
+            patch.object(SEARCH, "search", Mock(side_effect=intake.FarmerReferenceError(answer))), \
+            patch.object(intake.G2PIntakeFormDataService, "finalize_submission_with_session",
+                         AsyncMock(return_value="finalised")) as platform:
+        submitting = svc.finalize_submission_with_session("s", session, bearer_token="t")
+        if stopped:
+            with pytest.raises(G2PRegistryException) as caught:
+                run(submitting)
+            assert caught.value.message == intake.explain(answer, {"farmer_id": GOOD})
+        else:
+            assert run(submitting) == "finalised"
+    assert platform.await_count == ask.await_count == (0 if stopped else 1)
+
+
+def test_submit_goes_through_when_the_farmer_registry_is_too_slow_to_answer():
+    svc, session = service([row()])
+    slow = Mock(side_effect=httpx.ReadTimeout("timed out"))
+    config = SimpleNamespace(dci_url="http://farmer-registry.invalid/search")
+    ask = AsyncMock(return_value=True)
+    with patch.object(intake, "local_farmer", AsyncMock(return_value=None)), \
+            patch.object(intake, "request_farmer", ask), patch.object(intake, "fetching_enabled", return_value=True), \
+            patch(SEARCH.__module__ + ".search_config", return_value=config), \
+            patch.object(SEARCH, "build_request", return_value={}), patch.object(httpx.Client, "stream", slow):
+        result, _ = submit(svc, session)
+    assert result == "finalised"
+    slow.assert_called_once()
+    ask.assert_awaited_once_with(GOOD)
 
 
 def test_submit_of_an_unknown_farmer_asks_for_it_once_and_goes_through():

@@ -17,16 +17,6 @@ _logger = logging.getLogger("g2p-register-domain-service")
 
 
 class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
-    # Cultivation feeds the Harvest performance figures (harvest_metrics.py):
-    # recalculate them when a cultivation row reaches the register or is changed.
-    async def post_ingest(self, register_id, register_row, session):
-        from .harvest_metrics import refresh_after_change
-        await refresh_after_change(session, getattr(register_row, "link_internal_record_id", None))
-
-    async def post_approve(self, change_request, session):
-        from .harvest_metrics import refresh_after_change
-        await refresh_after_change(session, change_request.internal_record_id)
-
     async def validate_domain_attributes(self, records: list[dict], session=None, **kwargs):
         from .field_rules import validate_record_fields
         await validate_record_fields(records, table=True)
@@ -87,13 +77,6 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
             # Planning (land is often prepared before the planned date). The date stays checked
             # against the row's own Start and End date above.
         self._validate_cumulative_actual_crop_area(active_records)
-        self._validate_no_duplicate_commodity_season(active_records)
-        # One Land ID, one location: within these rows, then against the intake's other
-        # sections and the farmer's registered crop records.
-        from .land_location import section_check, validate_rows_one_location
-        validate_rows_one_location(active_records)
-        from .domain_validation_utils import run_previous_section_validation
-        await run_previous_section_validation(section_check("cultivations"), active_records, session)
 
     # Actual crop area within Total land area, as Planning checks its planned area
     # (g2p_register_domain_service_planning.py). These run on save and submit for every
@@ -185,21 +168,6 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
                 f"No planning record found for Land ID '{land_id}' for this farmer in this crop year and season. "
                 "Check the Land ID, or choose No for the question about an approved plan."
             )
-
-    def _validate_no_duplicate_commodity_season(self, records: list[dict]) -> None:
-        seen: set[tuple[str, str, str]] = set()
-        for record in records:
-            commodity = str(record.get("commodity") or "").strip()
-            season = str(record.get("season") or record.get("production_season") or "").strip()
-            land_id = str(record.get("land_id") or "").strip()
-            if not commodity:
-                continue
-            key = (commodity, season, land_id)
-            if key in seen:
-                validation_error(
-                    "Duplicate commodity entries for the same season and land are not allowed"
-                )
-            seen.add(key)
 
     async def _validate_date_in_season_enhanced(self, record: dict, field: str, session) -> None:
         value = parse_date(record.get(field))

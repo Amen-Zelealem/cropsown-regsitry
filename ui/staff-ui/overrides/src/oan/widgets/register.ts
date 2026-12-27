@@ -6,6 +6,10 @@ import { EthiopianTwinWidget } from './EthiopianTwinWidget';
 // Native defaults remain registered; add only the domain map widget.
 widgetRegistry.register({ widget: 'oan-geo-point', component: GeoPointWidget as never });
 
+// Intake form Previous/Next: an available button is highlighted, an unavailable one muted (G2R-919).
+import { installSectionNavStyle } from './sectionNav';
+installSectionNavStyle();
+
 
 // Replaces the native select with a pass-through that adds row-level cascading
 // (Region -> Zone -> Woreda -> Kebele) only to table columns marked
