@@ -740,6 +740,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
  ],
  "section-id": "cropsown_cropsown_location_section_03",
  "section-title": "Crop location",
+ "oan-from-land": ["cropsown_planning_details_section_01", "cropsown_cluster_details_section_01"],
  "section-editable": true
 }',FALSE,FALSE,FALSE,FALSE),
 ('6b06a95a-9a6c-5a33-a33d-c1625716c59c','cropsown_cropsown_record_section_01','6b06a95a-9a6c-5a33-a33d-c1625716c59c',FALSE,'cs_cropsown_record','Farmer identity',FALSE,0,FALSE,10,'{

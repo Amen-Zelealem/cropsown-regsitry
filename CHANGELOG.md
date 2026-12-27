@@ -13,6 +13,8 @@ the git log and the pull requests.
   same values, so the section showed them twice.
 - The read-only map of the land in the Planning, Cultivation, Sowing and Harvest rows. The land's place, Latitude and
   Longitude stay and are filled with the land as before; the Crop location map in Planning and Cultivation stays too.
+- Crop location as a step of the Planning form. The place of the record is filled from the land of the first row that
+  has one when the rows are saved. The record page still shows it.
 
 ### Changed
 

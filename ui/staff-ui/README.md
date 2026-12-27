@@ -97,6 +97,12 @@ The seven overrides below compensate for gaps in the pinned OpenG2P platform sta
    - **Change vs. `29d2a23`:** A table with `oan-sowing-register` offers the lands of that register's rows; columns with `oan-sowing` take their value from the picked one. `oan-row-validation` on a column adds checks to the row window only: `widget-data-validation` is checked again at Submit for every row, which would hold drafts from ODK, files and iFarm. Submit stops, on both pages, while a land with Pest / Disease Occurrence Yes has no incident or an incident names a land, crop or cluster no Sowing row has. What either side leaves empty is no contradiction. The server does not check these rules.
    - **Upstream change to delete it:** Options from another section's rows, checks across sections at Submit, and checks for typed rows only.
 
+9. **A section filled from the lands of the rows**
+   - **Why it exists:** The place of a crop record is the place of its land; a form section cannot take its values from the rows of another section.
+   - **Files:** `ui/staff-ui/overrides/src/oan/widgets/landLocation.ts`, `useLandPlace.ts`; `overrides/src/features/intake-form/components/IntakeFormSections.tsx` (tests: `test/land-location.test.mjs`, `cropsown-extension/tests/test_place_from_land.py`).
+   - **Change vs. `29d2a23`:** A form section with `"oan-from-land": [section ids]` is not shown as a step while the form is filled in. After a save of one of the named sections it is saved with the place of the first row that has one, crop rows before cluster rows. Without a place, or when Master Data fails or does not answer within 5 seconds, the place is empty and the form can still be saved and submitted.
+   - **Upstream change to delete it:** Values of a section taken from the rows of another section.
+
 ## Lands from the Farmer Registry
 
 `overrides/src/app/api/farmer-registry/lands/route.ts` adds `POST /api/farmer-registry/lands` with
