@@ -71,6 +71,9 @@ the git log and the pull requests.
 
 ### Fixed
 
+- Planning and Cultivation accept every crop of the list. The scientific names of Triticale, Pearl millet, Pigeon pea,
+  Okra, Enset, Lemongrass, Spanish mint and Korerima hold ×, brackets or an apostrophe, and the section could not be
+  saved with them. Local name accepts the same characters.
 - Infestation incidents of the types Nutrient deficiency and Climate shock show their own fields (nutrient type, shock
   type, control method and so on). The form tested for codes that Master Data does not have, so they never appeared.
 - Add sowing and Add harvest: a row for clustered land only can be submitted, corrected, and added to an approved
