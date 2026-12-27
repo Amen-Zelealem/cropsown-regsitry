@@ -29,6 +29,12 @@ Database columns and stored values remain; no data is dropped or rewritten.
 ### Changed
 
 - The staff portal shows the ARTI logo and tab icon: openg2p-data is pinned to `7c216d4` (its PR #119; was `3a632bb`).
+- Intake form Previous and Next (G2R-919): a button that can be used has a filled, contrasting look with its label
+  and arrow; one that cannot is muted and cannot be clicked, tapped or reached with the keyboard. The first section
+  shows a muted Previous instead of none. Crop's own style on the platform's buttons; no core change.
+- Submissions has a visible List | Card switch beside the page arrows (G2R-918), in place of the three-dot menu:
+  List is the default, the active view is highlighted and one click switches; the search, sort and page stay.
+  Other lists and the user menu are unchanged. Crop's own Submissions page; no core change.
 - Several Crop services starting at the same time no longer fail while old text columns are converted to lists.
 - The headers of the crop record and of the Crop farmer record no longer carry who created and who last approved the
   record, nor when: a change request could alter it there. The values stay in the database, and for the rows of a crop

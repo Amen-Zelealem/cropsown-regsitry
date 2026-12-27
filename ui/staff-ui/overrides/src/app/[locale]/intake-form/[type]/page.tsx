@@ -6,7 +6,9 @@ import { useParams, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useRouter } from '@/i18n/navigation';
 
-import { EntityListPage, StackedCardSkeleton } from '@/components/shared';
+// OAN: the platform's list with a visible List/Card switch beside pagination (G2R-918).
+import EntityListPage from '@/oan/SwitchedListPage';
+import { StackedCardSkeleton } from '@/components/shared';
 import { ColumnDef } from '@/components/shared/entity-list/types';
 import { IntakeFormSubmissionCard } from '@/features/intake-form/components/SubmissionCard';
 import { IntakeFormSubmission } from '@/features/intake-form/types/intake-form';
