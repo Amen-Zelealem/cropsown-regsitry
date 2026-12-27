@@ -15,13 +15,14 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useTranslations } from 'next-intl';
 import { DialogTableWidget, setValues, shouldShowWidget, useWidgetContext, type WidgetRootState } from '@openg2p/registry-widgets';
 import { withCsrfHeaders } from '@/shared/utils/csrf';
-import { farmerLands, farmerStages, forgetLands, isOtherFarmer, shared, topValue, type Answers, type LandsCode, type Post } from './farmRows';
+import { farmerLands, farmerStages, forgetLands, isOtherFarmer, shared, stagesKeyOf, topValue, type Answers, type LandsCode, type Post } from './farmRows';
 import { isCompleteId, isYes, normalizeId, type Handler } from './lookups';
 import {
     FILL,
     answerCells,
     canPick,
     changeFill,
+    clusterPlanCells,
     earlierCells,
     earlierLandCells,
     earlierLands,
@@ -38,6 +39,7 @@ import {
     matchedFill,
     openPrefix,
     overlooked,
+    planOfRow,
     readFills,
     recordsOn,
     rowOf,
@@ -74,6 +76,10 @@ export type PartView = {
     /** An opened row shows its saved land; the lands are read only when the user changes it. */
     saved: boolean;
     overlooked?: Earlier;
+    /** The approved cluster plans of the picked land, and the chosen one. */
+    plans: Earlier[];
+    plan: string;
+    pickPlan(key: string): void;
     pickLand(key: string): void;
     pickRecord(key: string): void;
     takeEarlier(): void;
@@ -193,14 +199,14 @@ function usePart(part: Part | undefined, env: Env): (PartView & { fill: RowFill 
     const asks = active && !!part?.stages.length;
     const known = isCompleteId(kind, id) && !!String(cropYear ?? '') && !!String(season ?? '');
     const stagesKey = asks && known && env.otherFarmer === false && request
-        ? [normalizeId(kind, id), cropYear, season, part!.stages.join(), part!.prefix].join('|')
+        ? stagesKeyOf(kind, id, cropYear, season, part!.stages, part!.clustered)
         : '';
     const [stages, setStages] = useState<{ key: string; list: Stage[] | null }>({ key: '', list: null });
     useEffect(() => {
         if (!stagesKey || !request || !part) return;
         let current = true;
         // An empty list is not kept: a record may be approved meanwhile.
-        const ask = () => farmerStages(request, kind, id, cropYear, season, part.stages, part.prefix !== '');
+        const ask = () => farmerStages(request, kind, id, cropYear, season, part.stages, part.clustered);
         shared(stageLists, stagesKey, ask, (found) => earlierRecords(found, part).length > 0)
             .then((list) => current && setStages({ key: stagesKey, list }))
             .catch(() => current && setStages({ key: stagesKey, list: null }));
@@ -249,9 +255,9 @@ function usePart(part: Part | undefined, env: Env): (PartView & { fill: RowFill 
         [dispatch, prefix],
     );
     const setFill = useCallback(
-        (source: RowFill['source'], key: string, cells: Cells) => {
+        (source: RowFill['source'], key: string, cells: Cells, plan?: string) => {
             if (!prefix) return;
-            const fill: RowFill = { source, key, cells };
+            const fill: RowFill = { source, key, cells, plan };
             const change = changeFill(stateRef.current.fill?.cells ?? {}, cells, rowRef.current);
             // The Crop cell keeps what came with an earlier record (useCropFilter.ts).
             if (source === 'earlier') broughtCells.set(prefix, withPrefix(prefix, cells));
@@ -269,12 +275,24 @@ function usePart(part: Part | undefined, env: Env): (PartView & { fill: RowFill 
         },
         [part, records, setFill],
     );
+    const landWithPlan = useCallback(
+        (key: string, planKey?: string) => {
+            const land = landList.find((item) => item.key === key)?.land;
+            if (!part || !canPick(land)) return;
+            const cells = landCells(land!, part);
+            const plans = part.clusterPlan ? recordsOn(records, landKey(land!)) : [];
+            // One plan is taken by itself; of several the user chooses.
+            const plan = planKey ? plans.find((item) => item.key === planKey) : plans.length === 1 ? plans[0] : undefined;
+            if (!plan) setFill('land', key, cells);
+            else setFill('land', key, clusterPlanCells(cells, plan, part, rowRef.current, stateRef.current.fill?.cells ?? {}), plan.key);
+        },
+        [landList, part, records, setFill],
+    );
     const pickLand = useCallback(
         (key: string) => {
             if (!part) return;
             if (!yes) {
-                const land = landList.find((item) => item.key === key)?.land;
-                if (canPick(land)) setFill('land', key, landCells(land!, part));
+                landWithPlan(key);
                 return;
             }
             const here = recordsOn(records, key).filter((item) => canPick(item.row));
@@ -282,8 +300,14 @@ function usePart(part: Part | undefined, env: Env): (PartView & { fill: RowFill 
             if (here.length === 1 || (here.length && !part.crop)) pickRecord(here[0].key);
             else if (here.length) setFill('earlier', `on:${key}`, earlierLandCells(here[0].row, part));
         },
-        [landList, part, pickRecord, records, setFill, yes],
+        [landWithPlan, part, pickRecord, records, setFill, yes],
     );
+    // The plans were read after the land was picked. A land without one stays as it is.
+    useEffect(() => {
+        const fill = stateRef.current.fill;
+        if (!part?.clusterPlan || !fill || fill.plan || !(opened.current.auto || stateRef.current.changing)) return;
+        if (recordsOn(records, landKey(landOfRow(rowRef.current, part))).length === 1) landWithPlan(fill.key);
+    }, [landWithPlan, part, records]);
 
     // An earlier record is there: a new row answers Yes by itself, once; the user can change it.
     const answeredFor = useRef<string | null>(null);
@@ -321,8 +345,8 @@ function usePart(part: Part | undefined, env: Env): (PartView & { fill: RowFill 
 
     // A row opened again where its pick is not remembered: the earlier record it matches.
     useEffect(() => {
-        if (!part || !yes || opened.current.auto || stateRef.current.fill || !records.length) return;
-        const fill = matchedFill(records, rowRef.current, part);
+        if (!part || !(yes || part.clusterPlan) || opened.current.auto || stateRef.current.changing || stateRef.current.fill || !records.length) return;
+        const fill = matchedFill(part.clusterPlan ? planOfRow(records, rowRef.current) : records, rowRef.current, part);
         if (fill) update({ fill });
     }, [part, records, update, yes]);
 
@@ -345,6 +369,9 @@ function usePart(part: Part | undefined, env: Env): (PartView & { fill: RowFill 
         record: fill?.source === 'earlier' ? fill.key : '',
         saved: no && !opened.current.auto && !state.changing,
         overlooked: no ? overlooked(records, row, part) : undefined,
+        plans: part.clusterPlan && fill?.source === 'land' ? recordsOn(records, heldLand) : [],
+        plan: fill?.plan ?? '',
+        pickPlan: (key) => fill && landWithPlan(fill.key, key),
         pickLand,
         pickRecord,
         takeEarlier: () => {
@@ -356,7 +383,7 @@ function usePart(part: Part | undefined, env: Env): (PartView & { fill: RowFill 
         changeLand: () => update({ changing: true }),
         retry: () => {
             if (no) forgetLands(farmerId);
-            else stageLists.delete(stagesKey);
+            if (!no || part.clusterPlan) stageLists.delete(stagesKey);
             if (!records.length) setStages({ key: '', list: null });
             setAnswered({ farmer: '', lands: [], code: 'idle' });
             update({ attempt: state.attempt + 1 });

@@ -1635,6 +1635,8 @@
   "oan_earlier_none": "There is no approved record for this crop year and season.",
   "oan_earlier_none_yes": "There is no approved record for this crop year and season; change the answer to go on.",
   "oan_earlier_error": "The earlier records could not be read.",
+  "oan_cluster_plan_pick": "Choose an approved cluster plan",
+  "oan_cluster_plan_error": "The approved cluster plans could not be read.",
   "oan_earlier_exists": "An approved record exists for this land and crop; change the answer to use it.",
   "oan_earlier_use": "Use the earlier record",
   "oan_crop_pick": "Choose a crop",

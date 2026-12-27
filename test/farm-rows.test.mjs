@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
 
@@ -14,10 +15,12 @@ const {
   placeOf,
   searchAll,
   shared,
+  stagesKeyOf,
   topValue,
   topWrite,
 } = await import('../ui/staff-ui/overrides/src/oan/widgets/farmRows.ts');
 const { CROP_SOWN_REGISTER, FARMER_REGISTER } = await import('../ui/staff-ui/overrides/src/oan/widgets/lookups.ts');
+const { earlierRecords, rowParts } = await import('../ui/staff-ui/overrides/src/oan/widgets/rowRules.ts');
 
 const FARMER = 'FR-0000000001';
 const FAN = '1234567890123456';
@@ -246,4 +249,49 @@ test('earlier records: an empty list and a failure are asked again, a filled one
   assert.deepEqual(await read(), ['record']);
   assert.deepEqual(await read(), ['record']);
   assert.equal(asked, 3);
+});
+
+// --- all tables that fill themselves, open in one form ------------------------------------------
+
+// The parts of every marked table of the section metadata.
+function realParts() {
+  const metadata = readFileSync(new URL('../cropsown-extension/src/openg2p_registry_cropsown_extension/meta_data/register-metadata/g2p_register_sections.sql', import.meta.url), 'utf8');
+  const parts = [];
+  const walk = (node) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node['widget-data-columns'])) parts.push(...rowParts(node['widget-data-columns']));
+    Object.values(node).forEach(walk);
+  };
+  for (const [, schema] of metadata.matchAll(/'(\{(?:[^']|'')*\})'/g)) walk(JSON.parse(schema.replaceAll("''", "'")));
+  return parts.filter((part) => part.stages.length);
+}
+
+// As RowFill.tsx: one store of answers for all rows of the page.
+function onePage(request) {
+  const answers = new Map();
+  return async (part) => {
+    const asked = ['farmer_id', FARMER, '2018', 'MEHER', part.stages, part.clustered];
+    const found = await shared(answers, stagesKeyOf(...asked), () => farmerStages(request, ...asked), (list) => earlierRecords(list, part).length > 0);
+    return found.map(({ stage, rows: list }) => [stage, list.map((row) => row.from)]);
+  };
+}
+
+test('each table gets the rows of its own register, whichever is opened first', async () => {
+  const sections = Object.fromEntries(Object.entries(STAGE_REGISTERS).flatMap(([stage, { rows: own, cluster }]) => [
+    [own, [{ from: `${stage} crop`, land_id: 'L1', commodity: 'CROP_COMMODITY_TEFF' }]],
+    ...(cluster ? [[cluster, [{ from: `${stage} cluster`, land_id: 'L1', cluster_id: 'CLTR/2026/00007' }]]] : []),
+  ]));
+  const { request } = register([cropRecord('r1', {}, sections)]);
+  const parts = realParts();
+  assert.deepEqual(parts.filter((part) => part.stages.join() === 'planning').map((part) => part.clustered).sort(), [false, true], 'the crop and the cluster table of Cultivation');
+  assert.ok(parts.some((part) => part.stages.length > 1 && part.clustered) && parts.some((part) => part.stages.length > 1 && !part.clustered), 'Sowing and Harvest');
+  for (const first of parts) {
+    for (const second of parts) {
+      const read = onePage(request);
+      for (const part of [first, second]) {
+        const wanted = part.stages.map((stage) => [stage, [`${stage} ${part.clustered && STAGE_REGISTERS[stage].cluster ? 'cluster' : 'crop'}`]]);
+        assert.deepEqual(await read(part), wanted);
+      }
+    }
+  }
 });

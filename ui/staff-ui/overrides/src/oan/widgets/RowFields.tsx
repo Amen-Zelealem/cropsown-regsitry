@@ -9,7 +9,7 @@ import { useSelector } from 'react-redux';
 import { formatValue, owtFieldInputClass, useBaseWidget, useWidgetContext, type WidgetRootState } from '@openg2p/registry-widgets';
 import { placeOf } from './farmRows';
 import { listLabels, rowPrefix, type Handler } from './lookups';
-import { canPick, cropLabel, earlierLands, landLabel, recordsOn, wordOf, type Words } from './rowRules';
+import { canPick, clusterPlanLabel, cropLabel, earlierLands, landLabel, recordsOn, wordOf, type Words } from './rowRules';
 import { useSay, type LandsState, type PartView } from './RowFill';
 
 type Config = Record<string, any>;
@@ -166,6 +166,7 @@ export function LandPicker({ config, part }: { config: Config; part: PartView })
     const ownership = `${part.part.prefix}ownership_type`;
     const words = useWords(`${rowPrefix(config)}${ownership}`, part.part.land.includes(ownership) ? undefined : 'LAND_OWNERSHIP_TYPE');
     const listed = part.yes ? earlierLands(part.records).map((item) => item.row) : part.landList.map((item) => item.land);
+    const crops = useWords(`${rowPrefix(config)}primary_commodity`);
     const placeName = usePlaces([part.held, ...listed]);
     const heldLabel = part.land || Object.values(part.held).some((value) => value !== null && value !== undefined && value !== '')
         ? landLabel(part.held, words, placeName(part.held)) : '';
@@ -203,6 +204,23 @@ export function LandPicker({ config, part }: { config: Config; part: PartView })
                 prompt={say('oan_land_pick', 'Choose a land')}
                 onPick={part.pickLand}
             />
+            {part.plans.length > 1 && (
+                <div className="mt-1">
+                    <Choices
+                        config={{ 'widget-id': `${config['widget-id']}-plan` }}
+                        value={part.plan}
+                        choices={part.plans.map((item) => ({ value: item.key, label: clusterPlanLabel(item, crops) }))}
+                        prompt={say('oan_cluster_plan_pick', 'Choose an approved cluster plan')}
+                        onPick={part.pickPlan}
+                    />
+                </div>
+            )}
+            {part.part.clusterPlan && part.earlier === 'error' && (
+                <>
+                    <Note alert>{say('oan_cluster_plan_error', 'The approved cluster plans could not be read.')}</Note>
+                    <NoteButton onClick={part.retry}>{say('oan_try_again', 'Try again')}</NoteButton>
+                </>
+            )}
             {note && <Note alert={!['loading', 'NO_FARMER'].includes(part.lands)}>{say(...note)}</Note>}
             {none ? <Note alert>{addFirst}</Note> : !note && <SaveError config={config} value={part.land} />}
             {part.no && part.lands === 'SIGN_IN' && <NoteButton onClick={signIn}>{say('oan_sign_in', 'Sign in')}</NoteButton>}

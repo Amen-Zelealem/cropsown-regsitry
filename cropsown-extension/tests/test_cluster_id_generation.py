@@ -96,5 +96,19 @@ def test_an_update_fills_a_missing_id_and_never_replaces_one(session):
     assert legacy.cluster_id == first
 
 
+def test_a_cultivation_cluster_keeps_the_id_of_its_plan_and_follows_another(session):
+    session.add(row(G2PRegisterCluster, cluster_id=f"{PREFIX}00007"))
+    session.add(row(G2PRegisterCluster, cluster_id=f"{PREFIX}00008"))
+    session.commit()
+    planned = row(G2PIntakeFormCultivationCluster, cluster_id=f"{PREFIX}00007")
+    typed = row(G2PIntakeFormCultivationCluster, cluster_id=None)
+    session.add_all([planned, typed])
+    session.commit()
+    assert (planned.cluster_id, typed.cluster_id) == (f"{PREFIX}00007", f"{PREFIX}00009")
+    planned.cluster_id = f"{PREFIX}00008"  # another plan was chosen
+    session.commit()
+    assert planned.cluster_id == f"{PREFIX}00008"
+
+
 def test_all_four_cluster_tables_take_part():
     assert {t.name for t in cluster_ids._TABLES} == {m.__tablename__ for m in MODELS}

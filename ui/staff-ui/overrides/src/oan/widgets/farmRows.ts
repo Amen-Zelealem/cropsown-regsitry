@@ -91,6 +91,11 @@ export async function searchAll(request: Handler, registerId: string, searchText
     throw new Error('too many records');
 }
 
+// What farmerStages is asked, as the key its answer is shared under. The crop rows and the cluster rows of
+// a stage are in two registers, so the two have a key each.
+export const stagesKeyOf = (kind: IdKind, value: unknown, cropYear: unknown, season: unknown, stages: string[], clustered: boolean): string =>
+    [normalizeId(kind, value), cropYear, season, stages.join(), clustered ? 'clustered' : 'rows'].join('|');
+
 // The farmer's approved rows of the earlier stages for the crop year and season, in the order of
 // the stages. The register holds approved records only; an inactive crop record is left out.
 export async function farmerStages(
