@@ -104,7 +104,9 @@ ROW_SECTIONS = (*FORMS, "cluster", "cultivation_cluster")
 # Columns that ask the same under another name: the plan's and the actual one, the stage's own details.
 PAIRS = {
     ("planning", "cultivation"): {
-        "actual_cultivation_date": "planned_date", "actual_growth_duration_days": "growth_duration_days",
+        # The twins follow the same paired-form order as their Gregorian source dates.
+        "actual_cultivation_date": "planned_date", "actual_cultivation_date_ec": "planned_date_ec",
+        "actual_growth_duration_days": "growth_duration_days",
         "actual_crop_area": "planned_area", "actual_yield": "expected_yield", "cultivation_type": "planned_labor",
         "actual_seed_class": "seed_class", "actual_seed_source": "seed_source", "actual_seed_qty": "planned_seed_qty",
         "actual_fertilizer_type": "planned_fertilizer_type", "actual_fertilizer_qty": "planned_fertilizer_qty"},
@@ -113,6 +115,10 @@ PAIRS = {
 }
 # Shown in the row window only: a map that fills other columns, and the season of the crop record on a Harvest row.
 NOT_STORED = {"crop_map_location"}
+DISPLAY_ONLY_TWIN_EXCEPTIONS = {
+    "cluster_harvest_date_ec": "The Cluster register has no model or schema field for this separate date twin.",
+    "actual_cultivation_date_ec": "The Cultivation register has no schema field for its actual-date twin, so it is display-only.",
+}
 NOT_STORED_IN_HARVEST = {"season", "cluster_season"}
 
 
@@ -132,6 +138,10 @@ def test_every_column_of_a_row_form_is_stored_or_a_known_exception():
                  "cluster": "Cluster", "cultivation_cluster": "CultivationCluster"}
     for name, mnemonic in registers.items():
         expected = NOT_STORED | (NOT_STORED_IN_HARVEST if name == "harvest" else set())
+        if name == "harvest":
+            expected |= DISPLAY_ONLY_TWIN_EXCEPTIONS.keys() & {"cluster_harvest_date_ec"}
+        if name == "cultivation":
+            expected |= DISPLAY_ONLY_TWIN_EXCEPTIONS.keys() & {"actual_cultivation_date_ec"}
         assert set(form_columns(name)) - columns(mnemonic) <= expected, name
     assert not NOT_STORED_IN_HARVEST & columns("Harvest")  # stored now: then the forms can keep the row's own
 

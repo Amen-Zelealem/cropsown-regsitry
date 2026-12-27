@@ -6,6 +6,10 @@ the git log and the pull requests.
 
 ## [Unreleased]
 
+### Fixed
+
+- A crop record now gets its place (or keeps the kebele name when no single match exists) when a picked land has only a kebele name or a kebele name under a woreda instead of a code. Row saves wait in order so a slow look-up cannot overwrite a newer place.
+
 ### Removed
 
 - Staff-role approver rules: approvals name `alex.carter` then `nina.patel`, plus `admin`, as OpenG2P's reference setup names users.
@@ -13,6 +17,8 @@ the git log and the pull requests.
   same values, so the section showed them twice.
 - The read-only map of the land in the Planning, Cultivation, Sowing and Harvest rows. The land's place, Latitude and
   Longitude stay and are filled with the land as before; the Crop location map in Planning and Cultivation stays too.
+- Crop location as a step of the Planning form. The place of the record is filled from the land of the first row that
+  has one when the rows are saved. The record page still shows it.
 
 ### Changed
 
@@ -69,6 +75,8 @@ the git log and the pull requests.
   harvested areas stay. Rows from ODK, files and other systems are checked as before: their templates mark them in
   `sync_id`, so the templates must be loaded before or together with the new code. A stored location that is only a
   kebele name no longer refuses a later row with location codes, whatever sends it.
+- Hand-entered Gregorian dates in crop rows and the Farmer form show their Ethiopian date beside them as staff enter
+  the date; the twin is read-only.
 
 ### Fixed
 

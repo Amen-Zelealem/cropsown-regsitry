@@ -1,6 +1,7 @@
 import { widgetRegistry } from '@openg2p/registry-widgets';
 import { GeoPointWidget } from './GeoPointWidget';
 import { installCalendarPopupPlacement } from './calendarPopup';
+import { EthiopianTwinWidget } from './EthiopianTwinWidget';
 
 // Native defaults remain registered; add only the domain map widget.
 widgetRegistry.register({ widget: 'oan-geo-point', component: GeoPointWidget as never });
@@ -28,6 +29,7 @@ widgetRegistry.register({ widget: 'parent-lookup', component: RecordLinkWidget a
 // land comes from the Sowing rows; without the marks both render as before.
 import { OanDateWidget } from './OanDateWidget';
 widgetRegistry.register({ widget: 'date', component: OanDateWidget as never });
+widgetRegistry.register({ widget: 'oan-ethiopian-twin', component: EthiopianTwinWidget as never });
 import { OanTableWidget } from './IncidentTable';
 widgetRegistry.register({ widget: 'dialog-table', component: OanTableWidget as never });
 

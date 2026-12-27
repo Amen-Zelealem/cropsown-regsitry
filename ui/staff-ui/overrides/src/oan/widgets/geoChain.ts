@@ -3,7 +3,7 @@
 // never from the boundary file, so a unit moved to a new parent gets the new one.
 
 export type GeoLevel = { level_id: string; level_mnemonic: string; parent_level_id?: string | null };
-export type GeoValue = { level_value_id: string; level_value_mnemonic?: string };
+export type GeoValue = { level_value_id: string; level_value_mnemonic?: string; parent_level_value_id?: string | null };
 export type HierarchyEntry = {
     level_id: string;
     level: string;

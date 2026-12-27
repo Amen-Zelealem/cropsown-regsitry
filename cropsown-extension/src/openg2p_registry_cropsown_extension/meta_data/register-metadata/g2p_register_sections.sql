@@ -202,6 +202,17 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-placeholder": "Day/month/year"
         },
         {
+         "widget": "oan-ethiopian-twin",
+         "column-key": "establishing_date_ec",
+         "widget-gregorian-field": "establishing_date",
+         "widget-type": "input",
+         "widget-label": "establishing_date_ec",
+         "widget-readonly": true,
+         "widget-data-path": "establishing_date_ec",
+         "column-group": "Establishing date",
+         "column-visible-in-table": false
+        },
+        {
          "widget": "select",
          "oan-fill": "land",
          "column-key": "region",
@@ -729,6 +740,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
  ],
  "section-id": "cropsown_cropsown_location_section_03",
  "section-title": "Crop location",
+ "oan-from-land": ["cropsown_planning_details_section_01", "cropsown_cluster_details_section_01"],
  "section-editable": true
 }',FALSE,FALSE,FALSE,FALSE),
 ('6b06a95a-9a6c-5a33-a33d-c1625716c59c','cropsown_cropsown_record_section_01','6b06a95a-9a6c-5a33-a33d-c1625716c59c',FALSE,'cs_cropsown_record','Farmer identity',FALSE,0,FALSE,10,'{
@@ -859,6 +871,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-data-columns": [
         {
          "widget": "text",
+         "oan-cluster-plan": true,
          "column-key": "land_id",
          "widget-type": "input",
          "widget-label": "Land ID",
@@ -878,6 +891,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "text",
+         "oan-fill": "earlier",
          "column-key": "cluster_id",
          "widget-type": "input",
          "widget-label": "Cluster ID",
@@ -886,6 +900,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "text",
+         "oan-fill": "earlier",
          "column-key": "cluster_name",
          "widget-type": "input",
          "widget-label": "Farmer production cluster name",
@@ -945,6 +960,17 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_establishing_date_min"},
          "widget-data-placeholder": "Day/month/year"
+        },
+        {
+         "widget": "oan-ethiopian-twin",
+         "column-key": "establishing_date_ec",
+         "widget-gregorian-field": "establishing_date",
+         "widget-type": "input",
+         "widget-label": "establishing_date_ec",
+         "widget-readonly": true,
+         "widget-data-path": "establishing_date_ec",
+         "column-group": "Establishing date",
+         "column-visible-in-table": false
         },
         {
          "widget": "select",
@@ -1030,6 +1056,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "text",
+         "oan-fill": "earlier",
          "column-key": "sub_kebele",
          "widget-type": "input",
          "column-group": "Address details",
@@ -1039,6 +1066,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "select",
+         "oan-fill": "earlier",
          "column-key": "agro_ecological_zone",
          "widget-type": "input",
          "column-group": "Address details",
@@ -1077,6 +1105,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "text",
+         "oan-fill": "earlier",
          "column-key": "reference",
          "widget-type": "input",
          "widget-label": "Cluster reference",
@@ -1085,6 +1114,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "select",
+         "oan-fill": "earlier",
          "column-key": "primary_commodity",
          "widget-type": "input",
          "column-group": "Commodity",
@@ -1103,6 +1133,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "select",
+         "oan-fill": "earlier",
          "column-key": "secondary_commodity",
          "widget-type": "input",
          "column-group": "Commodity",
@@ -1121,6 +1152,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "select",
+         "oan-fill": "earlier",
          "column-key": "fpc_type",
          "widget-type": "input",
          "widget-label": "Farmer production cluster type",
@@ -1130,6 +1162,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "text",
+         "oan-fill": "earlier",
          "column-key": "leader",
          "widget-type": "input",
          "column-group": "Leadership",
@@ -1139,6 +1172,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "text",
+         "oan-fill": "earlier",
          "column-key": "co_leader",
          "widget-type": "input",
          "column-group": "Leadership",
@@ -1148,6 +1182,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "text",
+         "oan-fill": "earlier",
          "column-key": "coordinator",
          "widget-type": "input",
          "column-group": "Leadership",
@@ -1157,6 +1192,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "text",
+         "oan-fill": "earlier",
          "column-key": "secretary",
          "widget-type": "input",
          "column-group": "Leadership",
@@ -1226,6 +1262,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "select",
+         "oan-fill": "earlier",
          "column-key": "water_source",
          "widget-type": "input",
          "column-group": "Water source details",
@@ -1244,6 +1281,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "select",
+         "oan-fill": "earlier",
          "column-key": "water_source_method",
          "widget-type": "input",
          "column-group": "Water source details",
@@ -1262,6 +1300,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "select",
+         "oan-fill": "earlier",
          "column-key": "water_source_frequency",
          "widget-type": "input",
          "column-group": "Water source details",
@@ -1280,6 +1319,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "number",
+         "oan-fill": "earlier",
          "column-key": "number_of_smallholders",
          "widget-type": "input",
          "column-group": "Water source details",
@@ -1692,6 +1732,17 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_actual_cultivation_date_min"},
          "widget-data-placeholder": "Day/month/year"
+        },
+        {
+         "widget": "oan-ethiopian-twin",
+         "column-key": "actual_cultivation_date_ec",
+         "widget-gregorian-field": "actual_cultivation_date",
+         "widget-type": "input",
+         "widget-label": "actual_cultivation_date_ec",
+         "widget-readonly": true,
+         "widget-data-path": "actual_cultivation_date_ec",
+         "column-group": "Cultivation details",
+         "column-visible-in-table": false
         },
         {
          "widget": "number",
@@ -2196,6 +2247,17 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          }
         },
         {
+         "widget": "oan-ethiopian-twin",
+         "column-key": "cluster_harvest_date_ec",
+         "widget-gregorian-field": "cluster_harvest_date",
+         "widget-type": "input",
+         "widget-label": "cluster_harvest_date_ec",
+         "widget-readonly": true,
+         "widget-data-path": "cluster_harvest_date_ec",
+         "column-group": "Cluster details",
+         "column-visible-in-table": false
+        },
+        {
          "widget": "number",
          "column-key": "cluster_area_harvested",
          "widget-type": "input",
@@ -2609,6 +2671,17 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "minDateMessage": "validation_harvest_date_min"
          },
          "widget-data-placeholder": "Day/month/year"
+        },
+        {
+         "widget": "oan-ethiopian-twin",
+         "column-key": "harvest_date_ec",
+         "widget-gregorian-field": "harvest_date",
+         "widget-type": "input",
+         "widget-label": "harvest_date_ec",
+         "widget-readonly": true,
+         "widget-data-path": "harvest_date_ec",
+         "widget-twin-save": true,
+         "column-group": "Crop details"
         },
         {
          "widget": "number",
@@ -3357,6 +3430,16 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-placeholder": "Day/month/year"
         },
         {
+         "widget": "oan-ethiopian-twin",
+         "column-key": "observation_date_ec",
+         "widget-gregorian-field": "observation_date",
+         "widget-type": "input",
+         "widget-label": "observation_date_ec",
+         "widget-readonly": true,
+         "widget-data-path": "observation_date_ec",
+         "column-visible-in-table": false
+        },
+        {
          "widget": "select",
          "column-key": "severity_level",
          "widget-type": "input",
@@ -3872,6 +3955,17 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-placeholder": "Day/month/year"
         },
         {
+         "widget": "oan-ethiopian-twin",
+         "column-key": "planned_date_ec",
+         "widget-gregorian-field": "planned_date",
+         "widget-type": "input",
+         "widget-label": "planned_date_ec",
+         "widget-readonly": true,
+         "widget-data-path": "planned_date_ec",
+         "column-group": "Crop planned inputs",
+         "column-visible-in-table": false
+        },
+        {
          "widget": "number",
          "column-key": "growth_duration_days",
          "widget-type": "input",
@@ -4367,6 +4461,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "text",
+         "oan-fill": "earlier",
          "column-key": "cluster_id",
          "widget-type": "input",
          "column-group": "Cluster details",
@@ -4817,6 +4912,17 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           ],
           "minDateMessage": "validation_sowing_date_min"
          }
+        },
+        {
+         "widget": "oan-ethiopian-twin",
+         "column-key": "sowing_date_ec",
+         "widget-gregorian-field": "sowing_date",
+         "widget-type": "input",
+         "widget-label": "sowing_date_ec",
+         "widget-readonly": true,
+         "widget-data-path": "sowing_date_ec",
+         "column-group": "Sowing Details",
+         "column-visible-in-table": false
         },
         {
          "widget": "number",
@@ -5458,6 +5564,16 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-data-path": "fa120001-0000-4000-8000-000000000001.date_of_birth",
        "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
        "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_date_of_birth_min"}
+      },
+      {
+       "widget": "oan-ethiopian-twin",
+       "widget-id": "date_of_birth_ec",
+       "widget-gregorian-field": "fa120001-0000-4000-8000-000000000001.date_of_birth",
+       "widget-type": "input",
+       "widget-label": "Date of birth (Ethiopian calendar)",
+       "widget-readonly": true,
+       "widget-data-path": "fa120001-0000-4000-8000-000000000001.birth_date_ec",
+       "widget-twin-save": true
       },
       {
        "widget": "text",
