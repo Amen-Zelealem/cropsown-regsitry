@@ -105,15 +105,13 @@ def test_the_identity_section_shows_every_field_the_template_puts_on_it():
 
 def test_the_identity_section_carries_the_marital_status_code():
     # An update of a known farmer is a change request on the identity section only, so the code the Farmer
-    # Registry holds (its MARITAL_STATUS list) travels there, and the section shows it as a word.
+    # Registry holds (its MARITAL_STATUS list) travels there, and the section shows its word from that list
+    # (test_farmer_labels.py).
     assert render(REFERENCE)["cs_farmer_identity"][0]["marital_status"] == "SINGLE"
     section = [r for r in rows("g2p_register_sections") if r["section_id"] == "cropsown_farmer_identity_section_01"][0]
     (widget,) = [w for p in json.loads(section["section_ui_schema"])["panels"] for q in p["panels"]
                  for w in q["widgets"] if w["widget-id"] == "marital_status"]
     assert widget["widget-data-path"].endswith(".marital_status")
-    assert {o["value"]: o["label"] for o in widget["widget-data-source"]["options"]} == {
-        "SINGLE": "Single", "MARRIED": "Married", "WIDOWED": "Widowed", "DIVORCED": "Divorced",
-        "SEPARATED": "Separated", "UNKNOWN": "Unknown"}
 
 
 def test_a_value_the_answer_lacks_is_left_out_but_false_is_kept():

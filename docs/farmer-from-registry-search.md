@@ -24,8 +24,9 @@ Farmer Registry change ──profile notice──▶ WebSub receiver ─▶ inge
 * **Farmer already here: a change request.** An UPDATE of a known record is always a change request in the OpenG2P
   pipeline; one request per message, for the identity section (seed `97w_farmer_update_from_registry.sql`).
   The platform classifies an update to one section per message, so the profile fields an update must carry sit in the
-  identity section: marital status is there as a read-only choice that holds the Farmer Registry's code (SINGLE, MARRIED,
-  WIDOWED, DIVORCED, SEPARATED, UNKNOWN) and shows its word.
+  identity section: marital status is there as a read-only choice that holds the Farmer Registry's code and shows the
+  word of its Master Data list. Every coded Farmer field is shown this way, from the list the Farmer Registry uses;
+  the answer carries codes, never labels.
 * **Approval is configuration.**
   * A new farmer arrives through a form only the pipeline fills, so its intake binding is an auto-approve policy
     (one stage whose `skip_if` is always true; the workflow engine approves without a task).

@@ -5092,13 +5092,22 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
     {
      "widgets": [
       {
-       "widget": "display",
+       "widget": "select",
        "widget-id": "farmer_reference_language_spoken",
-       "widget-type": "display",
+       "widget-type": "input",
        "widget-label": "Language",
        "widget-readonly": true,
        "widget-required": false,
-       "widget-data-path": "fa120001-0000-4000-8000-000000000001.language_spoken"
+       "widget-data-path": "fa120001-0000-4000-8000-000000000001.language_spoken",
+       "widget-data-source": {
+        "type": "api",
+        "method": "POST",
+        "params": {"page_size": 500, "attribute_id": "LANGUAGE"},
+        "service": "attributes",
+        "endpoint": "values",
+        "labelKey": "value_display",
+        "valueKey": "value_code"
+       }
       },
       {
        "widget": "display",
@@ -5179,22 +5188,40 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-data-path": "fa120001-0000-4000-8000-000000000001.estimated_age"
       },
       {
-       "widget": "display",
+       "widget": "select",
        "widget-id": "farmer_reference_marital_status",
-       "widget-type": "display",
+       "widget-type": "input",
        "widget-label": "Marital status",
        "widget-readonly": true,
        "widget-required": false,
-       "widget-data-path": "fa120001-0000-4000-8000-000000000001.marital_status"
+       "widget-data-path": "fa120001-0000-4000-8000-000000000001.marital_status",
+       "widget-data-source": {
+        "type": "api",
+        "method": "POST",
+        "params": {"page_size": 500, "attribute_id": "MARITAL_STATUS"},
+        "service": "attributes",
+        "endpoint": "values",
+        "labelKey": "value_display",
+        "valueKey": "value_code"
+       }
       },
       {
-       "widget": "display",
+       "widget": "select",
        "widget-id": "farmer_reference_education_level",
-       "widget-type": "display",
+       "widget-type": "input",
        "widget-label": "Education level",
        "widget-readonly": true,
        "widget-required": false,
-       "widget-data-path": "fa120001-0000-4000-8000-000000000001.education_level"
+       "widget-data-path": "fa120001-0000-4000-8000-000000000001.education_level",
+       "widget-data-source": {
+        "type": "api",
+        "method": "POST",
+        "params": {"page_size": 500, "attribute_id": "EDUCATION_LEVEL"},
+        "service": "attributes",
+        "endpoint": "values",
+        "labelKey": "value_display",
+        "valueKey": "value_code"
+       }
       }
      ],
      "panel-id": "vp_cropsown_farmer_personal_section_01_2",
@@ -5314,22 +5341,40 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-data-format": {"allowUnset": true, "booleanControlType": "radio", "booleanRepresentation": "yes-no"}
       },
       {
-       "widget": "display",
+       "widget": "select",
        "widget-id": "farmer_reference_disability_type",
-       "widget-type": "display",
+       "widget-type": "input",
        "widget-label": "Disability type",
        "widget-readonly": true,
        "widget-required": false,
-       "widget-data-path": "fa120001-0000-4000-8000-000000000001.disability_type"
+       "widget-data-path": "fa120001-0000-4000-8000-000000000001.disability_type",
+       "widget-data-source": {
+        "type": "api",
+        "method": "POST",
+        "params": {"page_size": 500, "attribute_id": "DISABILITY_DOMAIN"},
+        "service": "attributes",
+        "endpoint": "values",
+        "labelKey": "value_display",
+        "valueKey": "value_code"
+       }
       },
       {
-       "widget": "display",
+       "widget": "select",
        "widget-id": "farmer_reference_disability_severity",
-       "widget-type": "display",
+       "widget-type": "input",
        "widget-label": "Disability severity",
        "widget-readonly": true,
        "widget-required": false,
-       "widget-data-path": "fa120001-0000-4000-8000-000000000001.disability_severity"
+       "widget-data-path": "fa120001-0000-4000-8000-000000000001.disability_severity",
+       "widget-data-source": {
+        "type": "api",
+        "method": "POST",
+        "params": {"page_size": 500, "attribute_id": "DISABILITY_SEVERITY"},
+        "service": "attributes",
+        "endpoint": "values",
+        "labelKey": "value_display",
+        "valueKey": "value_code"
+       }
       }
      ],
      "panel-id": "vp_cropsown_farmer_socio_economic_section_01_1",
@@ -5338,22 +5383,40 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
     {
      "widgets": [
       {
-       "widget": "display",
+       "widget": "multi-select",
        "widget-id": "farmer_reference_income_sources",
-       "widget-type": "display",
+       "widget-type": "input",
        "widget-label": "Sources of income",
        "widget-readonly": true,
        "widget-required": false,
-       "widget-data-path": "fa120001-0000-4000-8000-000000000001.income_sources"
+       "widget-data-path": "fa120001-0000-4000-8000-000000000001.income_sources",
+       "widget-data-source": {
+        "type": "api",
+        "method": "POST",
+        "params": {"page_size": 500, "attribute_id": "SOURCE_OF_INCOME"},
+        "service": "attributes",
+        "endpoint": "values",
+        "labelKey": "value_display",
+        "valueKey": "value_code"
+       }
       },
       {
-       "widget": "display",
+       "widget": "select",
        "widget-id": "farmer_reference_source_of_income",
-       "widget-type": "display",
+       "widget-type": "input",
        "widget-label": "Source of income",
        "widget-readonly": true,
        "widget-required": false,
-       "widget-data-path": "fa120001-0000-4000-8000-000000000001.source_of_income"
+       "widget-data-path": "fa120001-0000-4000-8000-000000000001.source_of_income",
+       "widget-data-source": {
+        "type": "api",
+        "method": "POST",
+        "params": {"page_size": 500, "attribute_id": "SOURCE_OF_INCOME"},
+        "service": "attributes",
+        "endpoint": "values",
+        "labelKey": "value_display",
+        "valueKey": "value_code"
+       }
       },
       {
        "widget": "display",
@@ -5391,13 +5454,22 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-data-format": {"allowUnset": true, "booleanControlType": "radio", "booleanRepresentation": "yes-no"}
       },
       {
-       "widget": "display",
+       "widget": "select",
        "widget-id": "farmer_reference_farming_type",
-       "widget-type": "display",
+       "widget-type": "input",
        "widget-label": "Farming type",
        "widget-readonly": true,
        "widget-required": false,
-       "widget-data-path": "fa120001-0000-4000-8000-000000000001.farming_type"
+       "widget-data-path": "fa120001-0000-4000-8000-000000000001.farming_type",
+       "widget-data-source": {
+        "type": "api",
+        "method": "POST",
+        "params": {"page_size": 500, "attribute_id": "FARMING_TYPE"},
+        "service": "attributes",
+        "endpoint": "values",
+        "labelKey": "value_display",
+        "valueKey": "value_code"
+       }
       }
      ],
      "panel-id": "vp_cropsown_farmer_socio_economic_section_01_3",
@@ -5537,15 +5609,13 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-required": false,
        "widget-data-path": "fa120001-0000-4000-8000-000000000001.marital_status",
        "widget-data-source": {
-        "type": "static",
-        "options": [
-         {"label": "Single", "value": "SINGLE"},
-         {"label": "Married", "value": "MARRIED"},
-         {"label": "Widowed", "value": "WIDOWED"},
-         {"label": "Divorced", "value": "DIVORCED"},
-         {"label": "Separated", "value": "SEPARATED"},
-         {"label": "Unknown", "value": "UNKNOWN"}
-        ]
+        "type": "api",
+        "method": "POST",
+        "params": {"page_size": 500, "attribute_id": "MARITAL_STATUS"},
+        "service": "attributes",
+        "endpoint": "values",
+        "labelKey": "value_display",
+        "valueKey": "value_code"
        }
       },
       {

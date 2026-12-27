@@ -93,6 +93,8 @@ Database columns and stored values remain; no data is dropped or rewritten.
 
 ### Fixed
 
+- A Farmer's coded details (marital status, education level, language, disability, sources of income,
+  farming type) show the words of their Master Data lists, as in the Farmer Registry, instead of the stored codes.
 - Planning and Cultivation accept every crop of the list. The scientific names of Triticale, Pearl millet, Pigeon pea,
   Okra, Enset, Lemongrass, Spanish mint and Korerima hold ×, brackets or an apostrophe, and the section could not be
   saved with them. Local name accepts the same characters.
