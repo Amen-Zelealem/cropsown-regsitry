@@ -9,6 +9,12 @@ The Crop Sown registry takes intakes from a CSV or Excel file through the staff 
 3. A Jinja incoming template (`templates/crop_file_import_<form>_intake.j2`) maps the columns to the sections of the form. There is no Python mapping.
 4. Every row becomes an intake submission. It waits for its Farmer to be approved in the Farmer registry, then goes through the two-stage approval (an officer, then a second officer; an admin can act at either stage). Nothing is written to the register directly.
 
+## Repeated crop rows and dates
+
+Equal crop rows are allowed in Planning, Cultivation, Sowing and Harvest for the same Land ID and season. Where a Sowing date is checked against matching Cultivation or Planning rows, or a Harvest date against matching Sowing rows, the earliest available date counts, passing over equal rows without a date. One crop record per farmer, crop year and season still applies.
+
+Known limit: the Sowing area check adds equal Cultivation crop areas, so one Sowing row covering two equal Cultivation rows together is refused; one Sowing row for each part passes.
+
 ## File rules
 
 - One file per form. The first row holds the column names exactly as below (letter case is ignored). A column not listed for that form fails the row, naming the unexpected columns and the sample file to use, so a file made for another form (for example a Planning file in the Cultivation import) is not imported by mistake. A file with none of the form's columns (an image or any file that is not a CSV or Excel sheet of the template) fails the row saying so. The file itself is accepted at upload and the failure shows in Incoming Messages: refusing a file at upload time needs a change in the platform. Columns may be in any order.

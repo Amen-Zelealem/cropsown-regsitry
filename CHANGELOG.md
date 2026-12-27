@@ -6,6 +6,8 @@ the git log and the pull requests.
 
 ## [Unreleased]
 
+- Equal crop rows are allowed, and cross-stage date checks use the earliest available date.
+
 ### Fixed
 
 - A crop record now gets its place (or keeps the kebele name when no single match exists) when a picked land has only a kebele name or a kebele name under a woreda instead of a code. Row saves wait in order so a slow look-up cannot overwrite a newer place.

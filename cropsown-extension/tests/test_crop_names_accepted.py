@@ -51,6 +51,26 @@ def test_every_crop_of_the_list_is_accepted_with_its_names(form):
     assert not refused, refused
 
 
+@pytest.mark.parametrize("form", FORMS)
+def test_equal_crop_rows_on_the_same_land_and_season_are_accepted(form):
+    service = getattr(importlib.import_module(SERVICES + form), FORMS[form])()
+    row = {"land_id": "L1", "season": "SEASON_MEHER", "production_season": "SEASON_MEHER",
+           "commodity": "CROP_TEFF"}
+    asyncio.run(service.validate_domain_attributes([dict(row), dict(row)], session=None))
+
+
+@pytest.mark.parametrize("module, name", [
+    ("cluster", "G2PRegisterDomainServiceCluster"),
+    ("cultivation_cluster", "G2PRegisterDomainServiceCultivationCluster"),
+])
+def test_the_same_cluster_twice_is_still_refused(module, name):
+    service = getattr(importlib.import_module(SERVICES + module), name)()
+    row = {"land_id": "L1", "season": "SEASON_MEHER", "cluster_name": "FPC 1"}
+    service._validate_no_duplicate_cluster([row, {**row, "land_id": "L2"}])
+    with pytest.raises(G2PRegistryException, match="Duplicate cluster entries"):
+        service._validate_no_duplicate_cluster([row, dict(row)])
+
+
 # The list has no local names yet; the same characters must pass there as well.
 @pytest.mark.parametrize("form", FORMS)
 def test_a_scientific_name_of_the_list_is_accepted_as_local_name(form):

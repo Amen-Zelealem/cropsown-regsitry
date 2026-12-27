@@ -77,7 +77,6 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
             # Planning (land is often prepared before the planned date). The date stays checked
             # against the row's own Start and End date above.
         self._validate_cumulative_actual_crop_area(active_records)
-        self._validate_no_duplicate_commodity_season(active_records)
 
     # Actual crop area within Total land area, as Planning checks its planned area
     # (g2p_register_domain_service_planning.py). These run on save and submit for every
@@ -169,21 +168,6 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
                 f"No planning record found for Land ID '{land_id}' for this farmer in this crop year and season. "
                 "Check the Land ID, or choose No for the question about an approved plan."
             )
-
-    def _validate_no_duplicate_commodity_season(self, records: list[dict]) -> None:
-        seen: set[tuple[str, str, str]] = set()
-        for record in records:
-            commodity = str(record.get("commodity") or "").strip()
-            season = str(record.get("season") or record.get("production_season") or "").strip()
-            land_id = str(record.get("land_id") or "").strip()
-            if not commodity:
-                continue
-            key = (commodity, season, land_id)
-            if key in seen:
-                validation_error(
-                    "Duplicate commodity entries for the same season and land are not allowed"
-                )
-            seen.add(key)
 
     async def _validate_date_in_season_enhanced(self, record: dict, field: str, session) -> None:
         value = parse_date(record.get(field))

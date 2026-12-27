@@ -62,7 +62,6 @@ class G2PRegisterDomainServicePlanning(G2PRegisterDomainService):
             validate_season_window(record)
             self._validate_planned_date(record)
         self._validate_cumulative_planned_area(active_records)
-        self._validate_no_duplicate_commodity_season(active_records)
 
     def _validate_planned_area(self, record: dict) -> None:
         planned_area = as_float(record.get("planned_area"))
@@ -102,21 +101,6 @@ class G2PRegisterDomainServicePlanning(G2PRegisterDomainService):
         planned_date = parse_date(record.get("planned_date"))
         if planned_date is not None and planned_date.year > date.today().year + 1:
             validation_error("Planned date must not be more than one season ahead")
-
-    def _validate_no_duplicate_commodity_season(self, records: list[dict]) -> None:
-        seen: set[tuple[str, str, str]] = set()
-        for record in records:
-            commodity = str(record.get("commodity") or "").strip()
-            season = str(record.get("season") or "").strip()
-            land_id = str(record.get("land_id") or "").strip()
-            if not commodity:
-                continue
-            key = (commodity, season, land_id)
-            if key in seen:
-                validation_error(
-                    "Duplicate commodity entries for the same season and land are not allowed"
-                )
-            seen.add(key)
 
     def _validate_date_in_season(self, record: dict, field: str) -> None:
         """Odoo: `_check_season_crop_required` — the date must fall inside the
