@@ -139,8 +139,10 @@ async function farmerLands(req: NextRequest) {
 	const body = await req.json().catch(() => null);
 	// The Farmer Registry's Farmer ID is FR- and 10 digits; the digits alone are enough here.
 	const digits = typeof body?.farmer_id === "string" ? /^(?:FR-)?([0-9]{10})$/i.exec(body.farmer_id.trim())?.[1] : undefined;
-	if (!digits) throw new LookupError("BAD_FARMER_ID");
-	const farmerId = `FR-${digits}`;
+	const fan = typeof body?.fan === "string" ? /^[0-9]{16}$/.test(body.fan) ? body.fan : undefined : undefined;
+	if (body?.farmer_id !== undefined && !digits) throw new LookupError("BAD_FARMER_ID");
+	if (!digits && !fan) throw new LookupError("BAD_FARMER_ID");
+	const farmerId = digits ? `FR-${digits}` : undefined;
 
 	const address = (process.env.FARMER_STAFF_API_URL ?? "").trim().replace(/\/+$/, "");
 	if (!address) throw new LookupError("UNAVAILABLE", "FARMER_STAFF_API_URL is not set");
@@ -151,8 +153,15 @@ async function farmerLands(req: NextRequest) {
 
 	// Finds active farmers only, by a part of their search text: so compare the whole Farmer ID.
 	const search = `${address}/register-data/search_in_a_register`;
-	const farmers = await readAll(search, headers, origin, signal, { register_id: FARMER_REGISTER }, farmerId);
-	const matches = new Set(farmers.filter((row) => row?.functional_record_id === farmerId).map((row) => row.internal_record_id));
+	const searchText = farmerId ?? fan!;
+	const farmers = await readAll(search, headers, origin, signal, { register_id: FARMER_REGISTER }, farmerId ? searchText : fanSearchText(searchText));
+	let matches: Set<string>;
+	if (farmerId) {
+		matches = new Set<string>(farmers.flatMap((row) => row?.functional_record_id === farmerId && typeof row.internal_record_id === "string" ? [row.internal_record_id] : []));
+	} else {
+		if (farmers.length && farmers.every((row) => !Object.hasOwn(row, "foundational_id"))) throw new LookupError("UNAVAILABLE");
+		matches = new Set<string>(farmers.flatMap((row) => typeof row?.foundational_id === "string" && row.foundational_id.replace(/\s+/g, "") === fan && typeof row.internal_record_id === "string" ? [row.internal_record_id] : []));
+	}
 	const [recordId] = matches;
 	if (matches.size !== 1 || !recordId) throw new LookupError("FARMER_NOT_FOUND");
 
@@ -162,6 +171,10 @@ async function farmerLands(req: NextRequest) {
 		section_register_id: LAND_REGISTER,
 	});
 	return rows.filter((row) => row?.record_status === "ACTIVE").map(landOf);
+}
+
+function fanSearchText(fan: string): string {
+	return fan;
 }
 
 export async function POST(req: NextRequest) {

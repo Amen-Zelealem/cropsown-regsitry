@@ -165,7 +165,7 @@ Database columns and stored values remain; no data is dropped or rewritten.
 - Enumeration tab on the crop record, read-only: for each row of each stage and cluster table its land and
   crop, who entered it and when, who approved it and when, and who collected it. An ODK form's sender becomes the surveyor when none was typed and the
   account name is a name (letters only).
-- Staff portal route `POST /api/farmer-registry/lands`: the active lands of a farmer, read from the Farmer Registry with
+- Staff portal route `POST /api/farmer-registry/lands`: the active lands of a farmer, found by Farmer ID or exact FAN and read from the Farmer Registry with
   the user's own sign-in; land fields only, nothing personal. Its address is `FARMER_STAFF_API_URL` in the chart.
 - A production release from `main`: `ci/deploy/oan-chart-prod.json` pins the staging rc UAT ran with ATI's values from
   oan-helm `environments/ati`, and the operator actions `prod-dry-run` and `prod-deploy` on `main` deploy it to ATI
