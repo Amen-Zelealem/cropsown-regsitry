@@ -1,5 +1,5 @@
 // The main branch builds nothing. A merge into main promotes the chart that staging ran from this source tree to a
-// release candidate: the same image digests get the tag <init.yaml version>-rc.<BUILD_NUMBER> in ECR (e.g. 1.0.23-rc.4),
+// release candidate: the same image digests get the tag <init.yaml version>-rc.<BUILD_NUMBER> in ECR,
 // and the chart is packaged again under that version and published to repository/staging/ of oan-helm.
 // See ci/release/promote_rc.py and scripts/ci/promote_chart.py of oan-helm.
 // The build fails if staging never ran this tree: main only gets what staging ran first. Nothing is deployed here:

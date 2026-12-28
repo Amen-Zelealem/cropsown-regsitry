@@ -7,7 +7,7 @@ repository/staging/ whose source commit has exactly the source tree of this chec
 as a tag to every ECR image of it (same digests) and packages the chart again under that version. If staging never ran
 this tree it fails: main only ever gets what staging ran first.
 
-The version is <init.yaml version>-rc.<BUILD_NUMBER> (ci/image_names.py), e.g. 1.0.23-rc.4. publish_chart.py then adds
+The version is <init.yaml version>-rc.<BUILD_NUMBER> (ci/image_names.py). publish_chart.py then adds
 the archive to repository/staging/, which holds the release candidates beside the staging charts.
 
 Needs BUILD_NUMBER, the aws CLI with ECR credentials, git and helm. DRY_RUN=1 tags nothing in ECR. Standard library only:
