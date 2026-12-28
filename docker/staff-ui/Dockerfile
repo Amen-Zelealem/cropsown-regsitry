@@ -26,7 +26,7 @@ COPY import-templates/crop_planning_intake_import_template.csv ./.app/public/imp
 COPY import-templates/crop_cultivation_intake_import_template.csv ./.app/public/import-templates/
 COPY import-templates/crop_sowing_intake_import_template.csv ./.app/public/import-templates/
 COPY import-templates/crop_harvesting_intake_import_template.csv ./.app/public/import-templates/
-RUN npm run build \
+RUN bash ./scripts/build-with-font-retry.sh npm run build \
  && mkdir -p /out \
  && cp -a .app/.next/standalone/. /out/ \
  && cp -a .app/public /out/public \

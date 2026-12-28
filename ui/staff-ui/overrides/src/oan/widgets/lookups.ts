@@ -76,18 +76,22 @@ export function farmerDetails(record: Row): FarmerDetails {
     };
 }
 
-// The other identifier to write: the found farmer's, unless the field already holds it.
+// A lookup can complete an empty sibling field; it never replaces something already entered.
 export function otherId(kind: IdKind, details: FarmerDetails, current: unknown): string | null {
     const otherKind: IdKind = kind === 'farmer_id' ? 'fayda_fan_id' : 'farmer_id';
     const value = details[otherKind];
-    return value && normalizeId(otherKind, current) !== normalizeId(otherKind, value) ? value : null;
+    return value && !text(current) ? value : null;
 }
 
-// The same for an answer that took a while: nothing when the user changed the other field after the
-// request started (before: what it held then). What was typed last stays.
-export function lateOtherId(kind: IdKind, details: FarmerDetails, before: unknown, current: unknown): string | null {
-    const otherKind: IdKind = kind === 'farmer_id' ? 'fayda_fan_id' : 'farmer_id';
-    return normalizeId(otherKind, before) === normalizeId(otherKind, current) ? otherId(kind, details, current) : null;
+// The FAN field should not call a known Crop farmer "not in Crop" after the paired lookup fails.
+export function missingLookupStatus(kind: IdKind, pairComplete: boolean, farmerIdInCrop: boolean, code?: string): 'idle' | 'missing' | 'registryMissing' {
+    if (kind === 'fayda_fan_id' && pairComplete && farmerIdInCrop && code === 'FARMER_NOT_FOUND') return 'idle';
+    return code === 'FARMER_NOT_FOUND' ? 'registryMissing' : 'missing';
+}
+
+// The same for an answer that took a while: a filled field stays as entered while the request ran.
+export function lateOtherId(kind: IdKind, details: FarmerDetails, current: unknown): string | null {
+    return otherId(kind, details, current);
 }
 
 // Farmer ID and FAN are kept a pair from what the form holds, not from what the page remembers,
@@ -95,16 +99,15 @@ export function lateOtherId(kind: IdKind, details: FarmerDetails, before: unknow
 // stood beside the other value. `typed`: the user is in the field; otherwise its value was
 // loaded with the form, or written by the other field's look-up.
 //
-// What a change of this field asks for. empty: the other value is of the farmer before.
-// lookUp: find the farmer. The other value was typed by the user and stays, unless the look-up
-// finds this farmer with a different one.
+// A changed Farmer ID clears its old FAN. A changed FAN clears its Farmer ID only when this page's
+// lookup wrote that ID and the user has not touched it since. A lookup fills only an empty field.
 export function onIdChange(
-    kind: IdKind, last: string | undefined, value: unknown, other: unknown, typed: boolean,
+    kind: IdKind, last: string | undefined, value: unknown, other: unknown, typed: boolean, lookupWroteOther = false,
 ): { empty: boolean; lookUp: boolean } {
     if (!isCompleteId(kind, value)) return { empty: false, lookUp: false };
     const changed = normalizeId(kind, value) !== last;
     const beside = !!text(other);
-    const empty = typed && beside && !!last && changed;
+    const empty = typed && beside && !!last && changed && (kind === 'farmer_id' || lookupWroteOther);
     return { empty, lookUp: empty || !beside || (typed && changed) };
 }
 

@@ -5,7 +5,7 @@ import test from 'node:test';
 
 // The app's build adds the extension; Node does not.
 registerHooks({ resolve: (name, context, next) => next(name === './geoChain' ? `${name}.ts` : name, context) });
-const { landLocation, registerOf, rowsLeft } = await import('../ui/staff-ui/overrides/src/oan/widgets/landLocation.ts');
+const { landLocation, landPlaceSave, landPlaceSteps, registerOf, rowsLeft } = await import('../ui/staff-ui/overrides/src/oan/widgets/landLocation.ts');
 
 const LEVELS = [
   { level_id: 'l1', level_mnemonic: 'REGION', parent_level_id: null },
@@ -42,6 +42,22 @@ test('the place of the land: the chain as an object with names, the coordinates 
   assert.deepEqual(units(place), ['R1', 'Z1', 'W1', 'K1']);
   assert.equal(place.geo_code_hierarchy_json.hierarchy[3].level_value_mnemonic, 'Name K1');
   assert.deepEqual([place.latitude, place.longitude], ['9.5', '38.5']);
+});
+
+test('the land place is omitted from filling and submitted steps, and submitted saves stay plain', async () => {
+  const ordinary = { 'section-id': 'rows' };
+  const place = { 'section-id': 'place', 'oan-from-land': ['rows'] };
+  const sections = [ordinary, place, { 'section-id': 'other' }];
+  assert.deepEqual(landPlaceSteps(sections), [ordinary, sections[2]]);
+
+  let saved = 0;
+  const plain = async () => { saved += 1; };
+  const fromLand = async () => { saved += 100; };
+  await landPlaceSave(true, plain, fromLand)({ section_id: 'rows' });
+  assert.equal(saved, 100);
+  saved = 0;
+  await landPlaceSave(false, plain, fromLand)({ section_id: 'rows' });
+  assert.equal(saved, 1);
 });
 
 test('a land with some levels only gives those, and the levels below are sent empty', async () => {

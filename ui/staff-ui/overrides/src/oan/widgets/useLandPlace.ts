@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SectionChanges } from '@openg2p/registry-widgets';
 import { withCsrfHeaders } from '@/shared/utils/csrf';
-import { landLocation, registerOf, rowsLeft, type Post } from './landLocation';
+import { landLocation, landPlaceSave, landPlaceSteps, registerOf, rowsLeft, type Post } from './landLocation';
 
 type Save = (changes: SectionChanges) => unknown;
 
@@ -22,8 +22,8 @@ const post: Post = (url, body, signal) =>
  */
 export function useLandPlace(sections: any[], loaded: Record<string, any> | undefined, editing: boolean, save: Save) {
     const target = useMemo(
-        () => (editing ? sections.find((section) => Array.isArray(section?.['oan-from-land'])) : undefined), [editing, sections]);
-    const steps = useMemo(() => (target ? sections.filter((section) => section !== target) : sections), [sections, target]);
+        () => sections.find((section) => Array.isArray(section?.['oan-from-land'])), [sections]);
+    const steps = useMemo(() => landPlaceSteps(sections), [sections]);
     const rows = useRef<Record<string, any[]>>({}); // by section: its rows since its first save here
     const saved = useRef<Record<string, any> | undefined>(undefined); // the place since its first save here
     const queue = useRef<Promise<unknown>>(Promise.resolve()); // one row+place save at a time
@@ -69,5 +69,5 @@ export function useLandPlace(sections: any[], loaded: Record<string, any> | unde
         queue.current = run.catch(() => {});
         return run;
     };
-    return { save: saveBoth, steps };
+    return { save: landPlaceSave(editing, save, saveBoth), steps };
 }

@@ -6,7 +6,7 @@ import { requireAuth } from "@/app/api/_lib/requireAuth";
 // The active lands of one farmer, read from the Farmer Registry's staff API with the sign-in of
 // the user. The browser gets the land fields below and nothing else of the farmer.
 // POST {farmer_id: "0000000001"} -> 200 {lands: [...]}, else {code}: 400 BAD_FARMER_ID, 401 SIGN_IN,
-// 403 NO_ACCESS, 404 FARMER_NOT_FOUND, 502 UNAVAILABLE.
+// 403 NO_ACCESS, 404 FARMER_NOT_FOUND, 409 FARMER_MISMATCH, 502 UNAVAILABLE.
 
 // Register ids of the Farmer Registry (its g2p_register_definitions.sql).
 const FARMER_REGISTER = "a1a4d25a-1cd4-4356-abac-985a0b3c6bcd";
@@ -16,7 +16,7 @@ const PAGE_SIZE = 100;
 const MAX_PAGES = 20;
 const TIMEOUT_MS = 15_000; // for all calls of one request together
 
-const STATUS = { BAD_FARMER_ID: 400, SIGN_IN: 401, NO_ACCESS: 403, FARMER_NOT_FOUND: 404, UNAVAILABLE: 502 } as const;
+const STATUS = { BAD_FARMER_ID: 400, SIGN_IN: 401, NO_ACCESS: 403, FARMER_NOT_FOUND: 404, FARMER_MISMATCH: 409, UNAVAILABLE: 502 } as const;
 type Code = keyof typeof STATUS;
 type Row = Record<string, unknown>;
 
@@ -153,11 +153,24 @@ async function farmerLands(req: NextRequest) {
 
 	// Finds active farmers only, by a part of their search text: so compare the whole Farmer ID.
 	const search = `${address}/register-data/search_in_a_register`;
-	const searchText = farmerId ?? fan!;
-	const farmers = await readAll(search, headers, origin, signal, { register_id: FARMER_REGISTER }, farmerId ? searchText : fanSearchText(searchText));
+	const farmers = await readAll(search, headers, origin, signal, { register_id: FARMER_REGISTER }, farmerId ?? fanSearchText(fan!));
 	let matches: Set<string>;
 	if (farmerId) {
 		matches = new Set<string>(farmers.flatMap((row) => row?.functional_record_id === farmerId && typeof row.internal_record_id === "string" ? [row.internal_record_id] : []));
+		let searchFanToo = matches.size === 0;
+		if (matches.size === 1 && fan) {
+			const [record] = farmers.filter((row) => matches.has(String(row.internal_record_id)));
+			const foundFan = typeof record?.foundational_id === "string" ? record.foundational_id.replace(/\s+/g, "") : "";
+			if (foundFan && foundFan !== fan) throw new LookupError("FARMER_MISMATCH");
+			searchFanToo = !foundFan;
+		}
+		if (searchFanToo && fan) {
+			const byFan = await readAll(search, headers, origin, signal, { register_id: FARMER_REGISTER }, fanSearchText(fan));
+			const owners = byFan.filter((row) => typeof row?.foundational_id === "string" && row.foundational_id.replace(/\s+/g, "") === fan);
+			if (owners.length === 1 && typeof owners[0]?.functional_record_id === "string" && owners[0].functional_record_id !== farmerId) {
+				throw new LookupError("FARMER_MISMATCH");
+			}
+		}
 	} else {
 		if (farmers.length && farmers.every((row) => !Object.hasOwn(row, "foundational_id"))) throw new LookupError("UNAVAILABLE");
 		matches = new Set<string>(farmers.flatMap((row) => typeof row?.foundational_id === "string" && row.foundational_id.replace(/\s+/g, "") === fan && typeof row.internal_record_id === "string" ? [row.internal_record_id] : []));

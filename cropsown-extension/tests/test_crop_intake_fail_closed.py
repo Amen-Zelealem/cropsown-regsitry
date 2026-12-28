@@ -397,6 +397,116 @@ def test_submit_goes_through_when_the_farmer_registry_is_too_slow_to_answer():
     ask.assert_awaited_once_with(GOOD)
 
 
+def _real_gate_service(crop_row):
+    svc = object.__new__(intake.CropIntakeService)
+    svc._get_submission_or_error = AsyncMock(return_value=SimpleNamespace(register_id="r", form_id="f"))
+    svc._get_register_definition = AsyncMock(return_value=SimpleNamespace(register_mnemonic="CropSown"))
+    svc._get_form_sections = AsyncMock(return_value=[SimpleNamespace(section_mnemonic="cs_intake_season")])
+    svc.ensure_form_complete = AsyncMock()
+    rows = Rows([crop_row])
+    result = SimpleNamespace(first=lambda: None, scalars=lambda: rows)
+    session = SimpleNamespace(execute=AsyncMock(return_value=result), flush=AsyncMock())
+    return svc, session
+
+
+@pytest.mark.parametrize("answers", [
+    [{"farmer_id": "FR-0000000002", "fan": FAN}],
+    [intake.FarmerReferenceError("FARMER_REFERENCE_NOT_FOUND"),
+     {"farmer_id": GOOD, "fan": "9999999999999999"}],
+], ids=["fan on another farmer", "farmer has another fan"])
+def test_submit_and_approval_with_real_farmer_gate_refuse_wrong_pair(answers):
+    with patch.object(intake, "local_farmer", AsyncMock(return_value=(None, "ACTIVE"))), \
+            patch.object(intake, "fetching_enabled", return_value=True), \
+            patch.object(intake, "request_farmer", AsyncMock()) as ask, \
+            patch.object(SEARCH, "search", Mock(side_effect=list(answers))):
+        svc, session = _real_gate_service(row(fayda_fan_id=FAN))
+        with pytest.raises(G2PRegistryException) as caught:
+            submit(svc, session)
+        assert f"does not belong to farmer {GOOD}" in caught.value.message
+        assert FAN not in caught.value.message and "FR-0000000002" not in caught.value.message
+        assert "9999999999999999" not in caught.value.message
+        ask.assert_not_awaited()
+    with patch.object(intake, "local_farmer", AsyncMock(return_value=(None, "ACTIVE"))), \
+            patch.object(intake, "fetching_enabled", return_value=True), \
+            patch.object(SEARCH, "search", Mock(side_effect=list(answers))):
+        svc, session = _real_gate_service(row(fayda_fan_id=FAN))
+        with pytest.raises(G2PRegistryException) as caught:
+            approve(svc, session)
+        assert f"does not belong to farmer {GOOD}" in caught.value.message
+
+
+def test_submit_lets_unreachable_registry_through_and_approval_holds_with_real_farmer_gate():
+    unavailable = intake.FarmerReferenceError("FARMER_REFERENCE_LOOKUP_UNAVAILABLE")
+    with patch.object(intake, "local_farmer", AsyncMock(return_value=(None, "ACTIVE"))), \
+            patch.object(intake, "fetching_enabled", return_value=True), \
+            patch.object(intake, "request_farmer", AsyncMock()) as ask, \
+            patch.object(SEARCH, "search", Mock(side_effect=unavailable)):
+        svc, session = _real_gate_service(row(fayda_fan_id=FAN))
+        result, platform = submit(svc, session)
+        assert result == "finalised"
+        platform.assert_awaited_once()
+        ask.assert_not_awaited()
+    with patch.object(intake, "local_farmer", AsyncMock(return_value=(None, "ACTIVE"))), \
+            patch.object(intake, "fetching_enabled", return_value=True), \
+            patch.object(SEARCH, "search", Mock(side_effect=unavailable)):
+        svc, session = _real_gate_service(row(fayda_fan_id=FAN))
+        held = run(svc.approval_hold("s", session))
+        assert held and "could not be reached" in held and FAN not in held
+
+
+def test_approval_goes_through_when_registry_becomes_unreachable_after_click():
+    unavailable = intake.FarmerReferenceError("FARMER_REFERENCE_LOOKUP_UNAVAILABLE")
+    with patch.object(intake, "local_farmer", AsyncMock(return_value=(None, "ACTIVE"))), \
+            patch.object(intake, "fetching_enabled", return_value=True), \
+            patch.object(SEARCH, "search", Mock(side_effect=[
+                {"farmer_id": GOOD, "fan": FAN},
+                unavailable,
+            ])):
+        svc, session = _real_gate_service(row(fayda_fan_id=FAN))
+        assert run(svc.approval_hold("s", session)) is None
+        result, platform = approve(svc, session)
+        assert result == "approved"
+        platform.assert_awaited_once()
+
+
+def test_approval_refuses_wrong_pair_at_second_check_even_after_click_passed():
+    with patch.object(intake, "local_farmer", AsyncMock(return_value=(None, "ACTIVE"))), \
+            patch.object(intake, "fetching_enabled", return_value=True), \
+            patch.object(SEARCH, "search", Mock(side_effect=[
+                {"farmer_id": GOOD, "fan": FAN},
+                {"farmer_id": "FR-0000000002", "fan": FAN},
+            ])):
+        svc, session = _real_gate_service(row(fayda_fan_id=FAN))
+        assert run(svc.approval_hold("s", session)) is None
+        with pytest.raises(G2PRegistryException) as caught:
+            approve(svc, session)
+        assert f"does not belong to farmer {GOOD}" in caught.value.message
+        assert FAN not in caught.value.message and "FR-0000000002" not in caught.value.message
+
+
+def test_approval_hold_holds_when_registry_is_unreachable_at_click():
+    unavailable = intake.FarmerReferenceError("FARMER_REFERENCE_LOOKUP_UNAVAILABLE")
+    with patch.object(intake, "local_farmer", AsyncMock(return_value=(None, "ACTIVE"))), \
+            patch.object(intake, "fetching_enabled", return_value=True), \
+            patch.object(SEARCH, "search", Mock(side_effect=unavailable)):
+        svc, session = _real_gate_service(row(fayda_fan_id=FAN))
+        held = run(svc.approval_hold("s", session))
+        assert held and "could not be reached" in held and FAN not in held
+
+
+def test_approval_still_holds_farmer_not_in_crop_at_second_check():
+    with patch.object(intake, "local_farmer", AsyncMock(return_value=None)), \
+            patch.object(intake, "fetching_enabled", return_value=True), \
+            patch.object(intake, "request_farmer", AsyncMock()) as ask, \
+            patch.object(SEARCH, "search", Mock()) as search:
+        svc, session = _real_gate_service(row(fayda_fan_id=FAN))
+        with pytest.raises(G2PRegistryException) as caught:
+            approve(svc, session)
+        assert f"The farmer {GOOD} is being added from the Farmer Registry" in caught.value.message
+        ask.assert_not_awaited()
+        search.assert_not_called()
+
+
 def test_submit_of_an_unknown_farmer_asks_for_it_once_and_goes_through():
     svc, session = service([row()])
     ask = AsyncMock(return_value=True)

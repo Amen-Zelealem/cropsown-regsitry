@@ -15,6 +15,7 @@ const {
   isCompleteId,
   lastId,
   lateOtherId,
+  missingLookupStatus,
   onIdChange,
   isYes,
   normalizeId,
@@ -100,7 +101,7 @@ test('the found farmer fills the empty identifier and shows name, gender and pla
   });
   assert.equal(otherId('farmer_id', details, ''), '9000000000000001');
   assert.equal(otherId('fayda_fan_id', details, null), 'FR-9000000001');
-  assert.equal(otherId('farmer_id', details, '9999999999999999'), '9000000000000001');
+  assert.equal(otherId('farmer_id', details, '9999999999999999'), null, 'a filled field is never overwritten');
   assert.equal(otherId('farmer_id', details, '9000 0000 0000 0001'), null);
   assert.equal(farmerDetails({ first_name: 'Dawit', last_name: 'Gebre' }).name, 'Dawit Gebre');
 });
@@ -271,8 +272,13 @@ function openForm(held = { farmer_id: '', fayda_fan_id: '' }, { fails = false } 
   const note = (kind, typed) => { last[kind] = lastId(kind, last[kind], saved[kind], saved[beside(kind)], typed); };
   async function changed(kind, typed) {
     const other = beside(kind);
-    const step = onIdChange(kind, last[kind], saved[kind], saved[other], typed);
-    if (step.empty) saved[other] = '';
+    const canClearFarmerId = kind === 'fayda_fan_id' && form.lookupWroteFarmerId === String(saved.farmer_id ?? '').replace(/\s+/g, '').toUpperCase();
+    if (kind === 'farmer_id' && typed) form.lookupWroteFarmerId = undefined;
+    const step = onIdChange(kind, last[kind], saved[kind], saved[other], typed, canClearFarmerId);
+    if (step.empty) {
+      saved[other] = '';
+      if (kind === 'fayda_fan_id') form.lookupWroteFarmerId = undefined;
+    }
     note(kind, typed);
     note(other, false);
     form.whileLooking = { ...saved };
@@ -281,6 +287,7 @@ function openForm(held = { farmer_id: '', fayda_fan_id: '' }, { fails = false } 
     const fill = record && otherId(kind, farmerDetails(record), saved[other]);
     if (fill) {
       saved[other] = fill;
+      if (other === 'farmer_id') form.lookupWroteFarmerId = fill.replace(/\s+/g, '').toUpperCase();
       note(kind, typed);
       await changed(other, false);
     }
@@ -311,7 +318,8 @@ for (const [name, open] of Object.entries(OPENED)) {
         assert.deepEqual(form.saved, pairOf(abebe), outcome);
         form.fails = outcome === 'failed look-up';
         await form.type(kind, value);
-        assert.deepEqual(form.saved, { [kind]: value, [other]: expected }, outcome);
+        const actual = kind === 'fayda_fan_id' ? { farmer_id: ID.farmer_id, fayda_fan_id: value } : { [kind]: value, [other]: expected };
+        assert.deepEqual(form.saved, actual, outcome);
       }
     });
   }
@@ -350,29 +358,48 @@ test('hand-typed for one farmer, then both typed for another: the new pair stays
   assert.deepEqual(form.saved, { farmer_id: 'FR-9000000008', fayda_fan_id: '9000000000000008' });
 });
 
-test('a hand-typed identifier gives way when the look-up finds the farmer with another one', async () => {
+test('a hand-typed identifier is kept when a look-up finds a different farmer', async () => {
   const form = openForm();
   await form.type('fayda_fan_id', NOBODY.fayda_fan_id);
   await form.type('farmer_id', ID.farmer_id);
-  assert.deepEqual(form.saved, pairOf(abebe));
+  assert.deepEqual(form.saved, { farmer_id: ID.farmer_id, fayda_fan_id: NOBODY.fayda_fan_id });
 });
 
 test('a second identifier typed while the first look-up runs is not overwritten by the late answer', () => {
   const details = farmerDetails(abebe);
-  assert.equal(lateOtherId('farmer_id', details, '', ''), ID.fayda_fan_id, 'nothing typed meanwhile');
-  assert.equal(lateOtherId('farmer_id', details, '', TO.fayda_fan_id), null, 'another FAN typed');
-  assert.equal(lateOtherId('farmer_id', details, '', '9000'), null, 'still typing it');
-  assert.equal(lateOtherId('fayda_fan_id', details, '', TO.farmer_id), null, 'the other way round');
-  assert.equal(lateOtherId('farmer_id', details, TO.fayda_fan_id, TO.fayda_fan_id), ID.fayda_fan_id, 'there before the look-up: replaced');
+  assert.equal(lateOtherId('farmer_id', details, ''), ID.fayda_fan_id, 'empty field');
+  assert.equal(lateOtherId('farmer_id', details, TO.fayda_fan_id), null, 'another FAN typed');
+  assert.equal(lateOtherId('fayda_fan_id', details, TO.farmer_id), null, 'the other way round');
   const widget = read('ui/staff-ui/overrides/src/oan/widgets/OanTextWidget.tsx');
-  assert.match(widget, /const before = shownValue\(now\(\), path, mark\.other\);\s*const timer/);
-  assert.match(widget, /lateOtherId\(mark\.kind, details, before, shownValue\(now\(\)/);
+  assert.match(widget, /lateOtherId\(mark\.kind, details, shownValue\(now\(\)/);
 });
 
-test('the widget decides from the values, with no memory in the browser', () => {
+test('a lookup-written Farmer ID is replaced after a FAN change; a draft Farmer ID is kept', async () => {
+  const found = openForm();
+  await found.type('fayda_fan_id', ID.fayda_fan_id);
+  assert.equal(found.saved.farmer_id, ID.farmer_id);
+  await found.type('fayda_fan_id', TO.fayda_fan_id);
+  assert.deepEqual(found.saved, pairOf(almaz));
+
+  const draft = await OPENED['reopened draft']();
+  await draft.type('fayda_fan_id', TO.fayda_fan_id);
+  assert.deepEqual(draft.saved, { farmer_id: ID.farmer_id, fayda_fan_id: TO.fayda_fan_id });
+});
+
+test('a typed Farmer ID is kept in either typing order when the other farmer is found', async () => {
+  for (const first of FIELDS) {
+    const form = openForm();
+    await form.type(first, first === 'farmer_id' ? ID.farmer_id : TO.fayda_fan_id);
+    await form.type(beside(first), first === 'farmer_id' ? TO.fayda_fan_id : ID.farmer_id);
+    assert.equal(form.saved.farmer_id, ID.farmer_id, `${first} first`);
+    assert.equal(form.saved.fayda_fan_id, first === 'farmer_id' ? TO.fayda_fan_id : ID.fayda_fan_id, `${first} first`);
+  }
+});
+
+test('the widget keeps lookup provenance only for its mounted page', () => {
   const widget = read('ui/staff-ui/overrides/src/oan/widgets/OanTextWidget.tsx');
   assert.doesNotMatch(widget, /sessionStorage|location\.pathname/);
-  assert.match(widget, /onIdChange\(mark\.kind, last\.current, value,[\s\S]*?if \(step\.empty\) writeOther\(''\)/);
+  assert.match(widget, /onIdChange\(mark\.kind, last\.current, value,[\s\S]*?if \(step\.empty\) \{/);
   assert.match(widget, /last\.current = lastId\(mark\.kind, last\.current/);
 });
 
@@ -381,4 +408,12 @@ test("a plan's area is shown and filled without the digits the database adds", (
   assert.equal(planLabel(plan), 'Land LAND-1 · 10.13 hectares');
   assert.equal(planLabel({ land_id: 'LAND-1', planned_area: '0.125' }), 'Land LAND-1 · 0.125 hectares');
   assert.deepEqual(planCells(plan, '', ['planned_area']), { planned_area: '10.13' });
+});
+
+
+test('a known Crop Farmer ID does not show the not-in-Crop note for a missing FAN', () => {
+  assert.equal(missingLookupStatus('fayda_fan_id', true, true, 'FARMER_NOT_FOUND'), 'idle');
+  assert.equal(missingLookupStatus('fayda_fan_id', true, true, 'UNAVAILABLE'), 'missing', 'unavailable keeps the existing note');
+  assert.equal(missingLookupStatus('fayda_fan_id', false, true, 'FARMER_NOT_FOUND'), 'registryMissing');
+  assert.equal(missingLookupStatus('farmer_id', true, true, 'FARMER_NOT_FOUND'), 'registryMissing');
 });

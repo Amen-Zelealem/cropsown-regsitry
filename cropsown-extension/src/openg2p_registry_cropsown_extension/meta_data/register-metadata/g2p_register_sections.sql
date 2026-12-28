@@ -167,6 +167,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget": "date",
          "oan-fill": "earlier",
          "column-key": "start_gc",
+         "column-group": "Start date",
          "widget-type": "input",
          "widget-label": "Start date",
          "widget-readonly": false,
@@ -175,15 +176,38 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_start_gc_min"}
         },
         {
+         "widget": "oan-ethiopian-twin",
+         "column-key": "start_gc_ec",
+         "widget-gregorian-field": "start_gc",
+         "widget-type": "input",
+         "widget-label": "start_gc_ec",
+         "widget-readonly": true,
+         "widget-data-path": "start_gc_ec",
+         "column-group": "Start date",
+         "column-visible-in-table": false
+        },
+        {
          "widget": "date",
          "oan-fill": "earlier",
          "column-key": "end_gc",
+         "column-group": "End date",
          "widget-type": "input",
          "widget-label": "End date",
          "widget-readonly": false,
          "widget-data-path": "end_gc",
          "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_end_gc_min"}
+        },
+        {
+         "widget": "oan-ethiopian-twin",
+         "column-key": "end_gc_ec",
+         "widget-gregorian-field": "end_gc",
+         "widget-type": "input",
+         "widget-label": "end_gc_ec",
+         "widget-readonly": true,
+         "widget-data-path": "end_gc_ec",
+         "column-group": "End date",
+         "column-visible-in-table": false
         },
         {
          "widget": "date",
@@ -929,6 +953,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget": "date",
          "oan-fill": "earlier",
          "column-key": "start_gc",
+         "column-group": "Start date",
          "widget-type": "input",
          "widget-label": "Start date",
          "widget-readonly": false,
@@ -937,15 +962,38 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_start_gc_min"}
         },
         {
+         "widget": "oan-ethiopian-twin",
+         "column-key": "start_gc_ec",
+         "widget-gregorian-field": "start_gc",
+         "widget-type": "input",
+         "widget-label": "start_gc_ec",
+         "widget-readonly": true,
+         "widget-data-path": "start_gc_ec",
+         "column-group": "Start date",
+         "column-visible-in-table": false
+        },
+        {
          "widget": "date",
          "oan-fill": "earlier",
          "column-key": "end_gc",
+         "column-group": "End date",
          "widget-type": "input",
          "widget-label": "End date",
          "widget-readonly": false,
          "widget-data-path": "end_gc",
          "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_end_gc_min"}
+        },
+        {
+         "widget": "oan-ethiopian-twin",
+         "column-key": "end_gc_ec",
+         "widget-gregorian-field": "end_gc",
+         "widget-type": "input",
+         "widget-label": "end_gc_ec",
+         "widget-readonly": true,
+         "widget-data-path": "end_gc_ec",
+         "column-group": "End date",
+         "column-visible-in-table": false
         },
         {
          "widget": "date",
@@ -1596,7 +1644,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "oan-fill": "earlier",
          "column-key": "start_gc",
          "widget-type": "input",
-         "column-group": "Season details",
+         "column-group": "Start date",
          "widget-label": "Start date",
          "widget-readonly": false,
          "widget-data-path": "start_gc",
@@ -1604,16 +1652,38 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_start_gc_min"}
         },
         {
+         "widget": "oan-ethiopian-twin",
+         "column-key": "start_gc_ec",
+         "widget-gregorian-field": "start_gc",
+         "widget-type": "input",
+         "widget-label": "start_gc_ec",
+         "widget-readonly": true,
+         "widget-data-path": "start_gc_ec",
+         "column-group": "Start date",
+         "column-visible-in-table": false
+        },
+        {
          "widget": "date",
          "oan-fill": "earlier",
          "column-key": "end_gc",
          "widget-type": "input",
-         "column-group": "Season details",
+         "column-group": "End date",
          "widget-label": "End date",
          "widget-readonly": false,
          "widget-data-path": "end_gc",
          "widget-data-format": {"calendar": "gregory"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_end_gc_min"}
+        },
+        {
+         "widget": "oan-ethiopian-twin",
+         "column-key": "end_gc_ec",
+         "widget-gregorian-field": "end_gc",
+         "widget-type": "input",
+         "widget-label": "end_gc_ec",
+         "widget-readonly": true,
+         "widget-data-path": "end_gc_ec",
+         "column-group": "End date",
+         "column-visible-in-table": false
         },
         {
          "widget": "select",
@@ -3788,7 +3858,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "oan-fill": "earlier",
          "column-key": "start_gc",
          "widget-type": "input",
-         "column-group": "Season details",
+         "column-group": "Start date",
          "widget-label": "Start date",
          "widget-readonly": false,
          "widget-data-path": "start_gc",
@@ -3796,16 +3866,38 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_start_gc_min"}
         },
         {
+         "widget": "oan-ethiopian-twin",
+         "column-key": "start_gc_ec",
+         "widget-gregorian-field": "start_gc",
+         "widget-type": "input",
+         "widget-label": "start_gc_ec",
+         "widget-readonly": true,
+         "widget-data-path": "start_gc_ec",
+         "column-group": "Start date",
+         "column-visible-in-table": false
+        },
+        {
          "widget": "date",
          "oan-fill": "earlier",
          "column-key": "end_gc",
          "widget-type": "input",
-         "column-group": "Season details",
+         "column-group": "End date",
          "widget-label": "End date",
          "widget-readonly": false,
          "widget-data-path": "end_gc",
          "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_end_gc_min"}
+        },
+        {
+         "widget": "oan-ethiopian-twin",
+         "column-key": "end_gc_ec",
+         "widget-gregorian-field": "end_gc",
+         "widget-type": "input",
+         "widget-label": "end_gc_ec",
+         "widget-readonly": true,
+         "widget-data-path": "end_gc_ec",
+         "column-group": "End date",
+         "column-visible-in-table": false
         },
         {
          "widget": "select",
@@ -5674,6 +5766,15 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-data-path": "fa120001-0000-4000-8000-000000000001.registration_date",
        "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
        "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_registration_date_min"}
+      },
+      {
+       "widget": "oan-ethiopian-twin",
+       "widget-id": "registration_date_ec",
+       "widget-gregorian-field": "fa120001-0000-4000-8000-000000000001.registration_date",
+       "widget-type": "input",
+       "widget-label": "registration_date_ec",
+       "widget-readonly": true,
+       "widget-data-path": "fa120001-0000-4000-8000-000000000001.registration_date_ec"
       },
       {
        "widget": "display",

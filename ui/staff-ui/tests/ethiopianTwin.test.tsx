@@ -126,7 +126,8 @@ function mountTwin(config: Record<string, any>, initial: object = {}) {
     store.dispatch(setValues(initial as never));
     const provider = createElement(WidgetProvider as never, { store }, createElement(EthiopianTwinWidget as never, { config }));
     render(createElement(Provider as never, { store }, provider));
-    return { values: () => store.getState().widget.values as any };
+    const set = (values: object) => act(() => store.dispatch(setValues(values as never)));
+    return { set, values: () => store.getState().widget.values as any };
 }
 
 afterEach(cleanup);
@@ -290,6 +291,25 @@ it('keeps a display-only twin out of form state', () => {
     expect(document.body.textContent).toContain('2016-01-02');
 });
 
+it.each(['start_gc', 'end_gc'])('a display-only %s twin follows season and crop-year fills and a reopened row', (field) => {
+    const row = 'cs_planning_details_table-dlg-4-';
+    const config = {
+        widget: 'oan-ethiopian-twin',
+        'widget-id': `${row}${field}_ec`,
+        'column-key': `${field}_ec`,
+        'widget-gregorian-field': field,
+        'widget-readonly': true,
+    };
+    const { set, values } = mountTwin(config, { [`${row}${field}`]: '2023-09-12' });
+    expect(document.body.textContent).toContain('2016-01-01');
+    set({ [`${row}${field}`]: '2023-09-13' });
+    expect(document.body.textContent).toContain('2016-01-02');
+    expect(values()).not.toHaveProperty(`${row}${field}_ec`);
+    const reopened = mountTwin(config, { [`${row}${field}`]: '2023-09-13' });
+    expect(document.body.textContent).toContain('2016-01-02');
+    expect(reopened.values()).not.toHaveProperty(`${row}${field}_ec`);
+});
+
 it('does not retain the table dialog null placeholder for a missing saved twin', () => {
     const config = {
         widget: 'oan-ethiopian-twin',
@@ -400,8 +420,10 @@ it.each(['loaded before render', 'loaded after first render'])('SectionRenderer 
 it('real Farmer date input saves date of birth and Ethiopian twin from the seeded section', async () => {
     const rendered = renderSeededSection(SEEDED_FARMER);
     fireEvent.click(screen.getByRole('button', { name: /edit/i }));
-    await waitFor(() => expect(document.body.querySelector('input[type="date"]')).not.toBeNull());
-    const input = document.body.querySelector('input[type="date"]') as HTMLInputElement;
+    // The edit window, with Save, is drawn one frame after the click on Edit.
+    const editWindow = `[data-section-id="${SEEDED_FARMER.sectionId}-edit"]`;
+    await waitFor(() => expect(document.querySelector(`${editWindow} input[type="date"]`)).not.toBeNull());
+    const input = document.querySelector(`${editWindow} input[type="date"]`) as HTMLInputElement;
     fireEvent.change(input, { target: { value: '2023-09-12' } });
     await waitFor(() => expect(rendered.store.getState().widget.values[SEEDED_FARMER.sectionRegisterId]?.birth_date_ec).toBe('2016-01-01'));
     fireEvent.click(screen.getByRole('button', { name: /save/i }));

@@ -209,3 +209,9 @@ export async function landLocation(rows: Row[], saved: Row | undefined, post: Po
         stop.abort();
     }
 }
+export const landPlaceSteps = (sections: any[]) => {
+    const target = sections.find((section) => Array.isArray(section?.['oan-from-land']));
+    return target ? sections.filter((section) => section !== target) : sections;
+};
+
+export const landPlaceSave = <T>(editing: boolean, save: T, saveBoth: T): T => editing ? saveBoth : save;

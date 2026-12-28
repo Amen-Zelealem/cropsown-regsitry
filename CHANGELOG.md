@@ -6,10 +6,15 @@ the git log and the pull requests.
 
 ## [Unreleased]
 
+- Ethiopian calendar dates now appear beside season start and end dates in Planning, Cultivation, Cluster and Cultivation Cluster rows; Farmer registration dates also have a display-only Ethiopian twin.
+- The Crop sown list and its cards show the farmer name first, then Farmer ID and the place; the FAN stands behind Kebele and is no longer among the six columns shown.
 - Equal crop rows are allowed, and cross-stage date checks use the earliest available date.
 
 ### Fixed
 
+- Crop Submit and approval refuse a Farmer ID paired with another farmer's FAN, including when the local farmer has no FAN.
+- Crop location stays out of Planning intake steps after submission; submitted pages keep the saved place without saving it again.
+- Image builds retry staff portal `next/font` failures and iFarm place-list command failures, regardless of the error text.
 - A crop record now gets its place (or keeps the kebele name when no single match exists) when a picked land has only a kebele name or a kebele name under a woreda instead of a code. Row saves wait in order so a slow look-up cannot overwrite a newer place.
 
 ### Removed

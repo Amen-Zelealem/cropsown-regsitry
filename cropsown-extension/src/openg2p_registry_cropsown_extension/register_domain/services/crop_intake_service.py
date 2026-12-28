@@ -129,7 +129,9 @@ async def farmer_gate(session, farmer_id: str, fan: str | None = None, *, ask: b
     A Farmer this registry does not hold is asked for from the Farmer Registry when that is switched on, and
     refused outright when it is not (nothing else can vouch for it). An inactive Farmer is refused without
     asking the Farmer Registry again. A FAN that differs from the Farmer's own is refused, so a record
-    cannot be linked to a Farmer by an ID that belongs to someone else."""
+    cannot be linked to a Farmer by an ID that belongs to someone else. Without a FAN here to compare, the FAN
+    entered is refused when another active Farmer here has it, or when the Farmer Registry has it under another
+    Farmer or another one for this Farmer. Without an answer from there approval waits and Submit goes on."""
     local = await local_farmer(session, farmer_id)
     if local is None:
         if not fetching_enabled():
@@ -144,8 +146,21 @@ async def farmer_gate(session, farmer_id: str, fan: str | None = None, *, ask: b
         return f"The farmer {farmer_id} is being added from the Farmer Registry. Approve again in a minute"
     if local[1] != ACTIVE_STATUS:
         return explain("FARMER_REFERENCE_SOURCE_INACTIVE", {"farmer_id": farmer_id})
-    if _digits(fan) and _digits(local[0]) and _digits(fan) != _digits(local[0]):
-        return f"The FAN entered does not belong to farmer {farmer_id}"
+    own, fan = _digits(local[0]), _digits(fan)
+    refused = f"The FAN entered does not belong to farmer {farmer_id}"
+    if own or not fan:
+        return refused if fan and fan != own else None
+    from ..models import G2PRegisterFarmer as F
+    if (await session.execute(select(F.functional_record_id).where(F.fayda_fan_id == fan,
+            F.record_status == ACTIVE_STATUS, F.functional_record_id != farmer_id).limit(1))).first():
+        return refused
+    for ids in ((None, fan), (farmer_id, None)) if fetching_enabled() else ():
+        try:
+            found = await asyncio.to_thread(G2PFarmerRegistryEnricherService().search, *ids)
+            return refused if found["farmer_id"] != farmer_id or _digits(found.get("fan")) not in ("", fan) else None
+        except FarmerReferenceError as error:  # anything but "no such active farmer": no answer to rely on
+            if str(error).removeprefix("FARMER_REFERENCE_") not in ("NOT_FOUND", "SOURCE_INACTIVE", "SOURCE_NOT_APPROVED"):
+                return explain(str(error), {"farmer_id": farmer_id}, error.detail) if ask else None
     return None
 
 
@@ -224,7 +239,7 @@ class CropIntakeService(RequiredFieldsMixin, DirectApprovalClosed, G2PIntakeForm
             result.is_valid = not result.issues
         return result
 
-    async def approval_hold(self, submission_id, session):
+    async def approval_hold(self, submission_id, session, ask=True):
         """Why this intake cannot be approved yet, or None. A Farmer that is still not here is asked for again."""
         try:
             row, _ = await self._crop_root(submission_id, session)
@@ -232,7 +247,7 @@ class CropIntakeService(RequiredFieldsMixin, DirectApprovalClosed, G2PIntakeForm
             return ROW_REQUIRED
         if row is None:
             return None
-        return await farmer_gate(session, row.farmer_id, row.fayda_fan_id)
+        return await farmer_gate(session, row.farmer_id, row.fayda_fan_id, ask=ask)
 
     @staticmethod
     async def _fill_farmer_name(row, session):
@@ -248,7 +263,7 @@ class CropIntakeService(RequiredFieldsMixin, DirectApprovalClosed, G2PIntakeForm
 
     async def approve_submission_with_session(self, submission_id, session, approved_by=None):
         # The workflow engine's decision; the decision call is refused earlier (awe_proxy.py).
-        held = await self.approval_hold(submission_id, session)
+        held = await self.approval_hold(submission_id, session, ask=False)
         if held:
             _refuse(held)
         row, _ = await self._crop_root(submission_id, session)

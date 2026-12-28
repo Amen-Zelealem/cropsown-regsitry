@@ -33,6 +33,15 @@ while :; do
   verdict=$(python3 -c '
 import json, sys
 runs = json.load(open(sys.argv[1], encoding="utf-8")).get("check_runs", [])
+# One verdict per check: its newest run. Every workflow run is a check suite of its own, so a commit keeps the runs of
+# each push, pull_request and dispatch; an earlier failure (e.g. before a waiver label) must not outvote a newer rerun.
+latest = {}
+for r in runs:
+    key = (r.get("app", {}).get("slug"), r.get("name"))
+    stamp = (r.get("started_at") or "", r.get("id") or 0)
+    if key not in latest or stamp >= latest[key][0]:
+        latest[key] = (stamp, r)
+runs = [r for _, r in latest.values()]
 statuses = json.load(open(sys.argv[2], encoding="utf-8")).get("statuses", [])
 ok = {"success", "neutral", "skipped"}
 failed = [r["name"] + "=" + str(r.get("conclusion")) for r in runs
