@@ -420,8 +420,10 @@ it.each(['loaded before render', 'loaded after first render'])('SectionRenderer 
 it('real Farmer date input saves date of birth and Ethiopian twin from the seeded section', async () => {
     const rendered = renderSeededSection(SEEDED_FARMER);
     fireEvent.click(screen.getByRole('button', { name: /edit/i }));
-    await waitFor(() => expect(document.body.querySelector('input[type="date"]')).not.toBeNull());
-    const input = document.body.querySelector('input[type="date"]') as HTMLInputElement;
+    // The edit window, with Save, is drawn one frame after the click on Edit.
+    const editWindow = `[data-section-id="${SEEDED_FARMER.sectionId}-edit"]`;
+    await waitFor(() => expect(document.querySelector(`${editWindow} input[type="date"]`)).not.toBeNull());
+    const input = document.querySelector(`${editWindow} input[type="date"]`) as HTMLInputElement;
     fireEvent.change(input, { target: { value: '2023-09-12' } });
     await waitFor(() => expect(rendered.store.getState().widget.values[SEEDED_FARMER.sectionRegisterId]?.birth_date_ec).toBe('2016-01-01'));
     fireEvent.click(screen.getByRole('button', { name: /save/i }));
