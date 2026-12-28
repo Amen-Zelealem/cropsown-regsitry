@@ -9,6 +9,7 @@ const sections = readFileSync(
   'utf8',
 );
 const select = readFileSync(new URL('ui/staff-ui/overrides/src/oan/widgets/CascadingSelectWidget.tsx', root), 'utf8');
+const twin = readFileSync(new URL('ui/staff-ui/overrides/src/oan/widgets/EthiopianTwinWidget.tsx', root), 'utf8');
 
 const season = {
   'widget-id': 'cs_planning_details_table-dlg-2-season',
@@ -100,6 +101,18 @@ test('every Season column that sits with Start and End dates fills them, and the
     assert.equal(columns.length, 4);
     assert.ok(columns.every((column) => column.includes('false')), key);
   }
+});
+
+test('all four season tables place display-only Ethiopian twins after both filled dates', () => {
+  for (const field of ['start_gc', 'end_gc']) {
+    const twins = [...sections.matchAll(new RegExp(
+      `"widget": "oan-ethiopian-twin",\\s*"column-key": "${field}_ec",\\s*"widget-gregorian-field": "${field}",\\s*"widget-type": "input",\\s*"widget-label": "${field === 'start_gc' ? 'start_gc_ec' : 'end_gc_ec'}",\\s*"widget-readonly": true,\\s*"widget-data-path": "${field}_ec",\\s*"column-group": "${field === 'start_gc' ? 'Start date' : 'End date'}",\\s*"column-visible-in-table": false`,
+      'g'))];
+    assert.equal(twins.length, 4, field);
+    assert.doesNotMatch(twins[0][0], /widget-twin-save/);
+  }
+  assert.match(twin, /const date = path\s*\? getValueByPath\(values, source\)\s*: values\[widgetId\.slice/);
+  assert.match(twin, /formatInCalendar\(String\(date\), 'ethiopic'\)/);
 });
 
 test('the select override runs the season fill', () => {

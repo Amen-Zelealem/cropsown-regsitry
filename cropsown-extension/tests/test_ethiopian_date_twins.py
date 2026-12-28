@@ -6,6 +6,8 @@ from seed_rows import sections, translations, widgets
 
 
 FIELDS = {
+    "start_gc": "start_gc_ec",
+    "end_gc": "end_gc_ec",
     "planned_date": "planned_date_ec",
     "actual_cultivation_date": "actual_cultivation_date_ec",
     "sowing_date": "sowing_date_ec",
@@ -13,6 +15,7 @@ FIELDS = {
     "cluster_harvest_date": "cluster_harvest_date_ec",
     "observation_date": "observation_date_ec",
     "establishing_date": "establishing_date_ec",
+    "registration_date": "registration_date_ec",
     "date_of_birth": "Date of birth (Ethiopian calendar)",
 }
 

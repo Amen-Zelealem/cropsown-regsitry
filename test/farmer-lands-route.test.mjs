@@ -129,6 +129,41 @@ test('the farmer is searched in the Farmer register, then the lands of that reco
   assert.deepEqual(calls[1].body.request_payload, { subject_register_id: FARMER_REGISTER, subject_record_id: 'farmer-1', section_register_id: LAND_REGISTER });
 });
 
+test('a matching Farmer ID and FAN returns lands and neither answer nor log contains the FAN', async () => {
+  farmerRegistry();
+  const result = await ask({ farmer_id: '0000000001', fan: '9000000000000001' });
+  assert.equal(result.status, 200);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].body.pagination_request.search_text, 'FR-0000000001');
+  assert.doesNotMatch(JSON.stringify(result) + logged.join(' '), /9000000000000001/);
+});
+
+test('a different FAN returns only FARMER_MISMATCH and does not read lands', async () => {
+  farmerRegistry();
+  assert.deepEqual(await ask({ farmer_id: '0000000001', fan: '9000000000000002' }), { status: 409, body: { code: 'FARMER_MISMATCH' } });
+  assert.equal(calls.length, 1);
+  assert.doesNotMatch(JSON.stringify(logged), /9000000000000002/);
+});
+
+test('when the ID row has no FAN, a unique different FAN owner mismatches; no owner leaves ID lookup unchanged', async () => {
+  const withoutFan = { ...farmer };
+  delete withoutFan.foundational_id;
+  farmerRegistry({ search: [[withoutFan], [{ ...farmer, functional_record_id: 'FR-0000000002', internal_record_id: 'farmer-2', foundational_id: '9000000000000002' }]] });
+  assert.deepEqual(await ask({ farmer_id: '0000000001', fan: '9000000000000002' }), { status: 409, body: { code: 'FARMER_MISMATCH' } });
+  assert.equal(calls.length, 4, 'the ID and FAN searches page through results; no lands');
+
+  calls = [];
+  farmerRegistry({ search: [[withoutFan], []] });
+  assert.equal((await ask({ farmer_id: '0000000001', fan: '9000000000000003' })).status, 200);
+  assert.equal(calls.length, 5, 'the ID and FAN searches page through results, then lands are read for the ID farmer');
+});
+
+test('an unreachable registry with both numbers is UNAVAILABLE and the request is not logged', async () => {
+  farmerRegistry({ search: [() => { throw new TypeError('fetch failed'); }] });
+  assert.deepEqual(await ask({ farmer_id: '0000000001', fan: '9000000000000004' }), { status: 502, body: { code: 'UNAVAILABLE' } });
+  assert.doesNotMatch(logged.join(' '), /0000000001|9000000000000004/);
+});
+
 test("the user's sign-in is sent without this portal's session, and follows no redirect", async () => {
   farmerRegistry();
   await ask();

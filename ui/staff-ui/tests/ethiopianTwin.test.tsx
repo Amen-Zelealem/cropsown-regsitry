@@ -126,7 +126,8 @@ function mountTwin(config: Record<string, any>, initial: object = {}) {
     store.dispatch(setValues(initial as never));
     const provider = createElement(WidgetProvider as never, { store }, createElement(EthiopianTwinWidget as never, { config }));
     render(createElement(Provider as never, { store }, provider));
-    return { values: () => store.getState().widget.values as any };
+    const set = (values: object) => act(() => store.dispatch(setValues(values as never)));
+    return { set, values: () => store.getState().widget.values as any };
 }
 
 afterEach(cleanup);
@@ -288,6 +289,25 @@ it('keeps a display-only twin out of form state', () => {
     set({ [FARMER]: { planned_date: '2023-09-13' } }, { widgetId: 'planned_date', value: '2023-09-13' });
     expect(values()[FARMER].planned_date_ec).toBeUndefined();
     expect(document.body.textContent).toContain('2016-01-02');
+});
+
+it.each(['start_gc', 'end_gc'])('a display-only %s twin follows season and crop-year fills and a reopened row', (field) => {
+    const row = 'cs_planning_details_table-dlg-4-';
+    const config = {
+        widget: 'oan-ethiopian-twin',
+        'widget-id': `${row}${field}_ec`,
+        'column-key': `${field}_ec`,
+        'widget-gregorian-field': field,
+        'widget-readonly': true,
+    };
+    const { set, values } = mountTwin(config, { [`${row}${field}`]: '2023-09-12' });
+    expect(document.body.textContent).toContain('2016-01-01');
+    set({ [`${row}${field}`]: '2023-09-13' });
+    expect(document.body.textContent).toContain('2016-01-02');
+    expect(values()).not.toHaveProperty(`${row}${field}_ec`);
+    const reopened = mountTwin(config, { [`${row}${field}`]: '2023-09-13' });
+    expect(document.body.textContent).toContain('2016-01-02');
+    expect(reopened.values()).not.toHaveProperty(`${row}${field}_ec`);
 });
 
 it('does not retain the table dialog null placeholder for a missing saved twin', () => {
