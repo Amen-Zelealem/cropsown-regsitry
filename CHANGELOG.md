@@ -6,6 +6,7 @@ the git log and the pull requests.
 
 ## [Unreleased]
 
+- The Crop sown list and its cards show the farmer name first, then Farmer ID and the place; the FAN stands behind Kebele and is no longer among the six columns shown.
 - Equal crop rows are allowed, and cross-stage date checks use the earliest available date.
 
 ### Fixed
