@@ -47,7 +47,7 @@ read-only.
 
 ## Staff UI overrides kept as debt
 
-The seven overrides below compensate for gaps in the pinned OpenG2P platform staff UI (`deps.json`: `29d2a23`, `@openg2p/registry-widgets` `1.1.9-dev.17`). Each is kept as technical debt until OpenG2P ships the upstream fix.
+The eleven overrides below compensate for gaps in the pinned OpenG2P platform staff UI (`deps.json`: `29d2a23`, `@openg2p/registry-widgets` `1.1.9-dev.17`). Each is kept as technical debt until OpenG2P ships the upstream fix.
 
 1. **Intake form Cancel returns to the registry (#332, G2R-259)**
    - **Why it exists:** Cancelling a new Planning, Cultivation, Sowing, or Harvesting intake form navigated to the submissions list (`/intake-form/<type>`) and ran `window.location.reload()`, leaving staff on the form instead of returning to `/<locale>/register/<type>`.
@@ -97,10 +97,30 @@ The seven overrides below compensate for gaps in the pinned OpenG2P platform sta
    - **Change vs. `29d2a23`:** A table with `oan-sowing-register` offers the lands of that register's rows; columns with `oan-sowing` take their value from the picked one. `oan-row-validation` on a column adds checks to the row window only: `widget-data-validation` is checked again at Submit for every row, which would hold drafts from ODK, files and iFarm. Submit stops, on both pages, while a land with Pest / Disease Occurrence Yes has no incident or an incident names a land, crop or cluster no Sowing row has. What either side leaves empty is no contradiction. The server does not check these rules.
    - **Upstream change to delete it:** Options from another section's rows, checks across sections at Submit, and checks for typed rows only.
 
+9. **A section filled from the lands of the rows**
+   - **Why it exists:** The place of a crop record is the place of its land; a form section cannot take its values from the rows of another section.
+   - **Files:** `ui/staff-ui/overrides/src/oan/widgets/landLocation.ts`, `useLandPlace.ts`; `overrides/src/features/intake-form/components/IntakeFormSections.tsx` (tests: `test/land-location.test.mjs`, `cropsown-extension/tests/test_place_from_land.py`).
+   - **Change vs. `29d2a23`:** A form section with `"oan-from-land": [section ids]` is not shown as a step while the form is filled in. After a save of one of the named sections it is saved with the place of the first row that has one, crop rows before cluster rows. When a kebele is a name instead of a code, it is matched under its woreda when a level above is given or across the country (cached for the page, rejecting cut-off lists, 10-second limit) when only the kebele is given; an unmatched or repeated name is kept in `kebele_name` with `kebele` null. Row saves are queued in order so an earlier slow look-up cannot overwrite a newer place. Without a place, or when Master Data fails or does not answer in time, no chain is written (except a matching saved chain on failure or timeout) and the form can still be saved and submitted.
+   - **Upstream change to delete it:** Values of a section taken from the rows of another section.
+
+10. **Submissions page: intake ID label, List view first, List/Card switch (#248, #481, G2R-918)**
+   - **Why it exists:** The Submissions list needed its own ID label and List as the first view, and staff could change the view only through the three-dot menu. OpenG2P has no setting or extension point for any of the three.
+   - **Files:** `ui/staff-ui/overrides/src/app/[locale]/intake-form/[type]/page.tsx`, `ui/staff-ui/overrides/src/oan/SwitchedListPage.tsx`, `ListCardToggle.tsx`, `viewToggle.ts` (test: `test/list-card-toggle.test.mjs`).
+   - **Change vs. `29d2a23`:** Copies the platform page. For the switch the page differs only in where it imports the list from: `EntityListPage` comes from `@/oan/SwitchedListPage` (two import lines and a comment), which wraps the platform's list, passes `ListCardToggle` in `actions` and re-keys the list so it opens in the chosen view (search, sort and page are the page's state and stay). The switch's style moves it after `PaginationBar` and hides the following `MoreMenu`, whose only items on this page are the two views; other pages keep `MoreMenu`.
+   - **At the next OpenG2P upgrade:** Take the platform's page again, then import `EntityListPage` from `@/oan/SwitchedListPage` in it. Check on screen that only the switch shows: it relies on the platform list reading `viewStorageKey` when it mounts and on the menu button's `lucide-ellipsis-vertical` icon.
+   - **Upstream change to delete it:** A visible view switch in `EntityListPage` (or a controlled `view`/`onViewChange` with `showViewToggle` on `MoreMenu`).
+
+11. **Widget provider: Crop widgets, translated messages (#356), and section Previous/Next (G2R-919)**
+   - **Why it exists:** Crop's own field types must be registered wherever registry widgets render; validation messages showed their key instead of their sentence; and the intake form's Previous/Next looked the same whether usable or not.
+   - **Files:** `ui/staff-ui/overrides/src/shared/widgets/RegistryWidgetProvider.tsx`, `ui/staff-ui/overrides/src/oan/widgets/register.ts`, `ui/staff-ui/overrides/src/oan/validationMessages.ts`, `ui/staff-ui/overrides/src/oan/widgets/sectionNav.ts` (test: `test/section-nav.test.mjs`).
+   - **Change vs. `29d2a23`:** Copies upstream `RegistryWidgetProvider.tsx`; imports `register.ts` (which registers the Crop widgets) and wraps the store so `validation_*` keys are translated. Previous/Next adds no line to the copy: `register.ts` adds the `sectionNav.ts` style sheet, and `validationMessages.ts` hands it the translated `common.previous`. `sectionNav.ts` styles the library's `.intake-form-prev-btn` / `.intake-form-save-btn` (contrasting fill when available, muted when disabled) and draws the first section's muted Previous as a CSS pseudo-element, which nothing can click or focus.
+   - **At the next OpenG2P or widget library upgrade:** Check on the first, a middle and the last section that the classes `intake-form-edit-controls`, `intake-form-prev-btn` and `intake-form-save-btn` are still there and the label of Previous can be read.
+   - **Upstream change to delete it:** A registration hook for extension widgets, translated validation messages in `@openg2p/registry-widgets`, and in `IntakeFormLayout` a disabled (not missing) Previous on the first section with distinct available/disabled button styles.
+
 ## Lands from the Farmer Registry
 
 `overrides/src/app/api/farmer-registry/lands/route.ts` adds `POST /api/farmer-registry/lands` with
-`{"farmer_id": "<10 digits>"}`. It asks the Farmer Registry's staff API (`FARMER_STAFF_API_URL`, set in the chart's
+`{"farmer_id": "<10 digits>"}` or `{"fan": "<16 digits>"}`. Farmer ID takes precedence when supplied; FAN lookup compares the exact stored FAN in active Farmer search results. It asks the Farmer Registry's staff API (`FARMER_STAFF_API_URL`, set in the chart's
 `staffUi.envVars`) with the signed-in user's own token, so the user needs `register:view` there. The answer holds the
 active lands and only the fields the crop forms use. Test: `test/farmer-lands-route.test.mjs`.
 

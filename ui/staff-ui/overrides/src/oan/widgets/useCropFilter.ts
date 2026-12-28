@@ -13,7 +13,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { setValues, useWidgetContext, type WidgetRootState } from '@openg2p/registry-widgets';
-import { canFilter, cropCells, cropDetails, cropFits, cropList, cropOptions, fromPick, keepPicked, type CropValue } from './cropFilter';
+import { canFilter, cropCells, cropDetails, cropFits, cropList, cropOptions, fromPick, isCropBlocked, keepPicked, type CropValue } from './cropFilter';
 import { pickedCells, rowPrefix } from './lookups';
 import { useRow } from './RowFill';
 import { useOptions } from './useOptions';
@@ -44,7 +44,7 @@ export function loadCrops(request: Handler, source: Config): Promise<CropValue[]
     return list;
 }
 
-export function useCropFilter(config: Config): Config {
+export function useCropFilter(config: Config): { config: Config; blocked: boolean } {
     const dispatch = useDispatch();
     const filling = useRow(config);
     // With an earlier record the crop comes from it (EarlierCrop): it is not checked against the category.
@@ -131,8 +131,10 @@ export function useCropFilter(config: Config): Config {
     // changes), so a new category's crops are handed to it here, and again after its own load.
     useOptions(widgetId, options);
 
-    return useMemo(
+    const blocked = isCropBlocked(!!cells, fullList, earlier, category, crop);
+    const effective = useMemo(
         () => (options ? { ...config, 'widget-data-source': { type: 'static', options } } : config),
         [config, options],
     );
+    return { config: effective, blocked };
 }

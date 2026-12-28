@@ -9,7 +9,7 @@ import { useSelector } from 'react-redux';
 import { formatValue, owtFieldInputClass, useBaseWidget, useWidgetContext, type WidgetRootState } from '@openg2p/registry-widgets';
 import { placeOf } from './farmRows';
 import { listLabels, rowPrefix, type Handler } from './lookups';
-import { canPick, cropLabel, earlierLands, landLabel, recordsOn, wordOf, type Words } from './rowRules';
+import { canPick, clusterPlanLabel, cropLabel, earlierLands, landLabel, recordsOn, wordOf, type Words } from './rowRules';
 import { useSay, type LandsState, type PartView } from './RowFill';
 
 type Config = Record<string, any>;
@@ -147,10 +147,10 @@ export function Choices({ config, value, choices, prompt, onPick }: { config: Co
 
 const LAND_NOTES: Partial<Record<LandsState, [string, string]>> = {
     loading: ['oan_land_loading', "Looking for the farmer's lands…"],
-    NO_FARMER: ['oan_land_no_farmer', "Enter the Farmer ID first; the farmer's lands are then listed here."],
-    BAD_FARMER_ID: ['oan_land_no_farmer', "Enter the Farmer ID first; the farmer's lands are then listed here."],
+    NO_FARMER: ['oan_land_no_farmer', "Enter the Farmer ID or FAN first; the farmer's lands are then listed here."],
+    BAD_FARMER_ID: ['oan_land_no_farmer', "Enter the Farmer ID or FAN first; the farmer's lands are then listed here."],
     OTHER_FARMER: ['oan_farmer_mismatch', 'The Farmer ID and the FAN belong to different farmers, so no lands are shown.'],
-    FARMER_NOT_FOUND: ['oan_land_farmer_not_found', 'The Farmer Registry shows you no active farmer with this Farmer ID; check the Farmer ID, or ask your supervisor.'],
+    FARMER_NOT_FOUND: ['oan_land_farmer_not_found', 'The Farmer Registry shows no active farmer matching the Farmer ID or FAN; check what you entered, or ask your supervisor.'],
     NO_ACCESS: ['oan_land_no_access', 'You have no access to the Farmer Registry.'],
     SIGN_IN: ['oan_land_sign_in', 'You are signed out; sign in again in a new tab, then try again; what you entered stays here.'],
     UNAVAILABLE: ['oan_land_unavailable', 'The Farmer Registry does not answer.'],
@@ -203,6 +203,30 @@ export function LandPicker({ config, part }: { config: Config; part: PartView })
                 prompt={say('oan_land_pick', 'Choose a land')}
                 onPick={part.pickLand}
             />
+            {part.plans.length > 1 && (
+                // Not a list: a field of the row window is too narrow for a name and an ID, and a list cuts them off.
+                <fieldset className="mt-2 min-w-0 text-sm">
+                    <legend className="mb-1 font-medium">{say('oan_cluster_plan_pick', 'Choose an approved cluster plan')}</legend>
+                    {part.plans.map((item) => (
+                        <label key={item.key} className="mb-1 flex items-start gap-2">
+                            <input
+                                type="radio"
+                                name={`${config['widget-id']}-plan`}
+                                className="mt-1 shrink-0"
+                                checked={part.plan === item.key}
+                                onChange={() => part.pickPlan(item.key)}
+                            />
+                            <span className="min-w-0 break-words">{clusterPlanLabel(item)}</span>
+                        </label>
+                    ))}
+                </fieldset>
+            )}
+            {part.part.clusterPlan && part.earlier === 'error' && (
+                <>
+                    <Note alert>{say('oan_cluster_plan_error', 'The approved cluster plans could not be read.')}</Note>
+                    <NoteButton onClick={part.retry}>{say('oan_try_again', 'Try again')}</NoteButton>
+                </>
+            )}
             {note && <Note alert={!['loading', 'NO_FARMER'].includes(part.lands)}>{say(...note)}</Note>}
             {none ? <Note alert>{addFirst}</Note> : !note && <SaveError config={config} value={part.land} />}
             {part.no && part.lands === 'SIGN_IN' && <NoteButton onClick={signIn}>{say('oan_sign_in', 'Sign in')}</NoteButton>}

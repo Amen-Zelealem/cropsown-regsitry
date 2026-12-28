@@ -89,5 +89,3 @@ class ClusterRecordMixin:
                     "Duplicate cluster entries for the same season and land are not allowed"
                 )
             seen.add(key)
-
-    _validate_no_duplicate_commodity_season = _validate_no_duplicate_cluster

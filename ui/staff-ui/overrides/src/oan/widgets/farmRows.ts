@@ -91,6 +91,11 @@ export async function searchAll(request: Handler, registerId: string, searchText
     throw new Error('too many records');
 }
 
+// What farmerStages is asked, as the key its answer is shared under. The crop rows and the cluster rows of
+// a stage are in two registers, so the two have a key each.
+export const stagesKeyOf = (kind: IdKind, value: unknown, cropYear: unknown, season: unknown, stages: string[], clustered: boolean): string =>
+    [normalizeId(kind, value), cropYear, season, stages.join(), clustered ? 'clustered' : 'rows'].join('|');
+
 // The farmer's approved rows of the earlier stages for the crop year and season, in the order of
 // the stages. The register holds approved records only; an inactive crop record is left out.
 export async function farmerStages(
@@ -172,8 +177,16 @@ export type Post = (url: string, body: Record<string, unknown>) => Promise<{ sta
 
 const LANDS_CODES: Record<number, LandsCode> = { 400: 'BAD_FARMER_ID', 401: 'SIGN_IN', 403: 'NO_ACCESS', 404: 'FARMER_NOT_FOUND' };
 
-async function askLands(post: Post, farmerId: string): Promise<LandsAnswer> {
-    const response = await post('/api/farmer-registry/lands', { farmer_id: farmerId });
+export function landsIdentity(farmerId: unknown, fan: unknown): { kind: 'farmer_id' | 'fayda_fan_id'; value: string } | null {
+    if (isCompleteId('farmer_id', farmerId)) return { kind: 'farmer_id', value: normalizeId('farmer_id', farmerId) };
+    if (isCompleteId('fayda_fan_id', fan)) return { kind: 'fayda_fan_id', value: normalizeId('fayda_fan_id', fan) };
+    return null;
+}
+
+export const landsAnswerIsCurrent = (answeredIdentity: string, wantedIdentity: string) => !!wantedIdentity && answeredIdentity === wantedIdentity;
+
+async function askLands(post: Post, kind: 'farmer_id' | 'fayda_fan_id', id: string): Promise<LandsAnswer> {
+    const response = await post('/api/farmer-registry/lands', kind === 'farmer_id' ? { farmer_id: id } : { fan: id });
     const body = (await response.json().catch(() => null)) as any;
     if (response.status === 200 && Array.isArray(body?.lands)) return { lands: body.lands };
     // A portal without the route also answers 404, without a code.
@@ -182,22 +195,26 @@ async function askLands(post: Post, farmerId: string): Promise<LandsAnswer> {
 }
 
 const landsOf: Answers<LandsAnswer> = new Map();
-const landsKey = (farmerId: unknown) => normalizeId('farmer_id', farmerId).replace(/^FR-/, '');
+const landsKey = (kind: 'farmer_id' | 'fayda_fan_id', value: unknown) => `${kind}:${kind === 'farmer_id' ? normalizeId(kind, value).replace(/^FR-/, '') : normalizeId(kind, value)}`;
 // Asked once per farmer for all rows. An answer without a land to pick is not kept: the user may add it.
-export function farmerLands(post: Post, farmerId: unknown, now?: () => number): Promise<LandsAnswer> {
-    const id = landsKey(farmerId);
+export function farmerLands(post: Post, kind: 'farmer_id' | 'fayda_fan_id', value: unknown, now?: () => number): Promise<LandsAnswer> {
+    const key = landsKey(kind, value);
+    const id = kind === 'farmer_id' ? normalizeId(kind, value).replace(/^FR-/, '') : normalizeId(kind, value);
     const ask = async (): Promise<LandsAnswer> => {
         try {
-            const first = await askLands(post, id);
+            const first = await askLands(post, kind, id);
             if (!('code' in first) || first.code !== 'SIGN_IN') return first;
             // Any call to Crop itself renews an expired sign-in; then once more.
             await post('/api/attributes/values', { attribute_id: 'CROP_SEASON', page_size: 1 });
-            return await askLands(post, id);
+            return await askLands(post, kind, id);
         } catch {
             return { code: 'UNAVAILABLE' };
         }
     };
-    return shared(landsOf, id, ask, (found) => 'lands' in found && found.lands.some(canPick), now);
+    return shared(landsOf, key, ask, (found) => 'lands' in found && found.lands.some(canPick), now);
 }
 // "Try again": the next question goes to the Farmer Registry, whatever is kept.
-export const forgetLands = (farmerId: unknown) => landsOf.delete(landsKey(farmerId));
+export const forgetLands = (farmerId: unknown, fan?: unknown) => {
+    if (isCompleteId('farmer_id', farmerId)) landsOf.delete(landsKey('farmer_id', farmerId));
+    if (isCompleteId('fayda_fan_id', fan)) landsOf.delete(landsKey('fayda_fan_id', fan));
+};

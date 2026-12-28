@@ -4,6 +4,7 @@
 //
 // The columns say what they are by marks in the section metadata:
 //   "oan-land-picker": true            the Land ID, picked from a list
+//   "oan-cluster-plan": true           beside it: the picked land also brings its approved cluster plan
 //   "oan-earlier-stages": [...]        the question "Is there an earlier record?", nearest stage first
 //   "oan-variety-of": "commodity"      the Variety, listed for the crop in that column
 //   "oan-fill": "land"                 always grey: the picked land, or the earlier record
@@ -14,9 +15,12 @@
 // shown only for clustered land; they follow the same rules, but have no crop of their own.
 
 export const LAND_PICKER = 'oan-land-picker';
+export const CLUSTER_PLAN = 'oan-cluster-plan';
 export const FILL = 'oan-fill';
 export const EARLIER_STAGES = 'oan-earlier-stages';
 export const VARIETY_OF = 'oan-variety-of';
+export const HIDE_WHEN_EMPTY = 'oan-hide-when-empty';
+export const OAN_REQUIRED = 'oan-required';
 
 type Row = Record<string, any>;
 type Column = Record<string, any>;
@@ -36,6 +40,31 @@ const text = (value: unknown) => (value === null || value === undefined ? '' : S
 const same = (a: unknown, b: unknown) => text(a) === text(b);
 const filled = (value: unknown) => text(value) !== '';
 export const isNo = (value: unknown) => value === false || ['false', 'no'].includes(text(value).toLowerCase());
+export const isBlank = (value: unknown) => value === null || value === undefined || text(value) === '';
+
+// Columns for the open row window: a column marked "oan-required" becomes required on the screen only
+// (never in metadata, where the server reads widget-required for every channel), and a column marked
+// "oan-hide-when-empty" stays hidden while its cell is empty even when its metadata show rule (e.g.
+// cluster_status) matches. That keeps both conditions without replacing the cluster_status rule in
+// metadata, where the platform cannot combine two rules.
+export function rowWindowColumns(columns: Column[], row: Row, shows: (options: any, values: Row) => boolean): Column[] {
+    return columns.map((column) => {
+        let next = column;
+        if (column[OAN_REQUIRED] === true) {
+            next = { ...next, 'widget-required': true };
+        }
+        if (column[HIDE_WHEN_EMPTY]) {
+            const options = column['widget-data-options'];
+            if ((!options || shows(options, row)) && isBlank(row[keyOf(column)])) {
+                next = {
+                    ...next,
+                    'widget-data-options': { action: 'show', condition: { field: keyOf(column), operator: 'notEmpty' } },
+                };
+            }
+        }
+        return next;
+    });
+}
 
 // Always the user's own: never filled, whatever the metadata marks.
 const NEVER_FILLED = /(^|_)(date|area_sown|crop_area|planned_area|area_harvested|growth_duration_days|yield|seed_qty|seed_class|seed_source|fertilizer_type|fertilizer_qty|qty_harvested)$/;
@@ -60,6 +89,10 @@ export type Part = {
     land: string[];
     earlier: string[];
     registered: string | null;
+    /** No question: the picked land of the Farmer Registry brings its approved cluster plan. */
+    clusterPlan: boolean;
+    /** Its earlier records are the cluster rows of a stage, not the crop rows. */
+    clustered: boolean;
 };
 
 const keyOf = (column: Column) => text(column['column-key']);
@@ -73,7 +106,9 @@ export function rowParts(columns: Column[]): Part[] {
         .map((picker) => {
             const landId = keyOf(picker);
             const prefix = landId.startsWith('cluster_') ? 'cluster_' : '';
-            const own = columns.filter((column) => partOf(column) === prefix);
+            const clusterPlan = !!picker[CLUSTER_PLAN];
+            // A cluster table has one land: "cluster_name" is a column of that one.
+            const own = columns.filter((column) => clusterPlan || partOf(column) === prefix);
             const marked = (mark: string) =>
                 own.filter((column) => column[FILL] === mark && keyOf(column) !== landId).map(keyOf).filter(mayFill);
             const question = own.find((column) => Array.isArray(column[EARLIER_STAGES]));
@@ -82,11 +117,13 @@ export function rowParts(columns: Column[]): Part[] {
                 prefix,
                 landId,
                 question: question ? keyOf(question) : null,
-                stages: question ? question[EARLIER_STAGES].map(String) : [],
+                stages: clusterPlan ? ['planning'] : question ? question[EARLIER_STAGES].map(String) : [],
                 crop: crop ? keyOf(crop) : null,
                 land: marked('land'),
                 earlier: marked('earlier').filter((key) => key !== (crop && keyOf(crop))),
                 registered: marked('registered')[0] ?? null,
+                clusterPlan,
+                clustered: clusterPlan || prefix !== '',
             };
         });
 }
@@ -216,6 +253,11 @@ export function cropLabel(item: Earlier, all: Earlier[], words: Words): string {
     return [name, area && `${area} ${words.unit}`, date.slice(0, 10)].filter(Boolean).join(' · ');
 }
 
+// A plan is identified by its cluster name and ID.
+export const clusterPlanLabel = ({ row }: Earlier): string =>
+    [text(row.cluster_name) || text(row.reference), text(row.cluster_id)]
+        .filter(Boolean).join(' · ');
+
 // The land cells an earlier record sets, before one of its crops is chosen.
 export function earlierLandCells(row: Row, part: Part): Cells {
     const cells: Cells = { [part.landId]: orNull(row.land_id) };
@@ -235,6 +277,19 @@ export function earlierCells(item: Earlier, part: Part): Cells {
     return cells;
 }
 
+// The cells a picked land sets with one of its cluster plans: the place as the Farmer Registry has it, the
+// marked details from the plan. What the user typed stays; the Cluster ID and the season's dates are not typed.
+const NOT_TYPED = ['cluster_id', 'start_gc', 'end_gc'];
+export function clusterPlanCells(land: Cells, plan: Earlier, part: Part, row: Row, before: Cells): Cells {
+    const free = (key: string) => NOT_TYPED.includes(key) || !filled(row[key]) || same(row[key], before[key]);
+    const details = part.earlier.filter((key) => filled(plan.row[key]) && free(key));
+    return { ...land, ...Object.fromEntries(details.map((key) => [key, plain(plan.row[key])])) };
+}
+
+// The cluster plan a saved row was filled from: the one whose Cluster ID it keeps.
+export const planOfRow = (records: Earlier[], row: Row): Earlier[] =>
+    records.filter((item) => filled(row.cluster_id) && same(item.row.cluster_id, row.cluster_id));
+
 // The earlier record a row answered with No should have used.
 export function overlooked(records: Earlier[], row: Row, part: Part): Earlier | undefined {
     const crop = part.crop ? bareCrop(row[part.crop]) : '';
@@ -246,7 +301,7 @@ export function overlooked(records: Earlier[], row: Row, part: Part): Earlier | 
 
 // A pick and the cells it set. Kept for the page in the browser's session storage, so that a row
 // opened again, also after a reload, shows the same cells grey.
-export type RowFill = { source: 'land' | 'earlier'; key: string; cells: Cells };
+export type RowFill = { source: 'land' | 'earlier'; key: string; cells: Cells; plan?: string };
 
 // Writes the next cells and empties what the last pick set and this one does not; a cell changed since stays.
 export function changeFill(previous: Cells, next: Cells, row: Row): Cells {

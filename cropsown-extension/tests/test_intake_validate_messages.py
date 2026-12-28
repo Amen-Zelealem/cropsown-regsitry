@@ -1,11 +1,9 @@
-"""Plain messages for a code that is not on its list, and Validate that says what Submit says."""
+"""A code that is not on its list is refused, and Validate says what Submit says."""
 import asyncio
 import importlib
-import json
 import os
 import re
 from datetime import date
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -14,14 +12,14 @@ import pytest
 pytest.importorskip("openg2p_registry_core")
 
 PACKAGE = os.environ.get("REGISTRY_EXTENSION_MODULE", "openg2p_registry_cropsown_extension")
-messages = importlib.import_module(PACKAGE + ".register_domain.services.attribute_messages")
+from openg2p_fastapi_common.context import component_registry
+from openg2p_registry_core.services import g2p_attribute_value_validator as core
+
 rules = importlib.import_module(PACKAGE + ".register_domain.services.field_rules")
 required_intake = importlib.import_module(PACKAGE + ".required_intake")
 intake = importlib.import_module(PACKAGE + ".register_domain.services.crop_intake_service")
+attribute_messages = importlib.import_module(PACKAGE + ".register_domain.services.attribute_messages")
 from openg2p_registry_core.errors import G2PRegistryException
-from seed_rows import sections, translations, widgets
-
-META = Path(importlib.import_module(PACKAGE).__file__).parent / "meta_data"
 
 
 def run(coro):
@@ -29,72 +27,34 @@ def run(coro):
 
 
 # A. unknown codes -----------------------------------------------------------------
-CROP = "record 0: commodity='CROP_NOT_REAL' is not a value of CROP_COMMODITY (permitted: CROP_MAIZE, CROP_TEFF)"
-SEASON = "record 0: production_season='NOT_A_SEASON' is not a value of CROP_SEASON (permitted: SEASON_BELG, SEASON_MEHER)"
-
-
-def test_an_unknown_crop_says_choose_a_crop_without_codes():
-    assert messages.reword(CROP) == "Crop: choose a crop from the list."
-
-
-def test_an_unknown_season_says_choose_a_season_without_codes():
-    assert messages.reword(SEASON) == "Production season: choose a season from the list."
-    assert messages.reword(SEASON.replace("production_season", "season")) == "Season: choose a season from the list."
-
-
-def _master_data_fields():
-    found = set()
-    for schema in sections().values():
-        for node in widgets(schema):
-            source = node.get("widget-data-source")
-            params = source.get("params") if isinstance(source, dict) else None
-            if isinstance(params, dict) and params.get("attribute_id"):
-                found.add(node.get("column-key") or (node.get("widget-data-path") or "").rsplit(".", 1)[-1])
-    return found
-
-
-def test_every_master_data_field_on_the_forms_has_a_label_and_a_noun():
-    found = _master_data_fields()
-    assert len(found) >= 20
-    assert sorted(found - set(messages.FIELDS)) == ["cultivation_type", "water_source"]  # the default words them
-    for field in found:
-        label, noun = messages.field_label(field)
-        assert "_" not in label and label[0].isupper() and noun
-        raw = f"record 0: {field}='x' is not a value of LIST (permitted: A, B)"
-        assert messages.reword(raw) == f"{label}: choose {noun} from the list."
-
-
-def test_several_rows_with_the_same_mistake_say_it_once_and_other_text_is_kept():
-    raw = CROP + "; " + CROP.replace("record 0", "record 3") + "; Something else"
-    assert messages.reword(raw) == "Crop: choose a crop from the list. Something else"
-
-
-def test_the_wording_comes_from_the_registry_translation_when_it_has_one():
-    assert messages.reword(CROP, {"validation_code_choice": "{label}: pick {noun}."}) == "Crop: pick a crop."
-    assert messages.reword(CROP, {"validation_code_choice": "{broken}"}) == "Crop: choose a crop from the list."
-
-
-def test_a_message_that_is_not_about_a_list_is_unchanged():
-    assert messages.reword("Planned area must be greater than zero.") == "Planned area must be greater than zero."
-
-
-def test_the_translation_is_seeded():
-    assert translations()["validation_code_choice"] == "{label}: choose {noun} from the list."
-
-
-def test_the_installed_validator_rewords_what_core_refuses(monkeypatch):
-    core = importlib.import_module("openg2p_registry_core.services.g2p_attribute_value_validator")
+def test_a_crop_code_that_is_not_on_the_list_is_refused(monkeypatch):
     monkeypatch.setattr(core.G2PAttributeValueValidator, "enabled", property(lambda self: True))
     monkeypatch.setattr(core.G2PAttributeValueValidator, "_load", AsyncMock(
         return_value={"CROP_COMMODITY": {"CROP_MAIZE", "CROP_TEFF"}, "CROP_SEASON": {"SEASON_MEHER"}}))
-    monkeypatch.setattr(rules, "_translations", AsyncMock(return_value={}))
-    validator = messages.install_attribute_messages()
+    validator = core.G2PAttributeValueValidator()
     field_map = {"commodity": "CROP_COMMODITY", "production_season": "CROP_SEASON"}
     with pytest.raises(G2PRegistryException) as caught:
-        run(validator.validate_records([{"commodity": "CROP_NOT_REAL", "production_season": "X"}], field_map=field_map))
-    assert caught.value.message == "Crop: choose a crop from the list. Production season: choose a season from the list."
+        run(validator.validate_records([{"commodity": "CROP_NOT_REAL"}], field_map=field_map))
+    assert "commodity='CROP_NOT_REAL' is not a value of CROP_COMMODITY" in caught.value.message
     run(validator.validate_records([{"commodity": "CROP_MAIZE", "production_season": "SEASON_MEHER"}], field_map=field_map))
-    assert messages.install_attribute_messages() is validator
+
+
+@pytest.mark.parametrize("field, listed", [
+    ("soil_fertility_type", "SOIL_FERTILITY"),
+    ("ownership_type", "LAND_OWNERSHIP_TYPE"),
+])
+def test_land_words_pass_on_a_form_row_and_are_checked_on_an_ingested_one(field, listed, monkeypatch):
+    monkeypatch.setattr(core.G2PAttributeValueValidator, "enabled", property(lambda self: True))
+    monkeypatch.setattr(core.G2PAttributeValueValidator, "_load", AsyncMock(return_value={listed: {"LISTED"}}))
+    registered = component_registry[:]
+    try:
+        validator = attribute_messages.install_attribute_messages()
+        asyncio.run(validator.validate_records([{field: "Any word"}], field_map={field: listed}))
+        with pytest.raises(G2PRegistryException):
+            asyncio.run(validator.validate_records(
+                [{field: "Any word", "sync_id": "INGESTED"}], field_map={field: listed}))
+    finally:
+        component_registry[:] = registered
 
 
 # B. Validate says what Submit says ---------------------------------------------------

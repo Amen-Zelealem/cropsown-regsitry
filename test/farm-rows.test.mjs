@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
 
@@ -8,16 +9,20 @@ const {
   HARVEST_REGISTER,
   STAGE_REGISTERS,
   farmerLands,
+  landsIdentity,
+  landsAnswerIsCurrent,
   farmerStages,
   forgetLands,
   isOtherFarmer,
   placeOf,
   searchAll,
   shared,
+  stagesKeyOf,
   topValue,
   topWrite,
 } = await import('../ui/staff-ui/overrides/src/oan/widgets/farmRows.ts');
 const { CROP_SOWN_REGISTER, FARMER_REGISTER } = await import('../ui/staff-ui/overrides/src/oan/widgets/lookups.ts');
+const { earlierRecords, rowParts } = await import('../ui/staff-ui/overrides/src/oan/widgets/rowRules.ts');
 
 const FARMER = 'FR-0000000001';
 const FAN = '1234567890123456';
@@ -136,9 +141,22 @@ test('the lands are asked once per farmer for all rows', async () => {
     assert.deepEqual(body, { farmer_id: '1000000001' });
     return answer(200, { lands: [LAND] });
   };
-  const all = await Promise.all([1, 2, 3].map(() => farmerLands(post, 'FR-1000000001')));
+  const all = await Promise.all([1, 2, 3].map(() => farmerLands(post, 'farmer_id', 'FR-1000000001')));
   assert.equal(asked, 1);
   assert.deepEqual(all[2], { lands: [LAND] });
+});
+
+test('a FAN is sent by itself, and Farmer ID and FAN keep separate answers', async () => {
+  const sent = [];
+  const post = async (_url, body) => { sent.push(body); return answer(200, { lands: [LAND] }); };
+  await farmerLands(post, 'farmer_id', 'FR-1000000091');
+  await farmerLands(post, 'fayda_fan_id', '9000000000000091');
+  assert.deepEqual(sent, [{ farmer_id: '1000000091' }, { fan: '9000000000000091' }]);
+  assert.deepEqual(landsIdentity('', '9000000000000091'), { kind: 'fayda_fan_id', value: '9000000000000091' });
+  assert.deepEqual(landsIdentity('FR-1000000091', '9000000000000092'), { kind: 'farmer_id', value: 'FR-1000000091' });
+  assert.equal(landsIdentity('', ''), null);
+  assert.equal(landsAnswerIsCurrent('fayda_fan_id:9000000000000091', 'fayda_fan_id:9000000000000092'), false);
+  assert.equal(landsAnswerIsCurrent('fayda_fan_id:9000000000000091', 'fayda_fan_id:9000000000000091'), true);
 });
 
 test('each refusal has its own code, and is asked again on "Try again"', async () => {
@@ -151,11 +169,11 @@ test('each refusal has its own code, and is asked again on "Try again"', async (
     [200, {}, 'UNAVAILABLE'],
   ];
   for (const [i, [status, body, code]] of cases.entries()) {
-    assert.deepEqual(await farmerLands(async () => answer(status, body), `FR-200000000${i}`), { code });
-    assert.deepEqual(await farmerLands(async () => answer(200, { lands: [] }), `FR-200000000${i}`), { lands: [] });
+    assert.deepEqual(await farmerLands(async () => answer(status, body), 'farmer_id', `FR-200000000${i}`), { code });
+    assert.deepEqual(await farmerLands(async () => answer(200, { lands: [] }), 'farmer_id', `FR-200000000${i}`), { lands: [] });
   }
   const offline = async () => { throw new TypeError('offline'); };
-  assert.deepEqual(await farmerLands(offline, 'FR-2000000009'), { code: 'UNAVAILABLE' });
+  assert.deepEqual(await farmerLands(offline, 'farmer_id', 'FR-2000000009'), { code: 'UNAVAILABLE' });
 });
 
 test('an expired sign-in is renewed by one call to Crop, then the lands are asked once more', async () => {
@@ -169,15 +187,38 @@ test('an expired sign-in is renewed by one call to Crop, then the lands are aske
     }
     return renewed ? answer(200, { lands: [LAND] }) : answer(401, { code: 'SIGN_IN' });
   };
-  assert.deepEqual(await farmerLands(post, 'FR-3000000001'), { lands: [LAND] });
+  assert.deepEqual(await farmerLands(post, 'farmer_id', 'FR-3000000001'), { lands: [LAND] });
   assert.equal(urls.length, 3);
 });
 
 test('signed out for good: the user is asked to sign in, after one retry only', async () => {
   let asked = 0;
   const post = async () => { asked += 1; return answer(401, { code: 'SIGN_IN' }); };
-  assert.deepEqual(await farmerLands(post, 'FR-3000000002'), { code: 'SIGN_IN' });
+  assert.deepEqual(await farmerLands(post, 'farmer_id', 'FR-3000000002'), { code: 'SIGN_IN' });
   assert.equal(asked, 3);
+});
+
+test('Try again forgets the cached answer for a FAN', async () => {
+  let asked = 0;
+  const post = async () => answer(200, { lands: [{ ...LAND, land_id: `LAND-${++asked}` }] });
+  assert.equal((await farmerLands(post, 'fayda_fan_id', '9000000000000003')).lands[0].land_id, 'LAND-1');
+  forgetLands('', '9000000000000003');
+  assert.equal((await farmerLands(post, 'fayda_fan_id', '9000000000000003')).lands[0].land_id, 'LAND-2');
+});
+
+test('an expired sign-in is renewed for a FAN lookup', async () => {
+  const sent = [];
+  const post = async (url, body) => {
+    sent.push([url, body]);
+    return url === '/api/farmer-registry/lands' && sent.filter(([u]) => u === url).length === 1
+      ? answer(401, { code: 'SIGN_IN' }) : answer(200, { lands: [LAND] });
+  };
+  assert.deepEqual(await farmerLands(post, 'fayda_fan_id', '9000000000000004'), { lands: [LAND] });
+  assert.deepEqual(sent, [
+    ['/api/farmer-registry/lands', { fan: '9000000000000004' }],
+    ['/api/attributes/values', { attribute_id: 'CROP_SEASON', page_size: 1 }],
+    ['/api/farmer-registry/lands', { fan: '9000000000000004' }],
+  ]);
 });
 
 test('a field at the top is read from its section, else from its own id, and written to both', () => {
@@ -194,7 +235,7 @@ test('a field at the top is read from its section, else from its own id, and wri
 function openPage(lands) {
   const world = { lands, asked: 0, at: 0 };
   const post = async () => { world.asked += 1; return answer(200, { lands: world.lands }); };
-  world.read = async (farmer) => (await farmerLands(post, farmer, () => world.at)).lands.map((land) => land.land_id);
+  world.read = async (farmer) => (await farmerLands(post, 'farmer_id', farmer, () => world.at)).lands.map((land) => land.land_id);
   return world;
 }
 
@@ -246,4 +287,49 @@ test('earlier records: an empty list and a failure are asked again, a filled one
   assert.deepEqual(await read(), ['record']);
   assert.deepEqual(await read(), ['record']);
   assert.equal(asked, 3);
+});
+
+// --- all tables that fill themselves, open in one form ------------------------------------------
+
+// The parts of every marked table of the section metadata.
+function realParts() {
+  const metadata = readFileSync(new URL('../cropsown-extension/src/openg2p_registry_cropsown_extension/meta_data/register-metadata/g2p_register_sections.sql', import.meta.url), 'utf8');
+  const parts = [];
+  const walk = (node) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node['widget-data-columns'])) parts.push(...rowParts(node['widget-data-columns']));
+    Object.values(node).forEach(walk);
+  };
+  for (const [, schema] of metadata.matchAll(/'(\{(?:[^']|'')*\})'/g)) walk(JSON.parse(schema.replaceAll("''", "'")));
+  return parts.filter((part) => part.stages.length);
+}
+
+// As RowFill.tsx: one store of answers for all rows of the page.
+function onePage(request) {
+  const answers = new Map();
+  return async (part) => {
+    const asked = ['farmer_id', FARMER, '2018', 'MEHER', part.stages, part.clustered];
+    const found = await shared(answers, stagesKeyOf(...asked), () => farmerStages(request, ...asked), (list) => earlierRecords(list, part).length > 0);
+    return found.map(({ stage, rows: list }) => [stage, list.map((row) => row.from)]);
+  };
+}
+
+test('each table gets the rows of its own register, whichever is opened first', async () => {
+  const sections = Object.fromEntries(Object.entries(STAGE_REGISTERS).flatMap(([stage, { rows: own, cluster }]) => [
+    [own, [{ from: `${stage} crop`, land_id: 'L1', commodity: 'CROP_COMMODITY_TEFF' }]],
+    ...(cluster ? [[cluster, [{ from: `${stage} cluster`, land_id: 'L1', cluster_id: 'CLTR/2026/00007' }]]] : []),
+  ]));
+  const { request } = register([cropRecord('r1', {}, sections)]);
+  const parts = realParts();
+  assert.deepEqual(parts.filter((part) => part.stages.join() === 'planning').map((part) => part.clustered).sort(), [false, true], 'the crop and the cluster table of Cultivation');
+  assert.ok(parts.some((part) => part.stages.length > 1 && part.clustered) && parts.some((part) => part.stages.length > 1 && !part.clustered), 'Sowing and Harvest');
+  for (const first of parts) {
+    for (const second of parts) {
+      const read = onePage(request);
+      for (const part of [first, second]) {
+        const wanted = part.stages.map((stage) => [stage, [`${stage} ${part.clustered && STAGE_REGISTERS[stage].cluster ? 'cluster' : 'crop'}`]]);
+        assert.deepEqual(await read(part), wanted);
+      }
+    }
+  }
 });

@@ -50,6 +50,16 @@ export const categoryOf = (crop: CropValue | undefined) => text(crop?.attributes
 // the Crop list and the row's cells are then left as the platform has them.
 export const canFilter = (crops: CropValue[]) => crops.some((crop) => categoryOf(crop) !== '');
 
+// Whether the Crop select waits disabled until a category is chosen: never when Master Data is
+// unavailable/uncategorized, never for an earlier record, and never when the row already holds a crop.
+export const isCropBlocked = (
+    enabled: boolean,
+    fullList: boolean,
+    earlier: boolean,
+    category: unknown,
+    crop: unknown,
+): boolean => enabled && !fullList && !earlier && text(category) === '' && text(crop) === '';
+
 // The crops of a category, as select options in the list's own order. No category:
 // no crops, unless the row already has a crop (an older row), which stays listed.
 export function cropOptions(crops: CropValue[], category: unknown, current?: unknown): Option[] {

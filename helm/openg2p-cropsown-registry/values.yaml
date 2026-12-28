@@ -238,6 +238,7 @@ registry:
     iamPublicUrl: https://staff-iam.development.oanstaging.com
     partnerIngestUrl: https://partner-crop.development.oanstaging.com/partner/ingest_data?data_model=dcivc
     envVars:
+      KEEP_ALIVE_TIMEOUT: '3660000'
       COOKIE_DOMAIN: .development.oanstaging.com
       IAM_URL: https://staff-iam.development.oanstaging.com
       APP_URL: https://crop-registry.development.oanstaging.com

@@ -100,6 +100,13 @@ class ChartDeliveryTests(unittest.TestCase):
         self.assertIn("record_image dashboardApi.image", PIPELINE)
         self.assertIn("record_image dashboardUi.image", PIPELINE)
 
+    def test_staff_ui_keep_alive_timeout_exceeds_envoy_idle_default(self):
+        import re
+        values = (ROOT / "helm/openg2p-cropsown-registry/values.yaml").read_text(encoding="utf-8")
+        staff_ui = values.split("  staffUi:", 1)[1].split("  sanity:", 1)[0]
+        match = re.search(r"^      KEEP_ALIVE_TIMEOUT: ['\"]([0-9]+)['\"]$", staff_ui, re.MULTILINE)
+        self.assertIsNotNone(match, "staffUi.envVars must set KEEP_ALIVE_TIMEOUT as a quoted string")
+        self.assertGreater(int(match.group(1)), 3_600_000, "must exceed Envoy's 1-hour idle default")
     def test_the_chart_has_no_fixed_version_and_no_old_image_paths(self):
         chart = ROOT / "helm/openg2p-cropsown-registry"
         self.assertIn("version: 0.0.0\n", (chart / "Chart.yaml").read_text(encoding="utf-8"))

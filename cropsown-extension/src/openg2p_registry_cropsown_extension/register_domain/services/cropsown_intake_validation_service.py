@@ -754,19 +754,16 @@ async def validate_sowing_against_cultivation(session, section_payload: list[dic
             commodity = str(row.get("commodity") or "").strip()
             season = str(row.get("season") or row.get("cluster_season") or prod_season or "").strip()
 
-            full_matched_row = None
-
-            for c_land, c_comm, c_season, c_act_date, c_start in cult_ind_rows:
-                if str(c_land or "").strip() == land_id:
-                    if commodity_matches(commodity, c_comm) and season_matches(season, c_season):
-                        full_matched_row = (c_act_date, c_start)
-                        break
+            cult_dates = [
+                c_act_date or c_start for c_land, c_comm, c_season, c_act_date, c_start in cult_ind_rows
+                if str(c_land or "").strip() == land_id
+                and commodity_matches(commodity, c_comm) and season_matches(season, c_season)]
+            cult_date = earliest_date(cult_dates)
 
             # Validate date only when a Cultivation exists (Land ID + Crop + Season, else a
             # Cultivation Cluster on the Land ID) — Sowing may be submitted without a prior record.
             cluster_date = earliest_date(c[2] or c[3] for c in cult_cls_rows if str(c[0] or "").strip() == land_id)
-            if full_matched_row:
-                cult_date = parse_date_flexible(full_matched_row[0] or full_matched_row[1])
+            if cult_dates:
                 if sow_date and cult_date and sow_date < cult_date:
                     validation_error(
                         f"Sowing Date ({ethiopian_date_text(sow_date)}) cannot be earlier than "
@@ -780,16 +777,15 @@ async def validate_sowing_against_cultivation(session, section_payload: list[dic
                     )
             else:
                 # No matching Cultivation: the matching Planning row's Planned date, if any.
-                for p_land, p_comm, p_season, p_date in plan_rows:
-                    if (str(p_land or "").strip() == land_id and commodity_matches(commodity, p_comm)
-                            and season_matches(season, p_season)):
-                        plan_date = parse_date_flexible(p_date)
-                        if sow_date and plan_date and sow_date < plan_date:
-                            validation_error(
-                                f"Sowing Date ({ethiopian_date_text(sow_date)}) cannot be earlier than "
-                                f"Planned Date ({ethiopian_date_text(plan_date)}) in Planning for Land ID '{land_id}' and Crop '{_crop_name(commodity)}'."
-                            )
-                        break
+                plan_date = earliest_date(
+                    p_date for p_land, p_comm, p_season, p_date in plan_rows
+                    if str(p_land or "").strip() == land_id
+                    and commodity_matches(commodity, p_comm) and season_matches(season, p_season))
+                if sow_date and plan_date and sow_date < plan_date:
+                    validation_error(
+                        f"Sowing Date ({ethiopian_date_text(sow_date)}) cannot be earlier than "
+                        f"Planned Date ({ethiopian_date_text(plan_date)}) in Planning for Land ID '{land_id}' and Crop '{_crop_name(commodity)}'."
+                    )
 
 
 async def validate_harvest_against_sowing(session, section_payload: list[dict], submission_id: str | None):
@@ -866,13 +862,11 @@ async def validate_harvest_against_sowing(session, section_payload: list[dict], 
             if not cluster_name:
                 validation_error("Farmers Production Cluster Name is required for clustered Harvest.")
 
-            cluster_matched = False
-            matched_sowing_date = None
-            for s_land, s_comm, s_cname, s_season, s_cseason, s_date, s_cstatus, s_cland in sowings:
-                if str(s_cland or "").strip() == cluster_land_id and str(s_cname or "").strip().upper() == cluster_name.upper():
-                    cluster_matched = True
-                    matched_sowing_date = s_date
-                    break
+            cluster_matches = [s for s in sowings
+                               if str(s[7] or "").strip() == cluster_land_id
+                               and str(s[2] or "").strip().upper() == cluster_name.upper()]
+            cluster_matched = bool(cluster_matches)
+            matched_sowing_date = earliest_date(s[5] for s in cluster_matches)
 
             # No Sowing of that cluster name: any Sowing of the Land ID, clustered or not.
             sow_date = parse_date_flexible(matched_sowing_date) if cluster_matched else land_sowing_date(
@@ -887,16 +881,12 @@ async def validate_harvest_against_sowing(session, section_payload: list[dict], 
             harvest_date = parse_date_flexible(row.get("harvest_date"))
             season = str(row.get("season") or prod_season or "").strip()
 
-            sowing_matched = False
-            matched_sowing_date = None
-
-            for s_land, s_comm, s_cname, s_season, s_cseason, s_date, s_cstatus, s_cland in sowings:
-                if str(s_land or "").strip() == land_id:
-                    s_sn = s_season or s_cseason
-                    if commodity_matches(commodity, s_comm) and season_matches(season, s_sn):
-                        sowing_matched = True
-                        matched_sowing_date = s_date
-                        break
+            matched_sowing_dates = [s[5] for s in sowings
+                                    if str(s[0] or "").strip() == land_id
+                                    and commodity_matches(commodity, s[1])
+                                    and season_matches(season, s[3] or s[4])]
+            matched_sowing_date = earliest_date(matched_sowing_dates)
+            sowing_matched = bool(matched_sowing_dates)
 
             # The crop is one an earlier section recorded for the Land ID, if any did; not compared: a form row with No.
             if commodity and not sowing_matched and (as_bool(row.get("is_land_recorded")) is not False
@@ -935,11 +925,12 @@ async def validate_harvest_against_sowing(session, section_payload: list[dict], 
             else:
                 # No matching Sowing: the first of Cultivation, then Planning, that matches.
                 for stage, rows in earlier.items():
-                    match = next((r for r in rows if str(r[0] or "").strip() == land_id
-                                  and commodity_matches(commodity, r[1]) and season_matches(season, r[2])), None)
-                    if match is None:
+                    matching_dates = [
+                        r[3] for r in rows if str(r[0] or "").strip() == land_id
+                        and commodity_matches(commodity, r[1]) and season_matches(season, r[2])]
+                    if not matching_dates:
                         continue
-                    earlier_date = parse_date_flexible(match[3])
+                    earlier_date = earliest_date(matching_dates)
                     if harvest_date and earlier_date and harvest_date <= earlier_date:
                         validation_error(
                             f"Harvest Date ({ethiopian_date_text(harvest_date)}) must be after "

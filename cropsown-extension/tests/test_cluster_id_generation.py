@@ -96,5 +96,58 @@ def test_an_update_fills_a_missing_id_and_never_replaces_one(session):
     assert legacy.cluster_id == first
 
 
+def test_a_cultivation_cluster_keeps_the_id_of_its_plan_and_follows_another(session):
+    session.add(row(G2PRegisterCluster, cluster_id=f"{PREFIX}00007"))
+    session.add(row(G2PRegisterCluster, cluster_id=f"{PREFIX}00008"))
+    session.commit()
+    planned = row(G2PIntakeFormCultivationCluster, cluster_id=f"{PREFIX}00007")
+    typed = row(G2PIntakeFormCultivationCluster, cluster_id=None)
+    session.add_all([planned, typed])
+    session.commit()
+    assert (planned.cluster_id, typed.cluster_id) == (f"{PREFIX}00007", f"{PREFIX}00009")
+    planned.cluster_id = f"{PREFIX}00008"  # another plan was chosen
+    session.commit()
+    assert planned.cluster_id == f"{PREFIX}00008"
+
+
+def saved_again(session, record, **values):
+    """Save a stored row again with these values, loaded first as the server loads it."""
+    session.refresh(record)
+    for key, value in values.items():
+        setattr(record, key, value)
+    session.commit()
+    return record.cluster_id
+
+
+@pytest.mark.parametrize("plan_table", [G2PRegisterCluster, G2PIntakeFormCluster])
+@pytest.mark.parametrize("table", [G2PIntakeFormCultivationCluster, G2PRegisterCultivationCluster])
+@pytest.mark.parametrize("blank", [None, ""])
+def test_a_cultivation_cluster_that_leaves_its_plan_gets_a_new_id(session, plan_table, table, blank):
+    session.add(row(plan_table, cluster_id=f"{PREFIX}00007"))
+    record = row(table, cluster_id=f"{PREFIX}00007")
+    session.add(record)
+    session.commit()
+    assert saved_again(session, record, cluster_id=blank) == f"{PREFIX}00008"
+    assert saved_again(session, record, cluster_id=blank) == f"{PREFIX}00008"  # now its own
+
+
+def test_a_cultivation_cluster_with_its_plan_or_its_own_id_keeps_it(session):
+    session.add(row(G2PRegisterCluster, cluster_id=f"{PREFIX}00007"))
+    planned = row(G2PIntakeFormCultivationCluster, cluster_id=f"{PREFIX}00007")
+    own = row(G2PIntakeFormCultivationCluster, cluster_id=f"{PREFIX}00020")
+    session.add_all([planned, own])
+    session.commit()
+    assert saved_again(session, planned, cluster_name="Other name") == f"{PREFIX}00007"
+    assert saved_again(session, planned, cluster_id=f"{PREFIX}00007") == f"{PREFIX}00007"
+    assert saved_again(session, own, cluster_id=None) == f"{PREFIX}00020"
+
+
+def test_a_planning_cluster_that_is_blanked_keeps_its_id(session):
+    plan = row(G2PRegisterCluster, cluster_id=f"{PREFIX}00007")
+    session.add_all([plan, row(G2PIntakeFormCultivationCluster, cluster_id=f"{PREFIX}00007")])
+    session.commit()
+    assert saved_again(session, plan, cluster_id=None) == f"{PREFIX}00007"
+
+
 def test_all_four_cluster_tables_take_part():
     assert {t.name for t in cluster_ids._TABLES} == {m.__tablename__ for m in MODELS}

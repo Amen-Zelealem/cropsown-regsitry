@@ -54,19 +54,6 @@ def compute_production_results(record: dict) -> None:
     )
 
 
-def compute_harvest_yield(record: dict) -> None:
-    """Yield (kg per hectare) on the harvest row as it is saved, so the intake shows it.
-
-    It is the harvest's own `yield_kg_ha` column (an earlier version wrote
-    `yield_per_ha`, which the harvest row does not have, so the value was dropped).
-    The figures that need Planning and Cultivation are filled in by
-    harvest_metrics.refresh_harvest_metrics when the rows reach the register.
-    """
-    from .harvest_metrics import yield_kg_ha
-
-    record["yield_kg_ha"] = yield_kg_ha(record)
-
-
 def compute_cluster_area(record: dict) -> None:
     """Odoo: `_compute_cluster_area_hectare` — 1 timad is a quarter hectare."""
     timad = as_float(record.get("cluster_area_timad"))
