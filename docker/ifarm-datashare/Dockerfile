@@ -22,8 +22,11 @@ COPY integrations/ifarm-datashare/pyproject.toml /app/pyproject.toml
 COPY integrations/ifarm-datashare/src/ /app/src/
 RUN pip install "/app[kafka]" \
     && rm -rf /app \
-    && python -m ifarm_datashare.locations --ref "${OPENG2P_DATA_REF}" \
-        --legacy-ref "${OPENG2P_LEGACY_DATA_REF}" /usr/share/ifarm-datashare/kebele_codes.csv \
+    && { for pause in 10 30 stop; do \
+        python -m ifarm_datashare.locations --ref "${OPENG2P_DATA_REF}" --legacy-ref "${OPENG2P_LEGACY_DATA_REF}" /usr/share/ifarm-datashare/kebele_codes.csv && break; status=$?; \
+        [ "$pause" = stop ] && exit "$status"; \
+        echo "place lists: attempt failed, next try in $pause seconds"; sleep "$pause"; \
+    done; } \
     && python -c "import confluent_kafka, ifarm_datashare; print('confluent-kafka', confluent_kafka.version()[0])" \
     && useradd --uid 1000 --create-home --shell /usr/sbin/nologin ifarm \
     && mkdir -p /data /etc/ifarm-datashare \
