@@ -183,10 +183,15 @@ class StatusFromNoticeTests(unittest.IsolatedAsyncioTestCase):
 
 class StatusPolicyTests(unittest.TestCase):
     def test_status_section_uses_the_same_approval_policy_as_the_identity_section(self):
-        text = (SEEDS / "awe-integration" / "g2p_registry_awe_policy_configurations.sql").read_text()
-        rows = [line for line in text.splitlines() if "verified-update-skips-review" in line]
-        sections = {"cropsown_farmer_identity_section_01", "cropsown_farmer_record_header"}
-        self.assertEqual({s for s in sections for line in rows if s in line}, sections)
+        from farmer_approval_seed import bound_policy, policy_stages, workflow_stages_for
+
+        policy_key = "registry.change_request.cropsown-farmer.default"
+        for section_id in ("cropsown_farmer_identity_section_01", "cropsown_farmer_record_header"):
+            binding = bound_policy(section_id)
+            self.assertEqual(binding["policy_key"], policy_key)
+            self.assertIsNone(binding["context_field_names"])
+            self.assertEqual([stage["stage_order"] for stage in policy_stages(policy_key)], [1, 2])
+            self.assertEqual(len(workflow_stages_for(section_id)), 2)
 
     def test_registration_date_widget_does_not_default_to_today(self):
         text = (SEEDS / "register-metadata" / "g2p_register_sections.sql").read_text()

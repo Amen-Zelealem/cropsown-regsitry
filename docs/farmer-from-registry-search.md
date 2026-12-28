@@ -30,15 +30,9 @@ Farmer Registry change ──profile notice──▶ WebSub receiver ─▶ inge
 * **Approval is configuration.**
   * A new farmer arrives through a form only the pipeline fills, so its intake binding is an auto-approve policy
     (one stage whose `skip_if` is always true; the workflow engine approves without a task).
-  * An update of a farmer already here is a change request on the identity section, whose binding is shared with
-    staff edits. Its policy (`registry.change_request.cropsown-farmer.verified-update-skips-review`) has the two
-    officer stages, each skipped only when `change_type` is `UPDATE` and `source` is `farmer-registry`. The
-    pipeline sets `source` to `farmer-registry` only when the message was signed by the Farmer Registry's own key
-    (partner `PARTNER_FARMER_REGISTRY`); a staff edit, or a notice the connector signed itself, still goes to two
-    people.
-  * The levels are the ministry's: edit that policy's stages in the AWE editor (a stage without `skip_if` is
-    always required), point the binding at `registry.change_request.cropsown-farmer.default`, or at any policy
-    it builds.
+  * Changes to an existing farmer from another registry are change requests bound to
+    `registry.change_request.cropsown-farmer.default`, which has two officer stages. The identity and record status
+    sections use this binding.
 * **What the screen checks.** The first step looks up each complete Farmer ID or FAN in Crop and fills only an empty
   paired field. When both are complete, it checks the pair against Crop and asks the Farmer Registry only when Crop
   cannot compare the pair. A clear difference shows a message under the Farmer ID and keeps the rows from showing

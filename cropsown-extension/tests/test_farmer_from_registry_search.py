@@ -11,6 +11,7 @@ from types import SimpleNamespace
 import pytest
 from jinja2 import Environment
 from seed_rows import rows
+from farmer_approval_seed import _jsonlogic, bound_policy, policy_approvers, policy_stages, workflow_stages_for
 from openg2p_registry_cropsown_extension.ingestion_pipeline.enricher_services.g2p_cropsown_enricher_services import FarmerReferenceError
 
 PACKAGE = Path(__file__).resolve().parents[1] / "src/openg2p_registry_cropsown_extension"
@@ -129,18 +130,51 @@ def test_a_farmer_with_only_an_id_still_renders():
     assert all(rows == [{}] for name, rows in sections.items() if name != "cs_farmer_identity")
 
 
-def test_seeded_rows_name_the_template_the_form_and_the_policy():
+def test_seeded_rows_route_farmer_changes_through_both_officer_stages():
     documents = str(rows("g2p_registry_documents")) + str(rows("incoming_templates"))
     assert "crop_farmer_search_response_intake" in documents
-    bindings = rows("g2p_registry_awe_policy_configurations")
-    keys = [r["policy_key"] for r in bindings]
-    approvals = (PACKAGE / "awe_meta_data/60_farmer_from_registry_auto_approve.sql").read_text(encoding="utf-8")
-    for key in ("registry.intake_form.cropsown-farmer.auto-approve",
-                "registry.change_request.cropsown-farmer.verified-update-skips-review"):
-        assert key in keys and key in approvals
-    # One binding per scope: the identity section's existing binding carries the verified-update policy.
-    (binding,) = [r for r in bindings if r["awe_policy_config_id"] == "d7114c08-d44a-5977-a6b7-e3ca91ad582d"]
-    assert binding["policy_key"] == "registry.change_request.cropsown-farmer.verified-update-skips-review"
+    expected = "registry.change_request.cropsown-farmer.default"
+    sections = ("cropsown_farmer_identity_section_01", "cropsown_farmer_record_header")
+    for section_id in sections:
+        binding = bound_policy(section_id)
+        assert binding["policy_key"] == expected
+        assert binding["context_field_names"] is None
+        stages = policy_stages(binding["policy_key"])
+        assert [stage["stage_order"] for stage in stages] == [1, 2]
+        assert all(stage["skip_if"] is None and stage["mode"] == "any-n" and stage["mode_value"] == 1
+                   for stage in stages)
+        approvers = policy_approvers(binding["policy_key"])
+        assert set(approvers) == {1, 2}
+        assert all(approvers[order] for order in (1, 2))
+        assert len(workflow_stages_for(section_id)) == 2
+
+    intake = "registry.intake_form.cropsown-farmer.auto-approve"
+    (intake_binding,) = [row for row in rows("g2p_registry_awe_policy_configurations")
+                         if row["policy_key"] == intake]
+    assert intake_binding["intake_form_id"] == "farmer_registry_search_response_form"
+    assert [stage["stage_order"] for stage in policy_stages(intake)] == [1, 2]
+    intake_stages = policy_stages(intake)
+    assert all(_jsonlogic(stage["skip_if"], {}) for stage in intake_stages)
+
+
+def test_farmer_register_change_request_policies_have_no_skips_or_auto_approve_sections():
+    farmer_register = "fa120001-0000-4000-8000-000000000001"
+    farmer_sections = {row["section_id"] for row in rows("g2p_register_sections")
+                       if row["register_id"] == farmer_register}
+    bindings = [row for row in rows("g2p_registry_awe_policy_configurations")
+                if row["register_id"] == farmer_register]
+    policies = {row["policy_key"] for row in bindings if row["policy_type"] == "registry.change_request"
+                and (row["section_id"] is None or row["section_id"] in farmer_sections)}
+    for policy_key in policies:
+        stages = policy_stages(policy_key)
+        assert stages
+        assert all(stage["skip_if"] is None for stage in stages)
+
+    auto_fields = ("cr_auto_approve_for_bene_portal", "cr_auto_approve_for_agent_portal",
+                   "cr_auto_approve_for_staff_portal", "cr_auto_approve_for_partner")
+    for row in rows("g2p_register_sections"):
+        if row["register_id"] == farmer_register:
+            assert all(row[field] is False for field in auto_fields), row["section_id"]
 
 
 def test_the_profile_notice_goes_through_the_same_form_template_and_identity_section():
