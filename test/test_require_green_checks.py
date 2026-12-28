@@ -78,6 +78,21 @@ class RequireGreenChecks(unittest.TestCase):
         self.assertIn("waiting for checks", out)
         self.assertIn("no check runs reported yet", out)
 
+    def test_a_newer_success_supersedes_an_older_failure_of_the_same_check(self):
+        # A pull_request run that failed before a waiver label, then passed on the labeled rerun (another check suite).
+        old = dict(run("contracts", conclusion="failure"), id=1, started_at="2026-12-28T11:53:25Z")
+        new = dict(run("contracts"), id=2, started_at="2026-12-28T12:20:25Z")
+        code, out, _ = self.gate(([old, new, run("chart")], []))
+        self.assertEqual(code, 0, out)
+        self.assertIn("green 2 check run(s): chart, contracts", out)
+
+    def test_a_newer_failure_still_stops(self):
+        old = dict(run("contracts"), id=1, started_at="2026-12-28T11:53:21Z")
+        new = dict(run("contracts", conclusion="failure"), id=2, started_at="2026-12-28T11:53:25Z")
+        code, out, _ = self.gate(([new, old], []))
+        self.assertEqual(code, 1)
+        self.assertIn("not green: contracts=failure", out)
+
     def test_pending_too_long_never_deploys(self):
         code, out, _ = self.gate(([run("chart", status="in_progress")], []), wait="0")
         self.assertEqual(code, 1)
