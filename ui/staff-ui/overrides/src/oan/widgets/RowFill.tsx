@@ -15,7 +15,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useTranslations } from 'next-intl';
 import { DialogTableWidget, getValueByPath, setValueByPath, setValues, shouldShowWidget, useWidgetContext, type WidgetRootState } from '@openg2p/registry-widgets';
 import { withCsrfHeaders } from '@/shared/utils/csrf';
-import { farmerLands, farmerStages, forgetLands, isOtherFarmer, shared, stagesKeyOf, topValue, type Answers, type LandsCode, type Post } from './farmRows';
+import { farmerLands, farmerStages, forgetLands, isOtherFarmer, landsAnswerIsCurrent, landsIdentity, shared, stagesKeyOf, topValue, type Answers, type LandsCode, type Post } from './farmRows';
 import { isCompleteId, isYes, normalizeId, type Handler } from './lookups';
 import {
     FILL,
@@ -224,13 +224,16 @@ function usePart(part: Part | undefined, env: Env): (PartView & { fill: RowFill 
 
     // --- the lands of the Farmer Registry ---
     const wantsLands = no && (opened.current.auto || state.changing);
-    const landsFor = wantsLands && env.otherFarmer === false && isCompleteId('farmer_id', farmerId) ? normalizeId('farmer_id', farmerId) : '';
+    const landsIdentityValue = landsIdentity(farmerId, env.fan);
+    const landsKind = landsIdentityValue?.kind ?? 'farmer_id';
+    const landsValue = landsIdentityValue?.value ?? '';
+    const landsFor = wantsLands && env.otherFarmer === false && landsIdentityValue ? `${landsKind}:${landsValue}` : '';
     const [answered, setAnswered] = useState<{ farmer: string; lands: Land[]; code: LandsState }>({ farmer: '', lands: [], code: 'idle' });
     useEffect(() => {
         if (!landsFor) return;
         let current = true;
         setAnswered((before) => (before.farmer === landsFor && before.code === 'ready' ? before : { farmer: landsFor, lands: [], code: 'loading' }));
-        farmerLands(post, landsFor).then((found) => {
+        farmerLands(post, landsKind, landsValue).then((found) => {
             if (!current) return;
             setAnswered('lands' in found ? { farmer: landsFor, lands: found.lands, code: 'ready' } : { farmer: landsFor, lands: [], code: found.code });
         });
@@ -239,7 +242,7 @@ function usePart(part: Part | undefined, env: Env): (PartView & { fill: RowFill 
         };
     }, [landsFor, state.attempt]);
     let lands: LandsState = 'idle';
-    if (landsFor) lands = answered.farmer === landsFor ? answered.code : 'loading';
+    if (landsFor) lands = landsAnswerIsCurrent(answered.farmer, landsFor) ? answered.code : 'loading';
     else if (wantsLands) lands = env.otherFarmer ? 'OTHER_FARMER' : env.otherFarmer === null ? 'loading' : 'NO_FARMER';
     const landList = useMemo(
         () => (lands === 'ready' ? answered.lands : []).map((land, index) => ({ key: `land:${land.record_id ?? index}`, land })),
@@ -383,7 +386,7 @@ function usePart(part: Part | undefined, env: Env): (PartView & { fill: RowFill 
         },
         changeLand: () => update({ changing: true }),
         retry: () => {
-            if (no) forgetLands(farmerId);
+            if (no) forgetLands(farmerId, env.fan);
             if (!no || part.clusterPlan) stageLists.delete(stagesKey);
             if (!records.length) setStages({ key: '', list: null });
             setAnswered({ farmer: '', lands: [], code: 'idle' });

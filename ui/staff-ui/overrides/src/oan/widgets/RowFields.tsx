@@ -147,10 +147,10 @@ export function Choices({ config, value, choices, prompt, onPick }: { config: Co
 
 const LAND_NOTES: Partial<Record<LandsState, [string, string]>> = {
     loading: ['oan_land_loading', "Looking for the farmer's lands…"],
-    NO_FARMER: ['oan_land_no_farmer', "Enter the Farmer ID first; the farmer's lands are then listed here."],
-    BAD_FARMER_ID: ['oan_land_no_farmer', "Enter the Farmer ID first; the farmer's lands are then listed here."],
+    NO_FARMER: ['oan_land_no_farmer', "Enter the Farmer ID or FAN first; the farmer's lands are then listed here."],
+    BAD_FARMER_ID: ['oan_land_no_farmer', "Enter the Farmer ID or FAN first; the farmer's lands are then listed here."],
     OTHER_FARMER: ['oan_farmer_mismatch', 'The Farmer ID and the FAN belong to different farmers, so no lands are shown.'],
-    FARMER_NOT_FOUND: ['oan_land_farmer_not_found', 'The Farmer Registry shows you no active farmer with this Farmer ID; check the Farmer ID, or ask your supervisor.'],
+    FARMER_NOT_FOUND: ['oan_land_farmer_not_found', 'The Farmer Registry shows no active farmer matching the Farmer ID or FAN; check what you entered, or ask your supervisor.'],
     NO_ACCESS: ['oan_land_no_access', 'You have no access to the Farmer Registry.'],
     SIGN_IN: ['oan_land_sign_in', 'You are signed out; sign in again in a new tab, then try again; what you entered stays here.'],
     UNAVAILABLE: ['oan_land_unavailable', 'The Farmer Registry does not answer.'],

@@ -120,7 +120,7 @@ The eleven overrides below compensate for gaps in the pinned OpenG2P platform st
 ## Lands from the Farmer Registry
 
 `overrides/src/app/api/farmer-registry/lands/route.ts` adds `POST /api/farmer-registry/lands` with
-`{"farmer_id": "<10 digits>"}`. It asks the Farmer Registry's staff API (`FARMER_STAFF_API_URL`, set in the chart's
+`{"farmer_id": "<10 digits>"}` or `{"fan": "<16 digits>"}`. Farmer ID takes precedence when supplied; FAN lookup compares the exact stored FAN in active Farmer search results. It asks the Farmer Registry's staff API (`FARMER_STAFF_API_URL`, set in the chart's
 `staffUi.envVars`) with the signed-in user's own token, so the user needs `register:view` there. The answer holds the
 active lands and only the fields the crop forms use. Test: `test/farmer-lands-route.test.mjs`.
 

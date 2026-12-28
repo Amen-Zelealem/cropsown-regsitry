@@ -186,6 +186,62 @@ test('a farmer ID that only resembles the asked one is not that farmer, nor are 
   }
 });
 
+test('a FAN finds one farmer and returns only today\'s land fields', async () => {
+  const found = { ...farmer, foundational_id: '9000000000000011' };
+  farmerRegistry({ search: [[found]] });
+  assert.deepEqual(await ask({ fan: '9000000000000011' }), { status: 200, body: { lands: [{
+    record_id: 'land-1', land_id: 'DEMO-LAND-0001', land_area: 1.25, ownership_type: 'owner', soil_fertility_type: 'High',
+    region: 'ET16', zone: 'ET1604', woreda: 'ET160407', kebele: '160407001001', other_kebele: 'Bensa Gudo', latitude: 6.5, longitude: 38.75,
+    land_use: 'Rain fed annual crops',
+  }] } });
+  assert.equal(calls[0].body.pagination_request.search_text, '9000000000000011');
+  assert.equal(calls[1].body.request_payload.subject_record_id, 'farmer-1');
+});
+
+test('a partial FAN hit is not accepted, stored FAN whitespace is ignored, and missing FAN fields are unavailable', async () => {
+  farmerRegistry({ search: [[{ ...farmer, foundational_id: '1900000000000011' }]] });
+  assert.deepEqual(await ask({ fan: '9000000000000011' }), { status: 404, body: { code: 'FARMER_NOT_FOUND' } });
+  farmerRegistry({ search: [[{ ...farmer, foundational_id: '9000 0000 0000 0011' }]] });
+  assert.equal((await ask({ fan: '9000000000000011' })).status, 200);
+  const withoutFoundationalId = { ...farmer };
+  delete withoutFoundationalId.foundational_id;
+  farmerRegistry({ search: [[withoutFoundationalId]] });
+  assert.deepEqual(await ask({ fan: '9000000000000011' }), { status: 502, body: { code: 'UNAVAILABLE' } });
+});
+
+test('unknown and duplicate FANs are not resolved to a farmer', async () => {
+  farmerRegistry({ search: [[]] });
+  assert.deepEqual(await ask({ fan: '9000000000000012' }), { status: 404, body: { code: 'FARMER_NOT_FOUND' } });
+  farmerRegistry({ search: [[farmer, { ...farmer, internal_record_id: 'farmer-2' }]] });
+  assert.deepEqual(await ask({ fan: '9000000000000001' }), { status: 404, body: { code: 'FARMER_NOT_FOUND' } });
+});
+
+test('a bad Farmer ID with a good FAN and a FAN of the wrong length are refused', async () => {
+  farmerRegistry();
+  assert.deepEqual(await ask({ farmer_id: 'bad', fan: '9000000000000001' }), { status: 400, body: { code: 'BAD_FARMER_ID' } });
+  assert.deepEqual(await ask({ fan: '900000000000001' }), { status: 400, body: { code: 'BAD_FARMER_ID' } });
+  assert.equal(calls.length, 0);
+});
+
+test('FAN lookups preserve sign-in, access, timeout, and private logging behavior', async () => {
+  for (const [reply, status, code] of [
+    [refused('G2P-AUT-401', 'Unauthorized', 401), 401, 'SIGN_IN'],
+    [refused('G2P-AUT-403', 'Forbidden. Insufficient resource_access roles.', 403), 403, 'NO_ACCESS'],
+  ]) {
+    farmerRegistry({ search: [reply] });
+    assert.deepEqual(await ask({ fan: '9000000000000013' }), { status, body: { code } });
+  }
+  AbortSignal.timeout = () => AbortSignal.abort(new DOMException('signal timed out', 'TimeoutError'));
+  farmerRegistry({ search: [({ signal }) => new Promise((_, reject) => {
+    if (signal.aborted) reject(signal.reason);
+    else signal.addEventListener('abort', () => reject(signal.reason));
+  })] });
+  assert.deepEqual(await ask({ fan: '9000000000000013' }), { status: 502, body: { code: 'UNAVAILABLE' } });
+  farmerRegistry({ search: [refused('SYS-ERR-001', '9000000000000013')] });
+  assert.deepEqual(await ask({ fan: '9000000000000013' }), { status: 502, body: { code: 'UNAVAILABLE' } });
+  assert.doesNotMatch(logged.join(' '), /9000000000000013/);
+});
+
 test('every page of farmers and lands is read; more pages than the cap is no answer', async () => {
   const other = { ...farmer, internal_record_id: 'farmer-9', functional_record_id: 'FR-0000000009' };
   farmerRegistry({ search: [[other], [farmer]], lands: [[land], [{ ...land, internal_record_id: 'land-2' }], [{ ...land, internal_record_id: 'land-3' }]] });
