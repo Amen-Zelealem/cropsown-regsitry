@@ -39,7 +39,15 @@ Farmer Registry change ──profile notice──▶ WebSub receiver ─▶ inge
   * The levels are the ministry's: edit that policy's stages in the AWE editor (a stage without `skip_if` is
     always required), point the binding at `registry.change_request.cropsown-farmer.default`, or at any policy
     it builds.
-* **Submit, then approval.** A Crop record whose Farmer is not in the Farmer register is submitted as usual. With
+* **Submit, then approval.** For a Farmer already in the local register, a FAN differing from the local FAN is
+  refused. If the local farmer has no FAN, the gate first checks whether another active local farmer has the entered
+  FAN, then searches the Farmer Registry by FAN and, if that answer does not identify this farmer, by Farmer ID.
+  A FAN returned for another farmer, or a Farmer ID answer carrying a different FAN, is refused. A missing,
+  inactive or not-approved search result does not establish a conflict; an unreachable or unverifiable answer stops
+  the search, holds the approver's decision with its reason, and lets Submit continue. When the recorded approval is
+  carried out, the pair is compared once more: a wrong pair is refused, an unreachable registry no longer holds it.
+  These checks also normalize spaces in the FAN.
+  A Crop record whose Farmer is not in the Farmer register is submitted as usual. With
   `REGISTRY_FARMER_REFERENCE_DCI_URL` set, Submit sends the notice above (`request_farmer`, `crop_intake_service.py`).
   The approval is refused until the Farmer has been added: the decision call is stopped before the workflow engine
   records it (`awe_proxy.py`), and each attempt searches the Farmer Registry and, if it accepts the Farmer, asks again

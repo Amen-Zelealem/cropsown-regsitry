@@ -736,6 +736,33 @@ class FarmerStatusApprovalAndDateTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((await session.get(CropSown, "c-2")).record_status_reason, "Manual note")
                 self.assertIsNone(await crop_intake_service.farmer_gate(session, FARMER, ask=False))
 
+    async def test_farmer_without_local_fan_refuses_fan_held_by_another_active_farmer(self):
+        from openg2p_registry_cropsown_extension.register_domain import models as domain_models
+        from openg2p_registry_cropsown_extension.register_domain.services import crop_intake_service
+
+        fan = "1234567890123456"
+        other = "FR-0000000002"
+        async with self.sessions.begin() as session:
+            session.add_all([
+                Farmer(internal_record_id="f-1", functional_record_id=FARMER, fayda_fan_id=None,
+                       record_status="ACTIVE"),
+                Farmer(internal_record_id="f-2", functional_record_id=other, fayda_fan_id=fan,
+                       record_status="ACTIVE"),
+            ])
+        with mock.patch.object(domain_models, "G2PRegisterFarmer", Farmer), \
+                mock.patch.object(crop_intake_service, "fetching_enabled", return_value=False):
+            async with self.sessions() as session:
+                held = await crop_intake_service.farmer_gate(session, FARMER, "1234 5678 9012 3456", ask=False)
+                self.assertIn("does not belong", held)
+                self.assertNotIn(fan, held)
+                self.assertNotIn("1234 5678", held)
+                self.assertNotIn(other, held)
+            # Same FAN held by an INACTIVE other farmer is not refused.
+            async with self.sessions.begin() as session:
+                (await session.get(Farmer, "f-2")).record_status = "INACTIVE"
+            async with self.sessions() as session:
+                self.assertIsNone(await crop_intake_service.farmer_gate(session, FARMER, fan, ask=False))
+
     def test_registration_date_stays_unchanged_on_status_or_update_event(self):
         from openg2p_registry_cropsown_extension.register_domain.services import G2PRegisterDomainServiceFarmer
 
