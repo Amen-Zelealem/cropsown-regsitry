@@ -15,7 +15,8 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useTranslations } from 'next-intl';
 import { DialogTableWidget, getValueByPath, setValueByPath, setValues, shouldShowWidget, useWidgetContext, type WidgetRootState } from '@openg2p/registry-widgets';
 import { withCsrfHeaders } from '@/shared/utils/csrf';
-import { farmerLands, farmerStages, forgetLands, isOtherFarmer, landsAnswerIsCurrent, landsIdentity, shared, stagesKeyOf, topValue, type Answers, type LandsCode, type Post } from './farmRows';
+import { earlierStateOf, farmerLands, farmerPairCheck, farmerStages, forgetFarmerPair, forgetLands, landsIdentity, landsStateOf, otherFarmerValue, shared, stagesKeyOf, topValue, type Answers, type EarlierState, type LandsState, type Post } from './farmRows';
+export type { EarlierState, LandsState };
 import { isCompleteId, isYes, normalizeId, type Handler } from './lookups';
 import {
     FILL,
@@ -56,9 +57,6 @@ import {
 
 type Config = Record<string, any>;
 type Row = Record<string, any>;
-
-export type LandsState = 'idle' | 'loading' | 'ready' | 'NO_FARMER' | 'OTHER_FARMER' | LandsCode;
-export type EarlierState = 'idle' | 'need' | 'loading' | 'ready' | 'error' | 'OTHER_FARMER';
 
 /** What a cell of an open row window needs to know of its land: independent, or clustered. */
 export type PartView = {
@@ -106,7 +104,7 @@ export function useRow(config: Config): RowView | null {
     return row && String(config['widget-id'] ?? '').startsWith(row.prefix) ? row : null;
 }
 
-const post: Post = (url, body) =>
+export const post: Post = (url, body) =>
     fetch(url, {
         method: 'POST',
         credentials: 'include',
@@ -125,29 +123,25 @@ const storage = () => {
 };
 
 const stageLists: Answers<Stage[]> = new Map();
-const farmerChecks: Answers<boolean> = new Map();
-const pairOf = (farmerId: unknown, fan: unknown) => `${normalizeId('farmer_id', farmerId)}|${normalizeId('fayda_fan_id', fan)}`;
 
 // What each open row got from an earlier record, by cell. Read at once, before the next render.
 const broughtCells = new Map<string, Cells>();
 
-/** Whether the Farmer ID and FAN are of two farmers; null while that is being looked up. */
-export function useOtherFarmer(request: Handler | undefined, farmerId: unknown, fan: unknown): boolean | null {
+/** Whether the Farmer ID and FAN are of two farmers; null only while the check is running. */
+export function useOtherFarmer(request: Handler | undefined, farmerId: unknown, fan: unknown, attempt = 0): boolean | null {
     const both = !!request && isCompleteId('farmer_id', farmerId) && isCompleteId('fayda_fan_id', fan);
-    const pair = both ? pairOf(farmerId, fan) : '';
-    const [answer, setAnswer] = useState<{ pair: string; other: boolean }>({ pair: '', other: false });
+    const pair = both ? normalizeId('farmer_id', farmerId) + '|' + normalizeId('fayda_fan_id', fan) : '';
+    const [answer, setAnswer] = useState<{ pair: string; attempt: number; other: boolean | null } | null>(null);
     useEffect(() => {
         if (!pair || !request) return;
         let current = true;
-        shared(farmerChecks, pair, () => isOtherFarmer(request, farmerId, fan), (other) => !other)
-            .catch(() => false) // the look-up failed: the server still checks the pair
-            .then((other) => current && setAnswer({ pair, other }));
-        return () => {
-            current = false;
-        };
+        farmerPairCheck(request, post, farmerId, fan)
+            .catch(() => null)
+            .then((other) => current && setAnswer({ pair, attempt, other }));
+        return () => { current = false; };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [pair, request]);
-    return answer.pair === pair ? answer.other : pair ? null : false;
+    }, [pair, request, attempt]);
+    return otherFarmerValue(pair, answer, attempt);
 }
 
 type Env = {
@@ -161,6 +155,7 @@ type Env = {
     season: unknown;
     otherFarmer: boolean | null;
     request: Handler | undefined;
+    retryPair: () => void;
 };
 
 type PartState = { prefix: string | null; fill: RowFill | null; changing: boolean; attempt: number };
@@ -218,22 +213,21 @@ function usePart(part: Part | undefined, env: Env): (PartView & { fill: RowFill 
     }, [stagesKey, request, state.attempt]);
     const list = stages.key === stagesKey ? stages.list : null;
     const records = useMemo(() => (list && part ? earlierRecords(list, part) : []), [list, part]);
-    let earlier: EarlierState = 'idle';
-    if (asks && !stagesKey) earlier = env.otherFarmer ? 'OTHER_FARMER' : env.otherFarmer === null ? 'loading' : 'need';
-    else if (stagesKey) earlier = stages.key !== stagesKey ? 'loading' : list ? 'ready' : 'error';
+    const earlier = earlierStateOf(asks, env.otherFarmer, stagesKey, stages.key, !!list);
 
     // --- the lands of the Farmer Registry ---
     const wantsLands = no && (opened.current.auto || state.changing);
     const landsIdentityValue = landsIdentity(farmerId, env.fan);
     const landsKind = landsIdentityValue?.kind ?? 'farmer_id';
     const landsValue = landsIdentityValue?.value ?? '';
-    const landsFor = wantsLands && env.otherFarmer === false && landsIdentityValue ? `${landsKind}:${landsValue}` : '';
+    const landsFor = wantsLands && env.otherFarmer === false && landsIdentityValue
+        ? `${landsKind}:${landsValue}${landsIdentityValue.fan ? `|${landsIdentityValue.fan}` : ''}` : '';
     const [answered, setAnswered] = useState<{ farmer: string; lands: Land[]; code: LandsState }>({ farmer: '', lands: [], code: 'idle' });
     useEffect(() => {
         if (!landsFor) return;
         let current = true;
         setAnswered((before) => (before.farmer === landsFor && before.code === 'ready' ? before : { farmer: landsFor, lands: [], code: 'loading' }));
-        farmerLands(post, landsKind, landsValue).then((found) => {
+        farmerLands(post, landsKind, landsValue, undefined, landsIdentityValue?.fan).then((found) => {
             if (!current) return;
             setAnswered('lands' in found ? { farmer: landsFor, lands: found.lands, code: 'ready' } : { farmer: landsFor, lands: [], code: found.code });
         });
@@ -241,9 +235,7 @@ function usePart(part: Part | undefined, env: Env): (PartView & { fill: RowFill 
             current = false;
         };
     }, [landsFor, state.attempt]);
-    let lands: LandsState = 'idle';
-    if (landsFor) lands = landsAnswerIsCurrent(answered.farmer, landsFor) ? answered.code : 'loading';
-    else if (wantsLands) lands = env.otherFarmer ? 'OTHER_FARMER' : env.otherFarmer === null ? 'loading' : 'NO_FARMER';
+    const lands = landsStateOf(wantsLands, env.otherFarmer, landsFor, answered);
     const landList = useMemo(
         () => (lands === 'ready' ? answered.lands : []).map((land, index) => ({ key: `land:${land.record_id ?? index}`, land })),
         [lands, answered.lands],
@@ -386,7 +378,7 @@ function usePart(part: Part | undefined, env: Env): (PartView & { fill: RowFill 
         },
         changeLand: () => update({ changing: true }),
         retry: () => {
-            if (no) forgetLands(farmerId, env.fan);
+            if (no) { forgetLands(farmerId, env.fan); forgetFarmerPair(farmerId, env.fan); env.retryPair(); }
             if (!no || part.clusterPlan) stageLists.delete(stagesKey);
             if (!records.length) setStages({ key: '', list: null });
             setAnswered({ farmer: '', lands: [], code: 'idle' });
@@ -415,9 +407,11 @@ function FillingTable({ config }: { config: Config }) {
     const farmerId = top('farmer_id');
     const fan = top('fayda_fan_id');
     const season = top('production_season');
-    const otherFarmer = useOtherFarmer(prefix && parts.length ? dataSourceRequestHandler : undefined, farmerId, fan);
+    const [pairAttempt, setPairAttempt] = useState(0);
+    const retryPair = useCallback(() => setPairAttempt((attempt) => attempt + 1), []);
+    const otherFarmer = useOtherFarmer(prefix && parts.length ? dataSourceRequestHandler : undefined, farmerId, fan, pairAttempt);
     const env: Env = {
-        table, prefix, row, columns, farmerId, fan, cropYear: top('crop_year'), season, otherFarmer, request: dataSourceRequestHandler,
+        table, prefix, row, columns, farmerId, fan, cropYear: top('crop_year'), season, otherFarmer, request: dataSourceRequestHandler, retryPair,
     };
     // A row has at most two lands: the independent one and the clustered one.
     const own = usePart(parts[0], env);

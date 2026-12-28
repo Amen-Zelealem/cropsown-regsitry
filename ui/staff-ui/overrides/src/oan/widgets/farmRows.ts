@@ -137,6 +137,17 @@ export async function isOtherFarmer(given: Handler, farmerId: unknown, fan: unkn
     return differs(await findFarmer(request, 'fayda_fan_id', fan), 'farmer_id', farmerId);
 }
 
+// A definite Crop comparison, or null when Crop has no comparable copy of either identifier.
+export async function compareFarmerPair(given: Handler, farmerId: unknown, fan: unknown): Promise<boolean | null> {
+    if (!isCompleteId('farmer_id', farmerId) || !isCompleteId('fayda_fan_id', fan)) return null;
+    const request = strict(given);
+    const byId = await findFarmer(request, 'farmer_id', farmerId);
+    if (byId && field(byId, 'fayda_fan_id')) return normalizeId('fayda_fan_id', field(byId, 'fayda_fan_id')) !== normalizeId('fayda_fan_id', fan);
+    const byFan = await findFarmer(request, 'fayda_fan_id', fan);
+    if (byFan && field(byFan, 'farmer_id')) return normalizeId('farmer_id', field(byFan, 'farmer_id')) !== normalizeId('farmer_id', farmerId);
+    return null;
+}
+
 // --- the names of a place ------------------------------------------------------------------
 
 const LEVELS = [['region', 'l1'], ['zone', 'l2'], ['woreda', 'l3'], ['kebele', 'l4']] as const;
@@ -171,22 +182,28 @@ export async function placeOf(request: Handler, land: Row): Promise<string> {
 
 // --- the farmer's lands in the Farmer Registry ------------------------------------------------
 
-export type LandsCode = 'BAD_FARMER_ID' | 'SIGN_IN' | 'NO_ACCESS' | 'FARMER_NOT_FOUND' | 'UNAVAILABLE';
+export type LandsCode = 'BAD_FARMER_ID' | 'SIGN_IN' | 'NO_ACCESS' | 'FARMER_NOT_FOUND' | 'FARMER_MISMATCH' | 'UNAVAILABLE';
+export type LandsState = 'idle' | 'loading' | 'ready' | 'NO_FARMER' | 'OTHER_FARMER' | LandsCode;
+export type EarlierState = 'idle' | 'need' | 'loading' | 'ready' | 'error' | 'OTHER_FARMER';
 export type LandsAnswer = { lands: Row[] } | { code: LandsCode };
 export type Post = (url: string, body: Record<string, unknown>) => Promise<{ status: number; json(): Promise<unknown> }>;
 
-const LANDS_CODES: Record<number, LandsCode> = { 400: 'BAD_FARMER_ID', 401: 'SIGN_IN', 403: 'NO_ACCESS', 404: 'FARMER_NOT_FOUND' };
+const LANDS_CODES: Record<number, LandsCode> = { 400: 'BAD_FARMER_ID', 401: 'SIGN_IN', 403: 'NO_ACCESS', 404: 'FARMER_NOT_FOUND', 409: 'FARMER_MISMATCH' };
 
-export function landsIdentity(farmerId: unknown, fan: unknown): { kind: 'farmer_id' | 'fayda_fan_id'; value: string } | null {
-    if (isCompleteId('farmer_id', farmerId)) return { kind: 'farmer_id', value: normalizeId('farmer_id', farmerId) };
+export function landsIdentity(farmerId: unknown, fan: unknown): { kind: 'farmer_id' | 'fayda_fan_id'; value: string; fan?: string } | null {
+    if (isCompleteId('farmer_id', farmerId)) return {
+        kind: 'farmer_id', value: normalizeId('farmer_id', farmerId),
+        ...(isCompleteId('fayda_fan_id', fan) ? { fan: normalizeId('fayda_fan_id', fan) } : {}),
+    };
     if (isCompleteId('fayda_fan_id', fan)) return { kind: 'fayda_fan_id', value: normalizeId('fayda_fan_id', fan) };
     return null;
 }
 
 export const landsAnswerIsCurrent = (answeredIdentity: string, wantedIdentity: string) => !!wantedIdentity && answeredIdentity === wantedIdentity;
 
-async function askLands(post: Post, kind: 'farmer_id' | 'fayda_fan_id', id: string): Promise<LandsAnswer> {
-    const response = await post('/api/farmer-registry/lands', kind === 'farmer_id' ? { farmer_id: id } : { fan: id });
+async function askLands(post: Post, kind: 'farmer_id' | 'fayda_fan_id', id: string, fan?: string): Promise<LandsAnswer> {
+    const requestBody = kind === 'farmer_id' ? { farmer_id: id, ...(fan ? { fan } : {}) } : { fan: id };
+    const response = await post('/api/farmer-registry/lands', requestBody);
     const body = (await response.json().catch(() => null)) as any;
     if (response.status === 200 && Array.isArray(body?.lands)) return { lands: body.lands };
     // A portal without the route also answers 404, without a code.
@@ -195,26 +212,99 @@ async function askLands(post: Post, kind: 'farmer_id' | 'fayda_fan_id', id: stri
 }
 
 const landsOf: Answers<LandsAnswer> = new Map();
-const landsKey = (kind: 'farmer_id' | 'fayda_fan_id', value: unknown) => `${kind}:${kind === 'farmer_id' ? normalizeId(kind, value).replace(/^FR-/, '') : normalizeId(kind, value)}`;
+const landsKey = (kind: 'farmer_id' | 'fayda_fan_id', value: unknown, fan?: unknown) =>
+    `${kind}:${kind === 'farmer_id' ? normalizeId(kind, value).replace(/^FR-/, '') : normalizeId(kind, value)}${isCompleteId('farmer_id', value) && isCompleteId('fayda_fan_id', fan) ? `|${normalizeId('fayda_fan_id', fan)}` : ''}`;
 // Asked once per farmer for all rows. An answer without a land to pick is not kept: the user may add it.
-export function farmerLands(post: Post, kind: 'farmer_id' | 'fayda_fan_id', value: unknown, now?: () => number): Promise<LandsAnswer> {
-    const key = landsKey(kind, value);
+export function farmerLands(post: Post, kind: 'farmer_id' | 'fayda_fan_id', value: unknown, now?: () => number, fan?: unknown): Promise<LandsAnswer> {
+    const key = landsKey(kind, value, fan);
     const id = kind === 'farmer_id' ? normalizeId(kind, value).replace(/^FR-/, '') : normalizeId(kind, value);
     const ask = async (): Promise<LandsAnswer> => {
         try {
-            const first = await askLands(post, kind, id);
+            const first = await askLands(post, kind, id, isCompleteId('fayda_fan_id', fan) ? normalizeId('fayda_fan_id', fan) : undefined);
             if (!('code' in first) || first.code !== 'SIGN_IN') return first;
             // Any call to Crop itself renews an expired sign-in; then once more.
             await post('/api/attributes/values', { attribute_id: 'CROP_SEASON', page_size: 1 });
-            return await askLands(post, kind, id);
+            return await askLands(post, kind, id, isCompleteId('fayda_fan_id', fan) ? normalizeId('fayda_fan_id', fan) : undefined);
         } catch {
             return { code: 'UNAVAILABLE' };
         }
     };
-    return shared(landsOf, key, ask, (found) => 'lands' in found && found.lands.some(canPick), now);
+    return shared(landsOf, key, ask, (found) => ('code' in found && found.code === 'FARMER_MISMATCH')
+        || ('lands' in found && found.lands.some(canPick)), now);
 }
+// The shared first-step and Submit check: Crop first, then the paired registry answer when Crop
+// cannot compare the pair. Null means there was no real comparison and must not be kept or shown.
+export async function checkFarmerPair(request: Handler | undefined, post: Post, farmerId: unknown, fan: unknown): Promise<boolean | null> {
+    if (!isCompleteId('farmer_id', farmerId) || !isCompleteId('fayda_fan_id', fan)) return null;
+    if (request) {
+        const crop = await compareFarmerPair(request, farmerId, fan);
+        if (crop !== null) return crop;
+    }
+    const answer = await farmerLands(post, 'farmer_id', farmerId, undefined, fan);
+    if ('code' in answer) return answer.code === 'FARMER_MISMATCH' ? true : null;
+    return answer.lands.some(canPick) ? false : null;
+}
+
+const farmerPairs: Answers<boolean | null> = new Map();
+export function farmerPairCheck(request: Handler | undefined, post: Post, id: unknown, fan: unknown, now?: () => number): Promise<boolean | null> {
+    if (!isCompleteId('farmer_id', id) || !isCompleteId('fayda_fan_id', fan)) return Promise.resolve(null);
+    const key = normalizeId('farmer_id', id) + '|' + normalizeId('fayda_fan_id', fan);
+    return shared(farmerPairs, key, () => checkFarmerPair(request, post, id, fan), (answer) => answer !== null, now);
+}
+export function forgetFarmerPair(id: unknown, fan: unknown): void { farmerPairs.delete(normalizeId('farmer_id', id) + '|' + normalizeId('fayda_fan_id', fan)); }
+
+// What useOtherFarmer gives its readers: null only while the check is running. A finished check
+// without a comparison, or one that failed, is false so rows never stay on loading.
+export function otherFarmerValue(
+    pair: string,
+    settled: { pair: string; attempt: number; other: boolean | null } | null,
+    attempt = 0,
+): boolean | null {
+    if (!pair) return false;
+    if (!settled || settled.pair !== pair || settled.attempt !== attempt) return null;
+    return settled.other === true;
+}
+
+export function landsStateOf(
+    wantsLands: boolean,
+    otherFarmer: boolean | null,
+    landsFor: string,
+    answered: { farmer: string; code: LandsState },
+): LandsState {
+    if (landsFor) return landsAnswerIsCurrent(answered.farmer, landsFor) ? answered.code : 'loading';
+    if (wantsLands) return otherFarmer ? 'OTHER_FARMER' : otherFarmer === null ? 'loading' : 'NO_FARMER';
+    return 'idle';
+}
+
+export function earlierStateOf(
+    asks: boolean,
+    otherFarmer: boolean | null,
+    stagesKey: string,
+    stagesKeyAnswered: string,
+    hasList: boolean,
+): EarlierState {
+    if (asks && !stagesKey) return otherFarmer ? 'OTHER_FARMER' : otherFarmer === null ? 'loading' : 'need';
+    if (stagesKey) return stagesKeyAnswered !== stagesKey ? 'loading' : hasList ? 'ready' : 'error';
+    return 'idle';
+}
+
+// The pending check owns the gate through its eight-second limit, so a late answer cannot double-submit.
+export async function submitUnlessMismatch(check: () => Promise<boolean | null>, submit: () => void, gate: { current: boolean }, timeoutMs = 8000): Promise<boolean> {
+    if (gate.current) return false; gate.current = true; let settled = false;
+    const answer = Promise.resolve().then(check).catch(() => null).then((value) => { settled = true; return value; });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const result = await Promise.race([answer, new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), timeoutMs); })]);
+    if (timer) clearTimeout(timer); if (result === true) { gate.current = false; return true; }
+    submit(); if (settled) gate.current = false; else void answer.finally(() => { gate.current = false; }); return false;
+}
+
+// Forms without a complete pair retain their immediate Submit path.
+export function submitWithFarmerPair(id: unknown, fan: unknown, check: () => Promise<boolean | null>, submit: () => void, gate: { current: boolean }, timeoutMs = 8000): Promise<boolean> {
+    return isCompleteId('farmer_id', id) && isCompleteId('fayda_fan_id', fan) ? submitUnlessMismatch(check, submit, gate, timeoutMs) : (submit(), Promise.resolve(false));
+}
+
 // "Try again": the next question goes to the Farmer Registry, whatever is kept.
 export const forgetLands = (farmerId: unknown, fan?: unknown) => {
-    if (isCompleteId('farmer_id', farmerId)) landsOf.delete(landsKey('farmer_id', farmerId));
+    if (isCompleteId('farmer_id', farmerId)) landsOf.delete(landsKey('farmer_id', farmerId, fan));
     if (isCompleteId('fayda_fan_id', fan)) landsOf.delete(landsKey('fayda_fan_id', fan));
 };

@@ -39,6 +39,12 @@ Farmer Registry change ──profile notice──▶ WebSub receiver ─▶ inge
   * The levels are the ministry's: edit that policy's stages in the AWE editor (a stage without `skip_if` is
     always required), point the binding at `registry.change_request.cropsown-farmer.default`, or at any policy
     it builds.
+* **What the screen checks.** The first step looks up each complete Farmer ID or FAN in Crop and fills only an empty
+  paired field. When both are complete, it checks the pair against Crop and asks the Farmer Registry only when Crop
+  cannot compare the pair. A clear difference shows a message under the Farmer ID and keeps the rows from showing
+  lands; a failed, unanswered, or incomparable check shows no mismatch message. Submit runs the same check and waits
+  up to 8 s: a clear difference stops Submit with the same message; a failed, unanswered, or incomparable check lets
+  Submit continue. This screen message does not replace the server check.
 * **Submit, then approval.** For a Farmer already in the local register, a FAN differing from the local FAN is
   refused. If the local farmer has no FAN, the gate first checks whether another active local farmer has the entered
   FAN, then searches the Farmer Registry by FAN and, if that answer does not identify this farmer, by Farmer ID.
