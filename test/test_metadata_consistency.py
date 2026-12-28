@@ -119,6 +119,7 @@ DISPLAY_ONLY_TWIN_EXCEPTIONS = {
     "cluster_harvest_date_ec": "The Cluster register has no model or schema field for this separate date twin.",
     "actual_cultivation_date_ec": "The Cultivation register has no schema field for its actual-date twin, so it is display-only.",
 }
+SEASON_DATE_TWINS = {"start_gc_ec", "end_gc_ec"}
 NOT_STORED_IN_HARVEST = {"season", "cluster_season"}
 
 
@@ -142,6 +143,8 @@ def test_every_column_of_a_row_form_is_stored_or_a_known_exception():
             expected |= DISPLAY_ONLY_TWIN_EXCEPTIONS.keys() & {"cluster_harvest_date_ec"}
         if name == "cultivation":
             expected |= DISPLAY_ONLY_TWIN_EXCEPTIONS.keys() & {"actual_cultivation_date_ec"}
+        if name in ("planning", "cultivation", "cluster", "cultivation_cluster"):
+            expected |= SEASON_DATE_TWINS
         assert set(form_columns(name)) - columns(mnemonic) <= expected, name
     assert not NOT_STORED_IN_HARVEST & columns("Harvest")  # stored now: then the forms can keep the row's own
 
@@ -242,6 +245,48 @@ def test_the_marks_of_season_crop_life_cycle_and_registered():
     for key in NOT_STORED_IN_HARVEST:
         assert form_columns("sowing")[key]["oan-fill"] == form_columns("harvest")[key]["oan-fill"] == "season"
         assert form_columns("harvest")[key]["widget-readonly"] is True
+
+
+def test_season_dates_have_display_only_ethiopian_twins_in_every_row_form():
+    for name in ("planning", "cultivation", "cluster", "cultivation_cluster"):
+        found = form_columns(name)
+        keys = list(found)
+        for source in ("start_gc", "end_gc"):
+            twin_key = f"{source}_ec"
+            assert keys.index(twin_key) == keys.index(source) + 1, (name, source)
+            assert found[source]["column-group"] == found[twin_key]["column-group"], (name, source)  # one line of the window
+            twin = found[twin_key]
+            assert twin == {
+                "widget": "oan-ethiopian-twin",
+                "column-key": twin_key,
+                "widget-gregorian-field": source,
+                "widget-type": "input",
+                "widget-label": "start_gc_ec" if source == "start_gc" else "end_gc_ec",
+                "widget-readonly": True,
+                "widget-data-path": twin_key,
+                "column-group": "Start date" if source == "start_gc" else "End date",
+                "column-visible-in-table": False,
+            }, (name, twin_key)
+
+
+def test_farmer_registration_date_has_a_display_only_ethiopian_twin():
+    identity = sections()["cropsown_farmer_identity_section_01"]
+    widgets = list(seed_rows.widgets(identity))
+    date_index = next(i for i, widget in enumerate(widgets) if widget.get("widget-id") == "registration_date")
+    twin = widgets[date_index + 1]
+    assert twin == {
+        "widget": "oan-ethiopian-twin",
+        "widget-id": "registration_date_ec",
+        "widget-gregorian-field": "fa120001-0000-4000-8000-000000000001.registration_date",
+        "widget-type": "input",
+        "widget-label": "registration_date_ec",
+        "widget-readonly": True,
+        "widget-data-path": "fa120001-0000-4000-8000-000000000001.registration_date_ec",
+    }
+    assert "registration_date_ec" not in columns("Farmer")
+    assert "widget-twin-save" not in twin
+    for language in ("am", "om", "ti", "en"):
+        assert "registration_date_ec" in seed_rows.translations(language)
 
 
 def test_the_question_names_the_earlier_stages_nearest_first():

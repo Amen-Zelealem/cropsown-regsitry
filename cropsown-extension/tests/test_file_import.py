@@ -118,7 +118,7 @@ CHILD_GROUPS = 3
 # climate infestation fields, whose infestation types are not in Master Data. Display-only Ethiopian twins
 # have no CSV input columns.
 CLUSTER_NOT_IMPORTED = {'cluster_id', 'cluster_area_hectare', 'start_month', 'start_day', 'end_month', 'end_day',
-                        'establishing_date_ec'}
+                        'start_gc_ec', 'end_gc_ec', 'establishing_date_ec'}
 CHILD_NOT_IMPORTED = {
     'cs_cluster_details': CLUSTER_NOT_IMPORTED, 'cs_cultivation_cluster_details': CLUSTER_NOT_IMPORTED,
     'cs_infestation_details': {'infestation_id', 'nutrient_type', 'nutrient_name', 'nutrient_control_method',
