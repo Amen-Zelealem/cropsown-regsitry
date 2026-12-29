@@ -80,11 +80,13 @@ def test_model_source_yields_every_register():
 
 
 
-def test_active_response_templates_are_seeded():
+def test_every_message_type_has_a_seeded_response_template():
+    """Without one the Partner API of platform 1.2.2 stores the message and then answers 500: it cannot write the
+    date in its reply. File imports come in through the staff portal, which writes its own reply."""
     documents = {row["document_id"]: row for row in seed_rows.rows("g2p_registry_documents")}
     for model in seed_rows.rows("data_models"):
         document_id = model["response_template_document_id"]
-        if not model["is_active"] or document_id is None:
+        if not model["is_active"] or model["data_model_mnemonic"].startswith("FILE_IMPORT_TO_"):
             continue
         assert document_id in documents, f'{model["data_model_mnemonic"]} references missing document {document_id}'
         document = documents[document_id]
