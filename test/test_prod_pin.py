@@ -133,6 +133,14 @@ class ClusterTests(unittest.TestCase):
 
 
 class ProdPipelineTests(unittest.TestCase):
+    def test_operator_pipeline_quotes_are_balanced(self):
+        # Jenkins compiles operator.groovy only when someone runs it: an apostrophe inside a single-quoted string (such
+        # as "repository's") ends the string, and every operator action then fails to start.
+        lines = (ROOT / "ci/pipelines/operator.groovy").read_text(encoding="utf-8").splitlines()
+        odd = [n for n, line in enumerate(lines, 1)
+               if not line.lstrip().startswith("//") and len(re.findall(r"(?<!\\)'", line)) % 2]
+        self.assertEqual(odd, [], "lines with an unbalanced single quote in ci/pipelines/operator.groovy")
+
     def test_prod_actions_run_only_on_main_and_deploy_needs_a_backup(self):
         operator = (ROOT / "ci/pipelines/operator.groovy").read_text(encoding="utf-8")
         # main runs the prod actions and the dashboard promotions (which only read staging), nothing that builds.
