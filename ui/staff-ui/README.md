@@ -47,7 +47,7 @@ read-only.
 
 ## Staff UI overrides kept as debt
 
-The eleven overrides below compensate for gaps in the pinned OpenG2P platform staff UI (`deps.json`: `29d2a23`, `@openg2p/registry-widgets` `1.1.9-dev.17`). Each is kept as technical debt until OpenG2P ships the upstream fix.
+The twelve overrides below compensate for gaps in the pinned OpenG2P platform staff UI (`deps.json`: `29d2a23`, `@openg2p/registry-widgets` `1.1.9-dev.17`). Each is kept as technical debt until OpenG2P ships the upstream fix.
 
 1. **Intake form Cancel returns to the registry (#332, G2R-259)**
    - **Why it exists:** Cancelling a new Planning, Cultivation, Sowing, or Harvesting intake form navigated to the submissions list (`/intake-form/<type>`) and ran `window.location.reload()`, leaving staff on the form instead of returning to `/<locale>/register/<type>`.
@@ -116,6 +116,12 @@ The eleven overrides below compensate for gaps in the pinned OpenG2P platform st
    - **Change vs. `29d2a23`:** Copies upstream `RegistryWidgetProvider.tsx`; imports `register.ts` (which registers the Crop widgets) and wraps the store so `validation_*` keys are translated. Previous/Next adds no line to the copy: `register.ts` adds the `sectionNav.ts` style sheet, and `validationMessages.ts` hands it the translated `common.previous`. `sectionNav.ts` styles the library's `.intake-form-prev-btn` / `.intake-form-save-btn` (contrasting fill when available, muted when disabled) and draws the first section's muted Previous as a CSS pseudo-element, which nothing can click or focus.
    - **At the next OpenG2P or widget library upgrade:** Check on the first, a middle and the last section that the classes `intake-form-edit-controls`, `intake-form-prev-btn` and `intake-form-save-btn` are still there and the label of Previous can be read.
    - **Upstream change to delete it:** A registration hook for extension widgets, translated validation messages in `@openg2p/registry-widgets`, and in `IntakeFormLayout` a disabled (not missing) Previous on the first section with distinct available/disabled button styles.
+
+12. **Full export with a reason**
+   - **Why it exists:** Exports hide part of the personal data. Staff with `register:export` and `register:export_full` may ask for the full data, with a reason that the staff API logs. The platform's export dialog has no place for the choice.
+   - **Files:** `ui/staff-ui/overrides/src/app/[locale]/register/[type]/page.tsx`, `ui/staff-ui/overrides/src/features/export/register/components/ExportRecordsModal.tsx`, `ui/staff-ui/overrides/src/app/api/register/export-full-register-records/route.ts`, `ui/staff-ui/overrides/src/oan/fullExport.ts` (tests: `test/full-export.test.mjs`, `cropsown-extension/tests/test_full_export.py`).
+   - **Change vs. `29d2a23`:** Copies the register page and the export dialog. The dialog gets a Partly hidden / Full data choice and a reason, shown only with both permissions; the page sends a full export to its own route. "Export again" in the history always asks for a partly hidden file.
+   - **Upstream change to delete it:** Masked exports with a permission and a logged reason for full ones.
 
 ## Lands from the Farmer Registry
 

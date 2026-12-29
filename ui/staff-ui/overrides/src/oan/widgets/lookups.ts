@@ -32,6 +32,13 @@ export function isCompleteId(kind: IdKind, value: unknown): boolean {
     return kind === 'fayda_fan_id' ? /^[0-9]{16}$/.test(id) : /^FR-[0-9]{10}$/.test(id);
 }
 
+// Whether an identifier a list shows can be this one. The API hides the last digits in lists
+// (FR-90000*****), so the caller reads the whole record before trusting a match.
+export function mayBeId(kind: IdKind, shown: unknown, id: string): boolean {
+    const listed = normalizeId(kind, shown);
+    return listed.length === id.length && [...listed].every((char, index) => char === '*' || char === id[index]);
+}
+
 // The rows a route answers, whatever the wrapping (records route: {records}; section data: a list).
 export function rowsOf(response: unknown): Row[] {
     const body = response as any;
@@ -251,7 +258,7 @@ export async function findFarmer(request: Handler, kind: IdKind, value: unknown)
         const whole: Row[] = [];
         for (const hit of hits.slice(0, MAX_CANDIDATES)) {
             const shown = field(hit, kind);
-            if (shown && normalizeId(kind, shown) !== id) continue;
+            if (shown && !mayBeId(kind, shown, id)) continue;
             const recordId = field(hit, 'internal_record_id');
             if (recordId) whole.push(...(await sectionRecords(request, registerId, recordId, registerId)));
         }
@@ -275,7 +282,7 @@ export async function farmerPlans(
     const plans: Row[] = [];
     for (const hit of hits.slice(0, MAX_CANDIDATES)) {
         const shown = field(hit, kind);
-        if (shown && normalizeId(kind, shown) !== id) continue;
+        if (shown && !mayBeId(kind, shown, id)) continue;
         const recordId = field(hit, 'internal_record_id');
         if (!recordId) continue;
         const [record] = await sectionRecords(request, CROP_SOWN_REGISTER, recordId, CROP_SOWN_REGISTER);

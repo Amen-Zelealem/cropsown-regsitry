@@ -105,6 +105,10 @@ class Initializer(BaseInitializer):
         from .pipeline_change_request import install_farmer_ingest, protect_approval_facts
         protect_approval_facts()
         install_farmer_ingest()
+        from .personal_data_masking import install as install_list_masking
+        install_list_masking()
+        from .full_export_controller import install as install_full_export
+        install_full_export()
 
     def migrate_database(self, args):
         async def migrate():
@@ -112,6 +116,8 @@ class Initializer(BaseInitializer):
                 model = getattr(models, name)
                 await model.create_migrate()
                 await add_missing_columns(model)
+            from .full_export import FullExportLog
+            await FullExportLog.create_migrate()
             # Existing databases: these fields held text before they became multi-selects.
             for prefix in ("G2PRegister", "G2PRegisterHistory", "G2PIntakeForm"):
                 await convert_text_to_list(getattr(models, prefix + "Cultivation"), "land_prep_method")

@@ -28,6 +28,7 @@ const {
   sameSeason,
   farmerPlans,
   findFarmer,
+  mayBeId,
 } = await import('../ui/staff-ui/overrides/src/oan/widgets/lookups.ts');
 
 const root = new URL('../', import.meta.url);
@@ -417,4 +418,22 @@ test('a known Crop Farmer ID does not show the not-in-Crop note for a missing FA
   assert.equal(missingLookupStatus('fayda_fan_id', true, true, undefined), 'idle', 'no registry result cannot say the Crop farmer is missing');
   assert.equal(missingLookupStatus('fayda_fan_id', false, true, 'FARMER_NOT_FOUND'), 'registryMissing');
   assert.equal(missingLookupStatus('farmer_id', true, true, 'FARMER_NOT_FOUND'), 'registryMissing');
+});
+
+test('a farmer and the plans are found when the list hides the last digits of the IDs', async () => {
+  const hide = (row) => ({ internal_record_id: row.internal_record_id, display_fields: [
+    { field_name: 'farmer_id', value: `${row.farmer_id.slice(0, 8)}*****` },
+    { field_name: 'fayda_fan_id', value: `${row.fayda_fan_id.slice(0, 8)}********` },
+  ] });
+  const masked = async (service, endpoint, method, params) => {
+    if (endpoint === 'records') return { records: (params.register_id === FARMER_REGISTER ? [abebe, almaz] : [cropSown]).map(hide) };
+    if (params.section_register_id === PLANNING_REGISTER) return plans;
+    return [abebe, almaz, cropSown].filter((row) => row.internal_record_id === params.internal_record_id);
+  };
+  assert.equal((await findFarmer(masked, 'farmer_id', 'FR-9000000002')).farmer_name, 'Almaz Bekele Haile');
+  assert.equal((await findFarmer(masked, 'fayda_fan_id', '9000000000000001')).farmer_name, 'Abebe Kebede Tadesse');
+  assert.equal(await findFarmer(masked, 'farmer_id', 'FR-9000000009'), undefined);
+  assert.equal((await farmerPlans(masked, 'farmer_id', 'FR-9000000002', '2026', 'SEASON_MEHER')).length, plans.length);
+  assert.equal(mayBeId('farmer_id', 'FR-90000*****', 'FR-8000000002'), false);
+  assert.equal(mayBeId('farmer_id', 'FR-9000000001', 'FR-9000000002'), false);
 });
