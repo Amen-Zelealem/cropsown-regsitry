@@ -56,6 +56,19 @@ image digests under an rc version, deployed with oan-helm `scripts/ci/deliver_st
 develop never built the tree, the build fails, so staging only runs what New Dev ran first. The connector release and
 the dashboard UI follow in the same build. `LOAD_SAMPLE_DATA` (off by default) loads the sample records.
 
+### Promote button
+
+Instead of merging the promotion pull request, run **Promote branch** in Actions with its number. It takes only an open
+pull request of this repository from `develop` to `staging` or from `staging` to `main`, wants the latest run of every
+workflow on its last commit to be green, and then moves the target branch to exactly that commit, without a merge
+commit. It never forces.
+
+- It refuses when the target branch has commits that the source branch lacks, and names them. A pull request merged with
+  a merge commit leaves such a commit: bring the target branch back into the source branch first.
+- It refuses when the commit has no check at all.
+- The move starts no GitHub workflow that runs on a push.
+- A promotion that GitHub refuses because it changes a workflow file has to be pushed by hand.
+
 ### Production
 
 Production is ATI's oan-cluster. Nothing reaches it on a merge: the operator job on `main` runs it, a person starts
