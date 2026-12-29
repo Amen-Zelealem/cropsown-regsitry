@@ -45,7 +45,7 @@ the same immutable profile. Cached archives are not editable Helm sources.
 ## Production pin
 
 `oan-chart-prod.json` pins what production (ATI's oan-cluster, release `cropsown-registry`, namespace `crop`) runs:
-a staging rc from oan-helm `repository/staging/` at a full commit with its SHA-256, ATI's values
+a staging rc from oan-helm `repository/main/` (or `repository/staging/` for one published before main had its own channel) at a full commit with its SHA-256, ATI's values
 (`environments/ati/values/{domain,hosts/crop,crop}.yaml`) and `install/hosts-check.sh` at one oan-helm commit with
 their SHA-256, the versions production may be upgraded from (`upgradeFrom`), and the kubeconfig credential and API
 server. `deploy-prod.sh` uses it (operator actions `prod-dry-run`, `prod-deploy` on `main`); see

@@ -8,7 +8,7 @@ as a tag to every ECR image of it (same digests) and packages the chart again un
 this tree it fails: main only ever gets what staging ran first.
 
 The version is <init.yaml version>-rc.<BUILD_NUMBER> (ci/image_names.py). publish_chart.py then adds
-the archive to repository/staging/, which holds the release candidates beside the staging charts.
+the archive to repository/main/, the channel of main (release candidates published earlier are in repository/staging/).
 
 Needs BUILD_NUMBER, the aws CLI with ECR credentials, git and helm. DRY_RUN=1 tags nothing in ECR. Standard library only:
 it runs on the stock Python 3.7 of the Jenkins agents. Exit codes: 0 promoted, 1 failure.
