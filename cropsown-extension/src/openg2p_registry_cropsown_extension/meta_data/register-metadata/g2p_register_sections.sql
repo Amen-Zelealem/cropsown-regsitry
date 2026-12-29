@@ -171,6 +171,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Start date",
          "widget-readonly": false,
          "widget-data-path": "start_gc",
+         "column-visible-in-table": true,
          "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_start_gc_min"}
         },
@@ -194,6 +195,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "End date",
          "widget-readonly": false,
          "widget-data-path": "end_gc",
+         "column-visible-in-table": true,
          "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_end_gc_min"}
         },
@@ -588,7 +590,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        ],
        "widget-data-add-label": "add_cluster_line",
        "widget-data-operations": {"add": true, "edit": true, "remove": true},
-       "widget-data-visible-columns": ["land_id", "cluster_name", "cluster_id", "cluster_status", "cluster_area_hectare"],
+       "widget-data-visible-columns": ["land_id", "cluster_name", "cluster_id", "cluster_status", "start_gc", "end_gc", "cluster_area_hectare"],
        "widget-data-dialog-title-add": "Add Cluster",
        "widget-data-dialog-title-edit": "Edit Cluster"
       }
@@ -964,6 +966,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Start date",
          "widget-readonly": false,
          "widget-data-path": "start_gc",
+         "column-visible-in-table": true,
          "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_start_gc_min"}
         },
@@ -987,6 +990,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "End date",
          "widget-readonly": false,
          "widget-data-path": "end_gc",
+         "column-visible-in-table": true,
          "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_end_gc_min"}
         },
@@ -1396,7 +1400,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        ],
        "widget-data-add-label": "add_cluster_line",
        "widget-data-operations": {"add": true, "edit": true, "remove": true},
-       "widget-data-visible-columns": ["land_id", "cluster_name", "cluster_id", "season", "cluster_area_hectare"],
+       "widget-data-visible-columns": ["land_id", "cluster_name", "cluster_id", "season", "start_gc", "end_gc", "cluster_area_hectare"],
        "widget-data-dialog-title-add": "Add cultivation cluster",
        "widget-data-dialog-title-edit": "Edit cultivation cluster"
       }
@@ -1662,7 +1666,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Start date",
          "widget-readonly": false,
          "widget-data-path": "start_gc",
-         "widget-data-format": {"calendar": "gregory"},
+         "column-visible-in-table": true,
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_start_gc_min"}
         },
         {
@@ -1685,7 +1690,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "End date",
          "widget-readonly": false,
          "widget-data-path": "end_gc",
-         "widget-data-format": {"calendar": "gregory"},
+         "column-visible-in-table": true,
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_end_gc_min"}
         },
         {
@@ -2077,7 +2083,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        ],
        "widget-data-add-label": "add_cultivation_line",
        "widget-data-operations": {"add": true, "edit": true, "remove": true},
-       "widget-data-visible-columns": ["land_id", "season", "commodity", "actual_crop_area"],
+       "widget-data-visible-columns": ["land_id", "season", "start_gc", "end_gc", "commodity", "actual_crop_area"],
        "widget-data-dialog-title-add": "Add Cultivation",
        "widget-data-dialog-title-edit": "Edit Cultivation"
       }
@@ -3893,6 +3899,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Start date",
          "widget-readonly": false,
          "widget-data-path": "start_gc",
+         "column-visible-in-table": true,
          "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_start_gc_min"}
         },
@@ -3916,6 +3923,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "End date",
          "widget-readonly": false,
          "widget-data-path": "end_gc",
+         "column-visible-in-table": true,
          "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_end_gc_min"}
         },
@@ -4274,7 +4282,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        ],
        "widget-data-add-label": "add_planning_line",
        "widget-data-operations": {"add": true, "edit": true, "remove": true},
-       "widget-data-visible-columns": ["land_id", "season", "commodity", "planned_area"],
+       "widget-data-visible-columns": ["land_id", "season", "start_gc", "end_gc", "commodity", "planned_area"],
        "widget-data-dialog-title-add": "Add Crop Planning",
        "widget-data-dialog-title-edit": "Edit Crop Planning"
       }
