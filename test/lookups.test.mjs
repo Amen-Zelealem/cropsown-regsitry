@@ -413,7 +413,8 @@ test("a plan's area is shown and filled without the digits the database adds", (
 
 test('a known Crop Farmer ID does not show the not-in-Crop note for a missing FAN', () => {
   assert.equal(missingLookupStatus('fayda_fan_id', true, true, 'FARMER_NOT_FOUND'), 'idle');
-  assert.equal(missingLookupStatus('fayda_fan_id', true, true, 'UNAVAILABLE'), 'missing', 'unavailable keeps the existing note');
+  assert.equal(missingLookupStatus('fayda_fan_id', true, true, 'UNAVAILABLE'), 'idle', 'an unavailable Farmer Registry cannot say the Crop farmer is missing');
+  assert.equal(missingLookupStatus('fayda_fan_id', true, true, undefined), 'idle', 'no registry result cannot say the Crop farmer is missing');
   assert.equal(missingLookupStatus('fayda_fan_id', false, true, 'FARMER_NOT_FOUND'), 'registryMissing');
   assert.equal(missingLookupStatus('farmer_id', true, true, 'FARMER_NOT_FOUND'), 'registryMissing');
 });

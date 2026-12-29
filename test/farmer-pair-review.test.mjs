@@ -46,6 +46,7 @@ registerHooks({
 
 const farmRows = await import('../ui/staff-ui/overrides/src/oan/widgets/farmRows.ts');
 const { CROP_SOWN_REGISTER, FARMER_REGISTER } = await import('../ui/staff-ui/overrides/src/oan/widgets/lookups.ts');
+const { SOWING_REGISTER } = await import('../ui/staff-ui/overrides/src/oan/widgets/incidentRules.ts');
 const { canPick } = await import('../ui/staff-ui/overrides/src/oan/widgets/rowRules.ts');
 const { useIncidentStop } = await import('../ui/staff-ui/overrides/src/oan/widgets/useIncidentStop.ts');
 
@@ -435,6 +436,39 @@ test('nobody answers within eight seconds: Submit goes through', async () => {
     await flush();
     assert.equal(res.submitted(), 1, 'submits once eight seconds pass');
     assert.equal(res.toasts().length, 0);
+  } finally {
+    globalThis.setTimeout = originalSetTimeout;
+  }
+});
+
+test('Submit checks the current incident rows after the farmer-pair wait', async () => {
+  const id = 'FR-8400000007';
+  const fan = '8400000000000007';
+  const sql = read('cropsown-extension/src/openg2p_registry_cropsown_extension/meta_data/register-metadata/g2p_register_sections.sql');
+  const from = sql.indexOf("'{", sql.indexOf("'cropsown_infestation_details_section_01'")) + 1;
+  const section = JSON.parse(sql.slice(from, sql.indexOf("\n}',", from) + 2).replaceAll("''", "'"));
+  const table = section.panels[0].panels[0].widgets[0];
+  let values = { [CROP_SOWN_REGISTER]: { farmer_id: id, fayda_fan_id: fan } };
+  let submitted = 0;
+  const store = { getState: () => ({ widget: { values } }) };
+  const submit = useIncidentStop([{ section_ui_schema: section }], undefined, store, () => { submitted += 1; });
+  env.handler = () => new Promise(() => {});
+  env.toasts = [];
+
+  const originalSetTimeout = globalThis.setTimeout;
+  let fire;
+  globalThis.setTimeout = (fn, ms) => ms === 8000 ? (fire = fn, 1) : originalSetTimeout(fn, ms);
+  try {
+    submit();
+    await flush();
+    values = {
+      ...values,
+      [table[SOWING_REGISTER]]: { records: [{ land_id: 'LAND-1', has_pest_disease: true }] },
+    };
+    fire();
+    await flush();
+    assert.equal(submitted, 0, 'the latest Sowing rows require an incident');
+    assert.deepEqual(env.toasts, ['Missing incident LAND-1']);
   } finally {
     globalThis.setTimeout = originalSetTimeout;
   }

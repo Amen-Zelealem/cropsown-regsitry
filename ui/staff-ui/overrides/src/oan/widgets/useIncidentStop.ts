@@ -19,7 +19,7 @@ export function useIncidentStop(sections: unknown, saved: Record<string, any> | 
         const farmerId = topValue(values, 'farmer_id');
         const fan = topValue(values, 'fayda_fan_id');
         const finish = () => {
-            const { missing, stale } = incidentStop(sections, values, saved);
+            const { missing, stale } = incidentStop(sections, store.getState().widget.values, saved);
             if (missing.length) toast.warn(`${say(...MISSING)} ${missing.join(', ')}`);
             if (stale.length) toast.warn(`${say(...STALE)} ${stale.join(', ')}`);
             if (!missing.length && !stale.length) submit();
