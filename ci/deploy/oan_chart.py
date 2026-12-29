@@ -147,7 +147,9 @@ def fetch_values(pin, destination):
     target.write_bytes(data)
     return target.resolve()
 
-PROD_VERSION = r"\d+\.\d+\.\d+-staging\.\d+"
+# A chart of oan-helm's staging channel: <v>-staging.<n> (the staging build) or <v>-rc.<n> (the release candidate the
+# main build makes from it, same image digests). Both are what UAT ran; develop builds are not.
+PROD_VERSION = r"\d+\.\d+\.\d+-(?:staging|rc)\.\d+"
 
 
 def prod_values_files(pin):
@@ -182,7 +184,7 @@ def validate_prod(pin):
     if not pin["repository"].endswith("/repository/staging/"):
         raise ValueError("Prod must pin a chart of oan-helm's staging channel (repository/staging/)")
     if not re.fullmatch(PROD_VERSION, pin["version"]):
-        raise ValueError("Prod must pin a staging rc (<version>-staging.<n>), the chart UAT ran")
+        raise ValueError("Prod must pin a staging rc (<version>-staging.<n> or <version>-rc.<n>), the chart UAT ran")
     if (pin.get("environment"), pin.get("namespace"), pin.get("release")) != ("prod", "crop", "cropsown-registry"):
         raise ValueError("Prod pin must name environment prod, namespace crop and release cropsown-registry")
     if pin.get("promotionReady") is not True:
