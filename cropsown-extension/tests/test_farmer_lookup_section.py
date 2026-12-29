@@ -3,7 +3,7 @@
 The metadata replays (register metadata, then the overlays that run after it) must
 leave exactly two widgets on the first section of each of the four intake forms,
 retire the old Farmer Identity bindings, and stay identical on a second replay.
-Either one is enough: each is required while the other is empty. Saving the section
+Either one is enough at submission. The blank section can be saved as a draft; the server checks identity at submission.
 through the native intake service stores them as typed.
 """
 
@@ -93,11 +93,12 @@ class FarmerLookupSectionTests(unittest.IsolatedAsyncioTestCase):
             fields = [w for w in widgets(section.section_ui_schema)]
             self.assertEqual([w["widget-id"] for w in fields], ["farmer_id", "fayda_fan_id"])
             self.assertTrue(all(w["widget"] == "text" for w in fields))
-            # Neither is required on its own: each is required while the other is empty.
+            # Neither carries a required mark; submitting checks that one of the two is filled.
             self.assertEqual([w["widget-required"] for w in fields], [False, False])
-            self.assertEqual([w["widget-data-options"]["actions"][0]["action"] for w in fields], ["require", "require"])
+            self.assertTrue(all(not w.get("widget-data-options") for w in fields))
             self.assertEqual([w["widget-label"] for w in fields], ["Farmer ID", "Fayda Alias Number (FAN)"])
             self.assertEqual(fields[1]["widget-data-placeholder"], "16-digit FAN")
+            self.assertEqual(fields[1]["widget-data-tooltip"], "The 16-digit Fayda Alias Number, not the 12-digit Fayda ID.")
             self.assertEqual(section.section_ui_schema["section-title"], "Enter either Farmer ID or FAN")
             self.assertNotIn("FIN", str(section.section_ui_schema))
             self.assertNotIn("identity_verification", str(section.section_ui_schema))

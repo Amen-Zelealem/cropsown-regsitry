@@ -152,8 +152,11 @@ def test_every_required_registry_field_is_a_required_question(registry, form_id)
         # Farmer ID or FAN is checked below; any other conditionally required field carries its condition.
         assert asked and (key in LOOKUP or all(
             r["required"] == "yes" or (key in either_or and r["required"].startswith("${")) for r in asked)), (form_id, key, questions[key])
-    # Farmer ID or FAN: one condition, at the FAN, covers both; two that name each other are a loop
-    assert set(LOOKUP) <= either_or, form_id
+    # ODK keeps its own conditional question requirement; the registry web widget does not.
+    lookup = next(schema for mnemonic, _, schema in intake_sections(form_id) if mnemonic == "crop_farmer_lookup")
+    lookup_widgets = list(required.widgets_of(lookup))
+    assert all(not any(rule["action"] == "require" for rule in required._rules(widget.get("widget-data-options")))
+               for widget in lookup_widgets), form_id
     assert {r["name"]: r["required"] for r in rows if r["name"] in ("farmer_id", "fayda_id_entered")} == {
         "farmer_id": None, "fayda_id_entered": "${farmer_id} = ''"}, form_id
     for row in rows:

@@ -193,9 +193,9 @@ def _lookup_section():
     return sections()["crop_farmer_lookup"]
 
 
-def test_the_farmer_lookup_section_requires_the_farmer_id_or_the_fan():
+def test_the_farmer_lookup_fields_are_optional_on_the_form():
     lookup = _lookup_section()
-    assert problems(lookup, {}, messages={}) == ["Enter either Farmer ID or FAN: fill in Farmer ID, Fayda Alias Number (FAN)"]
+    assert problems(lookup, {}, messages={}) == []
     assert problems(lookup, {"farmer_id": "FR-0000000001"}, messages={}) == []
     assert problems(lookup, {"fayda_fan_id": "1234567890123456"}, messages={}) == []
     assert problems(lookup, {"farmer_id": "FR-0000000001", "fayda_fan_id": "1234567890123456"}, messages={}) == []

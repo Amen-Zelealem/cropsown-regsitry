@@ -60,7 +60,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.farmer_id",
-       "widget-data-options": {"actions": [{"action": "require", "condition": {"field": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.fayda_fan_id", "operator": "empty"}}]},
        "widget-data-validation": {"pattern": "^\\s*FR-[0-9]{10}\\s*$", "patternMessage": "validation_farmer_id"},
        "widget-data-placeholder": "FR- followed by 10 digits"
       }
@@ -79,8 +78,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.fayda_fan_id",
-       "widget-data-options": {"actions": [{"action": "require", "condition": {"field": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.farmer_id", "operator": "empty"}}]},
        "widget-data-validation": {"pattern": "^\\s*[0-9](?:\\s*[0-9]){15}\\s*$", "patternMessage": "validation_fayda_fan_id"},
+       "widget-data-tooltip": "The 16-digit Fayda Alias Number, not the 12-digit Fayda ID.",
        "widget-data-placeholder": "16-digit FAN"
       }
      ],

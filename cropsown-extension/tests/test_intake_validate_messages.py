@@ -117,5 +117,5 @@ def test_submit_without_a_farmer_id_or_a_fan_is_refused_with_the_format_of_the_i
     service.ensure_form_complete = AsyncMock()
     with patch.object(intake, "farmer_gate", AsyncMock()) as gate, pytest.raises(G2PRegistryException) as caught:
         run(service.finalize_submission_with_session("s", None, bearer_token="t"))
-    assert "FR- followed by 10 digits" in caught.value.message
+    assert caught.value.message == "Enter either the Farmer ID (FR- followed by 10 digits) or the 16-digit FAN"
     gate.assert_not_awaited()

@@ -34,7 +34,7 @@ FORMS = {
                    'details': 'cs_harvest_details', 'season': 'cs_common_intake_season',
                    'required': {'land_id', 'commodity', 'harvest_date', 'qty_harvested'}},
 }
-IDENTITY = {'farmer_id', 'fayda_id', 'crop_year', 'production_season'}
+IDENTITY = {'farmer_id', 'fayda_alias_number', 'crop_year', 'production_season'}
 GEO = {'region', 'zone', 'woreda', 'kebele', 'latitude', 'longitude'}
 STAFF = ('da_name', 'da_mobile_number', 'supervisor_name', 'supervisor_mobile_number')
 STAFF_PREFIXES = {'cs_planning_details': ('',), 'cs_cultivation_details': ('',), 'cs_cluster_details': ('',),
@@ -241,7 +241,7 @@ def test_blank_file_is_header_only_and_every_column_is_documented(form):
     for n in range(1, CHILD_GROUPS + 1):
         documented.update({c.replace('<n>', str(n)): r for c, r in rows.items() if '<n>' in c})
     assert list(documented) == columns
-    assert {c for c, required in documented.items() if required == 'Yes'} == (IDENTITY - {'farmer_id', 'fayda_id'}) | FORMS[form]['required']
+    assert {c for c, required in documented.items() if required == 'Yes'} == (IDENTITY - {'farmer_id', 'fayda_alias_number'}) | FORMS[form]['required']
 
 
 @pytest.mark.parametrize('form', FORMS)
@@ -330,6 +330,24 @@ def test_either_the_farmer_id_or_the_fan_is_enough(form):
     only_fan = render(form, {**BASE, **NEEDED[form], 'farmer_id': '', 'land_id': 'L1'})['crop_farmer_lookup'][0]
     assert only_fan['farmer_id'] is None and only_fan['fayda_fan_id'] == '0000123456789012'
     assert 'fayda_fin' not in only_fan
+
+
+@pytest.mark.parametrize('form', ['planning', 'cultivation', 'sowing', 'harvesting'])
+def test_fayda_alias_number_is_the_new_import_header_and_old_header_still_works(form):
+    values = {**BASE, **NEEDED[form], 'farmer_id': '', 'fayda_id': '',
+              'fayda_alias_number': '0000123456789012', 'land_id': 'L1'}
+    assert render(form, values)['crop_farmer_lookup'][0]['fayda_fan_id'] == '0000123456789012'
+    values.pop('fayda_alias_number')
+    values['fayda_id'] = '0000123456789012'
+    assert render(form, values)['crop_farmer_lookup'][0]['fayda_fan_id'] == '0000123456789012'
+
+
+@pytest.mark.parametrize('form', ['planning', 'cultivation', 'sowing', 'harvesting'])
+def test_different_old_and_new_fan_columns_are_refused(form):
+    values = {**BASE, **NEEDED[form], 'fayda_alias_number': '0000123456789012',
+              'fayda_id': '0000123456789013', 'land_id': 'L1'}
+    with pytest.raises(UndefinedError, match='fayda_alias_number and fayda_id contain different values'):
+        render(form, values)
 
 
 def test_planning_submission_id_is_the_farmer_id_or_else_the_fan():
@@ -446,7 +464,7 @@ def test_planning_rows_take_the_crop_location_as_text():
 def test_the_template_knows_exactly_the_columns_of_its_blank_file(form):
     template = (ROOT / 'templates' / f'crop_file_import_{form}_intake.j2').read_text(encoding='utf-8')
     listed = re.search(r"\{% set file_columns = (\[.*?\]) %\}", template).group(1)
-    assert json.loads(listed.replace("'", '"')) == header(form)
+    assert json.loads(listed.replace("'", '"')) == header(form)[:2] + ['fayda_id'] + header(form)[2:]
 
 
 @pytest.mark.parametrize('undefined', ENVIRONMENTS)
