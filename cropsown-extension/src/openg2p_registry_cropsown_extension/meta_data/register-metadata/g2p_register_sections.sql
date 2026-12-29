@@ -463,6 +463,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Total cultivated area (timad, a local unit of 0.25 hectares)",
          "widget-readonly": false,
          "widget-data-path": "cluster_area_timad",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
         },
         {
@@ -473,6 +474,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Total cultivated area (hectares)",
          "widget-readonly": true,
          "widget-data-path": "cluster_area_hectare",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
         },
         {
@@ -483,6 +485,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Planned area (hectares)",
          "widget-readonly": false,
          "widget-data-path": "cluster_plan",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
         },
         {
@@ -493,6 +496,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Collected land (hectares)",
          "widget-readonly": false,
          "widget-data-path": "collected_land",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
         },
         {
@@ -503,6 +507,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Quantity collected (quintal)",
          "widget-readonly": false,
          "widget-data-path": "collected_quintal",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
         },
         {
@@ -513,6 +518,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Area collected by combine harvester (hectares)",
          "widget-readonly": false,
          "widget-data-path": "collected_by_combiner",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
         },
         {
@@ -576,6 +582,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Number of Smallholders",
          "widget-readonly": false,
          "widget-data-path": "number_of_smallholders",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "integer", "thousandSeparator": ","}
         }
        ],
@@ -1259,6 +1266,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Total cultivated area (timad, a local unit of 0.25 hectares)",
          "widget-readonly": false,
          "widget-data-path": "cluster_area_timad",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
         },
         {
@@ -1269,6 +1277,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Total cultivated area (hectares)",
          "widget-readonly": true,
          "widget-data-path": "cluster_area_hectare",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
         },
         {
@@ -1279,6 +1288,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Actual planned area (hectares)",
          "widget-readonly": false,
          "widget-data-path": "cluster_plan",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
         },
         {
@@ -1289,6 +1299,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Actual collected land (hectares)",
          "widget-readonly": false,
          "widget-data-path": "collected_land",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
         },
         {
@@ -1299,6 +1310,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Actual quantity collected (quintal)",
          "widget-readonly": false,
          "widget-data-path": "collected_quintal",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
         },
         {
@@ -1309,6 +1321,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Actual area collected by combine harvester (hectares)",
          "widget-readonly": false,
          "widget-data-path": "collected_by_combiner",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
         },
         {
@@ -1377,6 +1390,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Number of Smallholders",
          "widget-readonly": false,
          "widget-data-path": "number_of_smallholders",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "integer", "thousandSeparator": ","}
         }
        ],
@@ -1458,6 +1472,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Total land area (hectares)",
          "widget-readonly": true,
          "widget-data-path": "land_area",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
         },
         {
@@ -1833,6 +1848,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Actual Growth Duration (days)",
          "widget-readonly": false,
          "widget-data-path": "actual_growth_duration_days",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "integer", "thousandSeparator": ","}
         },
         {
@@ -1843,6 +1859,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Actual crop area (hectares)",
          "widget-readonly": false,
          "widget-data-path": "actual_crop_area",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
         },
         {
@@ -1853,6 +1870,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Actual Yield (quintal)",
          "widget-readonly": false,
          "widget-data-path": "actual_yield",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
         },
         {
@@ -1967,6 +1985,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Actual Seed Quantity (kg)",
          "widget-readonly": false,
          "widget-data-path": "actual_seed_qty",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
         },
         {
@@ -1995,6 +2014,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Actual Fertilizer Quantity (kg)",
          "widget-readonly": false,
          "widget-data-path": "actual_fertilizer_qty",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
         },
         {
@@ -2352,6 +2372,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Area harvested, cluster (hectares)",
          "widget-readonly": false,
          "widget-data-path": "cluster_area_harvested",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
          "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "CLUSTERED", "operator": "contains"}}
         },
@@ -2380,6 +2401,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Quantity harvested, cluster (quintal)",
          "widget-readonly": false,
          "widget-data-path": "cluster_qty_harvested",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
          "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "CLUSTERED", "operator": "contains"}}
         },
@@ -2391,6 +2413,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Post-harvest Loss (%)",
          "widget-readonly": false,
          "widget-data-path": "cluster_post_harvest_loss_pct",
+         "widget-data-validation": {"min": 0, "max": 100},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
          "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "CLUSTERED", "operator": "contains"}}
         },
@@ -2402,6 +2425,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Quantity Stored (quintal)",
          "widget-readonly": false,
          "widget-data-path": "cluster_qty_stored",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
          "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "CLUSTERED", "operator": "contains"}}
         },
@@ -2413,6 +2437,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Quantity Sold (quintal)",
          "widget-readonly": false,
          "widget-data-path": "cluster_qty_sold",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
          "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "CLUSTERED", "operator": "contains"}}
         },
@@ -2472,6 +2497,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Total land area (hectares)",
          "widget-readonly": true,
          "widget-data-path": "land_area",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
          "widget-data-options": {
           "action": "show",
@@ -2785,6 +2811,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Area harvested (hectares)",
          "widget-readonly": false,
          "widget-data-path": "area_harvested",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
          "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}}
         },
@@ -2813,6 +2840,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Quantity Harvested (quintal)",
          "widget-readonly": false,
          "widget-data-path": "qty_harvested",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
          "widget-data-options": {
           "actions": [
@@ -2832,6 +2860,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Post-harvest Loss (%)",
          "widget-readonly": false,
          "widget-data-path": "post_harvest_loss_pct",
+         "widget-data-validation": {"min": 0, "max": 100},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
          "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}}
         },
@@ -2843,6 +2872,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Quantity Stored (quintal)",
          "widget-readonly": false,
          "widget-data-path": "qty_stored",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
          "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}}
         },
@@ -2854,6 +2884,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Quantity Sold (quintal)",
          "widget-readonly": false,
          "widget-data-path": "qty_sold",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
          "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}}
         }
@@ -3672,6 +3703,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Total land area (hectares)",
          "widget-readonly": true,
          "widget-data-path": "land_area",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
         },
         {
@@ -4042,6 +4074,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Average growth duration (days)",
          "widget-readonly": false,
          "widget-data-path": "growth_duration_days",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "integer", "thousandSeparator": ","}
         },
         {
@@ -4052,6 +4085,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Planned crop area (hectares)",
          "widget-readonly": false,
          "widget-data-path": "planned_area",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
          "oan-max-column": "land_area",
          "oan-max-message": "Planned crop area ({value} hectares) cannot be greater than Total land area ({max} hectares)."
@@ -4064,6 +4098,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Expected yield (quintals)",
          "widget-readonly": false,
          "widget-data-path": "expected_yield",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
         },
         {
@@ -4103,6 +4138,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Planned Labour",
          "widget-readonly": false,
          "widget-data-path": "planned_labor",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "integer", "thousandSeparator": ","}
         },
         {
@@ -4149,6 +4185,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Planned Seed Quantity (kg)",
          "widget-readonly": false,
          "widget-data-path": "planned_seed_qty",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
         },
         {
@@ -4177,6 +4214,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Planned Fertilizer Quantity (kg)",
          "widget-readonly": false,
          "widget-data-path": "planned_fertilizer_qty",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
         },
         {
@@ -4614,6 +4652,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Total cultivated area (hectares)",
          "widget-readonly": false,
          "widget-data-path": "cluster_area_hectare",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
          "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "CLUSTERED", "operator": "contains"}}
         },
@@ -4625,6 +4664,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Area sown, cluster (hectares)",
          "widget-readonly": false,
          "widget-data-path": "cluster_area_sown",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
          "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "CLUSTERED", "operator": "contains"}}
         },
@@ -4695,6 +4735,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Total land area (hectares)",
          "widget-readonly": true,
          "widget-data-path": "land_area",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
          "widget-data-options": {
           "action": "show",
@@ -5015,6 +5056,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Area sown (hectares)",
          "widget-readonly": false,
          "widget-data-path": "area_sown",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
          "widget-data-options": {
           "actions": [
@@ -5053,6 +5095,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Actual Fertilizer Quantity (kg)",
          "widget-readonly": false,
          "widget-data-path": "fertilizer_qty",
+         "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
          "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}}
         },
