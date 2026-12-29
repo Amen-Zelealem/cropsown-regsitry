@@ -1,6 +1,6 @@
 // The main branch builds nothing. A merge into main promotes the chart that staging ran from this source tree to a
 // release candidate: the same image digests get the tag <init.yaml version>-rc.<BUILD_NUMBER> in ECR,
-// and the chart is packaged again under that version and published to repository/staging/ of oan-helm.
+// and the chart is packaged again under that version and published to repository/main/ of oan-helm.
 // See ci/release/promote_rc.py and scripts/ci/promote_chart.py of oan-helm.
 // The build fails if staging never ran this tree: main only gets what staging ran first. Nothing is deployed here:
 // UAT (ATI) moves to a release candidate by its pin in oan-helm environments/ati/, and prod by the operator job.
@@ -47,7 +47,7 @@ def call() {
                 }
             }
             stage('Publish release candidate') {
-                // repository/staging/ of oan-helm. A rerun of the same commit finds it published already (exit 4).
+                // repository/main/ of oan-helm. A rerun of the same commit finds it published already (exit 4).
                 when { allOf { branch 'main'; not { changeRequest() } } }
                 steps {
                     withCredentials([usernamePassword(credentialsId: 'oan-helm-fork-token', usernameVariable: 'GH_USER', passwordVariable: 'GH_TOKEN')]) {

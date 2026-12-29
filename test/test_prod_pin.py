@@ -27,7 +27,7 @@ def metadata(version, chart="openg2p-cropsown-registry"):
 class CommittedProdPinTests(unittest.TestCase):
     def test_committed_pin_is_a_staging_rc_with_atis_values(self):
         pin = oan_chart.prod_profile()
-        self.assertTrue(pin["repository"].endswith("/repository/staging/"))
+        self.assertRegex(pin["repository"], r"/repository/(staging|main)/$")
         self.assertRegex(pin["version"], r"^\d+\.\d+\.\d+-(staging|rc)\.\d+$")
         self.assertEqual([url.rsplit("/environments/", 1)[1] for url, _ in oan_chart.prod_values_files(pin)],
                          ["ati/values/domain.yaml", "ati/values/hosts/crop.yaml", "ati/values/crop.yaml"])
@@ -55,8 +55,15 @@ class ProdPinRulesTests(unittest.TestCase):
             oan_chart.validate_prod(self.pin)
 
     def test_develop_channel_is_rejected(self):
-        self.pin["repository"] = self.pin["repository"].replace("/repository/staging/", "/repository/")
-        self.rejected("staging channel")
+        self.pin["repository"] = re.sub(r"/repository/(staging|main)/$", "/repository/", self.pin["repository"])
+        self.rejected("staging or main channel")
+
+    def test_main_channel_holds_only_release_candidates(self):
+        self.pin["repository"] = re.sub(r"/repository/(staging|main)/$", "/repository/main/", self.pin["repository"])
+        self.pin.update(version="1.0.9-rc.3", upgradeFrom=[])
+        self.assertIs(oan_chart.validate_prod(self.pin), self.pin)
+        self.pin["version"] = "1.0.9-staging.3"
+        self.rejected("only the release candidates")
 
     def test_develop_build_is_rejected(self):
         self.pin["version"] = "1.0.0-develop.14"
