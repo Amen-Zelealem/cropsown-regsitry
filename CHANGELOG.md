@@ -12,6 +12,8 @@ the git log and the pull requests.
 - The first section of the four intake forms says in its heading that a Farmer ID or a FAN is required.
 - The estimated age of a farmer shows read-only in the Farmer identity section, so an update from the Farmer Registry reaches it.
 - Changes to an existing farmer from another registry now wait for both officer approval stages.
+- The staff API hides part of names, Farmer ID, FAN, phone numbers and email in every list (registers, submissions, change requests, tasks) and in Excel and CSV exports (`Abebe ****`, `FR-90000*****`); opening a record shows them in full.
+- Excel and CSV exports also hide disability and exact coordinates, and keep only the year of a birth date. Staff with the new permission `register:export_full` (and `register:export`) can export the full data after giving a reason; `cropsown_full_export_log` keeps who, when, which register and why.
 - Ethiopian calendar dates now appear beside season start and end dates in Planning, Cultivation, Cluster and Cultivation Cluster rows; Farmer registration dates also have a display-only Ethiopian twin.
 - The Crop sown list and its cards show the farmer name first, then Farmer ID and the place; the FAN stands behind Kebele and is no longer among the six columns shown.
 - Equal crop rows are allowed, and cross-stage date checks use the earliest available date.

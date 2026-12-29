@@ -7,6 +7,7 @@ import {
     field,
     findFarmer,
     isCompleteId,
+    mayBeId,
     normalizeId,
     rowsOf,
     sameSeason,
@@ -113,7 +114,7 @@ export async function farmerStages(
     for (const hit of await searchAll(request, CROP_SOWN_REGISTER, id)) {
         const shown = field(hit, kind);
         const recordId = field(hit, 'internal_record_id');
-        if (!recordId || (shown && normalizeId(kind, shown) !== id)) continue;
+        if (!recordId || (shown && !mayBeId(kind, shown, id))) continue;
         const [record] = await sectionRecords(request, CROP_SOWN_REGISTER, recordId, CROP_SOWN_REGISTER);
         if (!record || normalizeId(kind, field(record, kind)) !== id || !sameSeason(record, cropYear, season)) continue;
         if (['', 'ACTIVE'].includes(field(record, 'record_status').toUpperCase())) recordIds.push(recordId);
