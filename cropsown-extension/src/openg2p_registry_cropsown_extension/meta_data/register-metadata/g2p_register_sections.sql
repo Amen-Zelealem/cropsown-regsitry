@@ -92,7 +92,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
   }
  ],
  "section-id": "crop_farmer_lookup",
- "section-title": "Enter either Farmer ID or FAN",
+ "section-title": "Enter Farmer ID or FAN (one of the two is required)",
  "section-editable": true,
  "section-required-for-submit": true
 }',FALSE,FALSE,FALSE,FALSE),

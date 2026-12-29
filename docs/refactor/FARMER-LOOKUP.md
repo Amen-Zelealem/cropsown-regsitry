@@ -1,7 +1,7 @@
 # Farmer lookup: the first intake section
 
 Every intake form of the Crop Sown registry starts with one section, **Farmer lookup**
-(section id and mnemonic `crop_farmer_lookup`), on the four intake forms (Planning, Cultivation, Sowing, Harvesting). It holds exactly two fields, and the section is titled "Enter either Farmer ID or FAN":
+(section id and mnemonic `crop_farmer_lookup`), on the four intake forms (Planning, Cultivation, Sowing, Harvesting). It holds exactly two fields, and the section is titled "Enter Farmer ID or FAN (one of the two is required)":
 
 | Field | Rule |
 | --- | --- |

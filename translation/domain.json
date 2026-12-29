@@ -1429,7 +1429,7 @@
   "Meher (main rains)": "Meher (main rains)",
   "Teff": "Teff",
   "Farmer lookup": "Farmer lookup",
-  "Enter either Farmer ID or FAN": "Enter either Farmer ID or FAN",
+  "Enter Farmer ID or FAN (one of the two is required)": "Enter Farmer ID or FAN (one of the two is required)",
   "Production season": "Production season",
   "Crop location": "Crop location",
   "cs_common_intake_record": "Farmer identity",
