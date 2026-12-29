@@ -6,6 +6,7 @@ the git log and the pull requests.
 
 ## [Unreleased]
 
+- The estimated age of a farmer shows read-only in the Farmer identity section, so an update from the Farmer Registry reaches it.
 - Changes to an existing farmer from another registry now wait for both officer approval stages.
 - Ethiopian calendar dates now appear beside season start and end dates in Planning, Cultivation, Cluster and Cultivation Cluster rows; Farmer registration dates also have a display-only Ethiopian twin.
 - The Crop sown list and its cards show the farmer name first, then Farmer ID and the place; the FAN stands behind Kebele and is no longer among the six columns shown.

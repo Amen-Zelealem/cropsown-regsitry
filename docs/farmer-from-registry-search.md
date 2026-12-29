@@ -25,7 +25,7 @@ Farmer Registry change ──profile notice──▶ WebSub receiver ─▶ inge
   pipeline; one request per message, for the identity section (seed `97w_farmer_update_from_registry.sql`).
   The platform classifies an update to one section per message, so the profile fields an update must carry sit in the
   identity section: marital status is there as a read-only choice that holds the Farmer Registry's code and shows the
-  word of its Master Data list. Every coded Farmer field is shown this way, from the list the Farmer Registry uses;
+  word of its Master Data list, and the estimated age stands beside it, read-only. Every coded Farmer field is shown this way, from the list the Farmer Registry uses;
   the answer carries codes, never labels.
 * **Approval is configuration.**
   * A new farmer arrives through a form only the pipeline fills, so its intake binding is an auto-approve policy

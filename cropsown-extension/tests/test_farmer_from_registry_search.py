@@ -19,7 +19,7 @@ PACKAGE = Path(__file__).resolve().parents[1] / "src/openg2p_registry_cropsown_e
 REFERENCE = {
     "farmer_id": "FR-8137503625", "fan": "0000202611240001", "first_name": "Abebe",
     "middle_name": "Kebede", "last_name": "Tadesse", "gender": "Female", "birth_date": "1985-03-15",
-    "language_spoken": "Amharic", "first_name_amh": "አበበ", "marital_status": "SINGLE", "disabled": False,
+    "language_spoken": "Amharic", "first_name_amh": "አበበ", "estimated_age": 41, "marital_status": "SINGLE", "disabled": False,
     "income_sources": ["crop", "livestock"], "mobile_number": "912345678", "email": None,
     "latitude": 9.0054, "geo_lowest_level_value_id": "ET14010101", "geo_code_hierarchy_json": {"l0": "ET"},
 }
@@ -115,6 +115,16 @@ def test_the_identity_section_carries_the_marital_status_code():
     (widget,) = [w for p in json.loads(section["section_ui_schema"])["panels"] for q in p["panels"]
                  for w in q["widgets"] if w["widget-id"] == "marital_status"]
     assert widget["widget-data-path"].endswith(".marital_status")
+
+
+def test_the_identity_section_carries_the_estimated_age():
+    assert render(REFERENCE)["cs_farmer_identity"][0]["estimated_age"] == 41
+    section = [r for r in rows("g2p_register_sections") if r["section_id"] == "cropsown_farmer_identity_section_01"][0]
+    (widget,) = [w for p in json.loads(section["section_ui_schema"])["panels"] for q in p["panels"]
+                 for w in q["widgets"] if w["widget-id"] == "estimated_age"]
+    assert widget["widget"] == "display"
+    assert widget["widget-readonly"] is True
+    assert widget["widget-data-path"].endswith(".estimated_age")
 
 
 def test_a_value_the_answer_lacks_is_left_out_but_false_is_kept():

@@ -5739,6 +5739,15 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-data-path": "fa120001-0000-4000-8000-000000000001.mobile_number"
       },
       {
+       "widget": "display",
+       "widget-id": "estimated_age",
+       "widget-type": "display",
+       "widget-label": "Estimated age",
+       "widget-readonly": true,
+       "widget-required": false,
+       "widget-data-path": "fa120001-0000-4000-8000-000000000001.estimated_age"
+      },
+      {
        "widget": "select",
        "widget-id": "marital_status",
        "widget-type": "input",
