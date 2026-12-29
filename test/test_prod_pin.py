@@ -28,7 +28,7 @@ class CommittedProdPinTests(unittest.TestCase):
     def test_committed_pin_is_a_staging_rc_with_atis_values(self):
         pin = oan_chart.prod_profile()
         self.assertTrue(pin["repository"].endswith("/repository/staging/"))
-        self.assertRegex(pin["version"], r"^\d+\.\d+\.\d+-staging\.\d+$")
+        self.assertRegex(pin["version"], r"^\d+\.\d+\.\d+-(staging|rc)\.\d+$")
         self.assertEqual([url.rsplit("/environments/", 1)[1] for url, _ in oan_chart.prod_values_files(pin)],
                          ["ati/values/domain.yaml", "ati/values/hosts/crop.yaml", "ati/values/crop.yaml"])
         self.assertTrue(oan_chart.is_deployable(pin, "prod"))
@@ -61,6 +61,11 @@ class ProdPinRulesTests(unittest.TestCase):
     def test_develop_build_is_rejected(self):
         self.pin["version"] = "1.0.0-develop.14"
         self.rejected("staging rc")
+
+    def test_staging_build_and_main_release_candidate_are_accepted(self):
+        for version in ("1.0.26-staging.43", "1.0.26-rc.4"):
+            pin = dict(self.pin, version=version, upgradeFrom=["1.0.0-staging.60"])
+            self.assertEqual(oan_chart.validate_prod(pin)["version"], version)
 
     def test_moving_commit_is_rejected(self):
         self.pin["repository"] = re.sub(r"[0-9a-f]{40}", "main", self.pin["repository"])

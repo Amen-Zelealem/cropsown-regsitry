@@ -1,17 +1,17 @@
 {
   "registry": {
-    "repository": "https://raw.githubusercontent.com/Centre-for-Open-Societal-Systems/oan-helm/eb6908dd453d5e266237f2c12a309edbbdc9760f/repository/staging/",
+    "repository": "https://raw.githubusercontent.com/Centre-for-Open-Societal-Systems/oan-helm/1ec9cb37a30f56f523e80689a7e80b3d2b3d8547/repository/staging/",
     "name": "openg2p-cropsown-registry",
-    "version": "1.0.0-staging.60",
-    "sha256": "36698e49a95d9fc66da55c3fbd279b26136dd7dc5f582a0616a8ec59562a424f",
-    "sourceCommit": "8e3bb0e45ea6e7ba7df855720bdc3869cb6ad209",
-    "promotedFrom": "1.0.0-develop.317",
-    "platformVersion": "1.2.2-rc.614",
+    "version": "1.0.26-rc.4",
+    "sha256": "bd6d9666c5711ef96bd0777c787fd51facb55f9afecd075420d7557184d5a185",
+    "sourceCommit": "84b6ae2af3a306d837f5e7262c8721f1ed619fa7",
+    "promotedFrom": "1.0.26-staging.43",
+    "platformVersion": "1.2.2-rc.625",
     "promotionReady": true,
     "environment": "prod",
     "namespace": "crop",
     "release": "cropsown-registry",
-    "upgradeFrom": [],
+    "upgradeFrom": ["1.0.0-staging.60"],
     "cluster": {
       "kubeconfigCredential": "prod-crop-kubeconfig",
       "apiServers": ["https://rancher.ati.gov.et/k8s/clusters/c-m-jxz2kvq4"]
