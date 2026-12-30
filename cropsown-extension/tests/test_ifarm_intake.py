@@ -107,6 +107,20 @@ def test_quantities_already_in_quintal_are_kept_and_an_unknown_unit_is_refused()
     assert "quantity_unit" not in render(no_quantities)["cs_harvest_details"][0]
 
 
+def test_a_production_record_without_the_unit_key_is_refused():
+    sent = production()
+    del sent["record"]["cs_harvest_details"][0]["quantity_unit"]
+    with pytest.raises(UndefinedError, match="qty_harvested in an unknown unit: none"):
+        render(sent)
+
+
+@pytest.mark.parametrize("field", ["qty_harvested", "qty_sold", "qty_stored"])
+@pytest.mark.parametrize("value", ["1,000", "ten"])
+def test_a_quantity_that_is_not_a_number_is_refused(field, value):
+    with pytest.raises(UndefinedError, match=f"gives {field} as something that is not a number"):
+        render(production(**{field: value}))
+
+
 @pytest.mark.parametrize(("payload", "message"), [
     (activity("grazing"), "Unknown iFarm share_id: grazing"),
     (activity("sowing", {"fayda_id": "123456789012"}), "no Farmer ID")])
