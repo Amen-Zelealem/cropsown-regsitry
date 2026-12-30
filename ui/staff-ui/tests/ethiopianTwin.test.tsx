@@ -437,7 +437,7 @@ it('real Farmer date input saves date of birth and Ethiopian twin from the seede
 it('routes an unfinished date in the real edit portal and holds its Save once', async () => {
     const rendered = renderSeededSection(SEEDED_FARMER, farmerOldRecord);
     installDateEntry(rendered.store, {
-        fullDateMessage: 'validation_date_full',
+        message: 'validation_date_full',
         translateAction: (action) => translateValidationAction(action, (key) => key === 'validation_date_full' ? 'Enter the full date' : undefined),
     }, rendered.view.container);
     fireEvent.click(screen.getByRole('button', { name: /edit/i }));

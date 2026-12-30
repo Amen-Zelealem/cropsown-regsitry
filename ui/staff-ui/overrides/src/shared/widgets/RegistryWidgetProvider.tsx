@@ -45,7 +45,7 @@ export function RegistryWidgetProvider({
   );
   const dateOptions = {
     translateAction: (action: unknown) => translateValidationAction(action, (key) => lookup.current(key)),
-    fullDateMessage: 'validation_date_full',
+    message: 'validation_date_full',
   };
   installDateEntry(widgetStore, dateOptions);
 
