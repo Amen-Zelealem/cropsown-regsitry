@@ -81,6 +81,15 @@ function holdUnfinished(event: Event): void {
 function reportUnfinished(event: Event): void {
     const input = dateInput(event.target);
     if (!input || (!unfinished.has(input) && !isUnfinished(input))) return;
+    if (input.value === '' && !input.validity.badInput) {
+        // Every part was deleted. The browser reported only the first deletion, so the empty box is reported now.
+        const entry = entryFor(input);
+        const id = idOf(input);
+        if (entry && id && entry.store.getState().widget.errors?.[id]?.length) entry.store.dispatch(setError({ widgetId: id, errors: [] }));
+        unfinished.delete(input);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        return;
+    }
     unfinished.add(input);
     showFullDateMessage(input);
 }

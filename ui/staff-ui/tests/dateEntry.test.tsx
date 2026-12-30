@@ -92,6 +92,29 @@ describe('date entry', () => {
     await act(async () => button.click()); expect(clicks).toBe(0);
     await act(async () => button.click()); expect(clicks).toBe(1);
   });
+  it.each(['1985-10-05', undefined])('removes the date (%s) when all parts are deleted, though only the first deletion is reported', async (initial) => {
+    const store = translatedStore();
+    if (initial) act(() => store.dispatch(setValues({ [ROOT]: { start_date: initial } } as never)));
+    const input = await mount(store);
+    const button = document.createElement('button'); button.className = 'intake-form-save-btn'; host!.append(button);
+    let clicks = 0; button.addEventListener('click', () => clicks++);
+    await act(async () => report(input, '', true));
+    // The browser sends nothing more while the other parts are deleted.
+    Object.defineProperty(input, 'validity', { configurable: true, value: { badInput: false } });
+    await act(async () => input.dispatchEvent(new Event('focusout', { bubbles: true })));
+    expect(input.value).toBe(''); expect(saved(store)).toBeFalsy();
+    expect(store.getState().widget.errors.start_date ?? []).toHaveLength(0);
+    await act(async () => button.click()); expect(clicks).toBe(1); expect(saved(store)).toBeFalsy();
+  });
+  it('takes the message away when a half typed date in an empty field is deleted again', async () => {
+    const store = translatedStore(); const input = await mount(store);
+    await act(async () => report(input, '', true));
+    await act(async () => input.dispatchEvent(new Event('focusout', { bubbles: true })));
+    expect(store.getState().widget.errors.start_date).toContain('Enter the full date');
+    Object.defineProperty(input, 'validity', { configurable: true, value: { badInput: false } });
+    await act(async () => input.dispatchEvent(new Event('focusout', { bubbles: true })));
+    expect(store.getState().widget.errors.start_date ?? []).toHaveLength(0);
+  });
   it('routes the unfinished-date message to the provider that owns the input', async () => {
     const firstStore = createWidgetStore(); const secondStore = createWidgetStore();
     const first = document.createElement('div'); const second = document.createElement('div');
