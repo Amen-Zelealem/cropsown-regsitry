@@ -3544,10 +3544,10 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "oan-row-validation": {
           "max": 100,
           "min": 0,
-          "pattern": "^\\s*(100([.]0*)?|[0-9]{1,2}([.][0-9]*)?|[.][0-9]+)\\s*%?\\s*$",
+          "pattern": "^\\s*0*(100([.]0+)?|[0-9]{1,2}([.][0-9]+)?)\\s*$",
           "patternMessage": "validation_damage_percent"
          },
-         "widget-data-placeholder": "A percentage from 0 to 100"
+         "widget-data-placeholder": "validation_damage_percent"
         }
        ],
        "widget-data-add-label": "add_infestation_line",

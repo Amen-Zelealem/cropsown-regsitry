@@ -165,8 +165,8 @@ test('type, date, severity and damage are checked in the row window, not in the 
   assert.equal(windowColumns(columns).filter((item) => item[ROW_VALIDATION]).length, 4);
   const { pattern, min, max } = inWindow.estimated_damage_pct;
   assert.deepEqual([min, max], [0, 100]);
-  for (const good of ['0', '100', '100.0', '7.5', ' 50 % ', '99.99']) assert.match(good, new RegExp(pattern), good);
-  for (const bad of ['101', '100.5', '-1', '1000', 'ten', '1.2.3', '%', '5 5']) assert.doesNotMatch(bad, new RegExp(pattern), bad);
+  for (const good of ['0', '100', '100.0', '7.5', ' 50 ', '99.99']) assert.match(good, new RegExp(pattern), good);
+  for (const bad of ['101', '100.5', '-1', '1000', 'ten', '1.2.3', '%', '5 5', '50%', ' 50 % ', '50.', '.5']) assert.doesNotMatch(bad, new RegExp(pattern), bad);
 });
 
 test('a reopened draft: its saved rows count until the form holds them, then what the form holds', () => {
