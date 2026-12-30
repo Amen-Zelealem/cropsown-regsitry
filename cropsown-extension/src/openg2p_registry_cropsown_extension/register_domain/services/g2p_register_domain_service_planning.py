@@ -8,7 +8,7 @@ from .domain_compute_utils import (
     is_date_in_season,
 )
 
-from .domain_validation_utils import as_float, parse_date, validation_error, field_label
+from .domain_validation_utils import as_float, parse_date, validation_error
 
 _logger = logging.getLogger("g2p-register-domain-service")
 
@@ -52,10 +52,11 @@ class G2PRegisterDomainServicePlanning(G2PRegisterDomainService):
 
 
             compute_season_parts(record)
-            self._validate_date_in_season(record, "planned_date")
+            self._validate_date_in_season(record)
             self._validate_planned_area(record)
-            from .domain_validation_utils import validate_season_window
+            from .domain_validation_utils import validate_date_in_window, validate_season_window
             validate_season_window(record)
+            validate_date_in_window(record, "planned_date", "Planned date")
             self._validate_planned_date(record)
         self._validate_cumulative_planned_area(active_records)
 
@@ -98,15 +99,11 @@ class G2PRegisterDomainServicePlanning(G2PRegisterDomainService):
         if planned_date is not None and planned_date.year > date.today().year + 1:
             validation_error("Planned date must not be more than one season ahead")
 
-    def _validate_date_in_season(self, record: dict, field: str) -> None:
-        """Odoo: `_check_season_crop_required` — the date must fall inside the
-        season window carried on the record."""
-        value = parse_date(record.get(field))
-        if value is None:
-            return
-        if not is_date_in_season(value, record.get("start_month"), record.get("start_day"),
-                                 record.get("end_month"), record.get("end_day")):
-            validation_error(f"{field_label(field)} is outside the season dates of this record")
+    def _validate_date_in_season(self, record: dict) -> None:
+        """Month and day only, for rows from ODK or a file that carry no season dates."""
+        if not is_date_in_season(parse_date(record.get("planned_date")), record.get("start_month"),
+                                 record.get("start_day"), record.get("end_month"), record.get("end_day")):
+            validation_error("Planned date is outside the season dates of this record")
 
     def construct_search_text(self, payload: dict, extra: list[str] = None) -> str:
         _logger.info("Constructing search text for planning")
