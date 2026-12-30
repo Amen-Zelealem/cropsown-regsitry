@@ -85,6 +85,25 @@ test('only the same crop year and season, and only active records', async () => 
   assert.deepEqual(planning.rows.map((r) => r.land_id), ['RIGHT']);
 });
 
+for (const [how, farmer_id, fayda_fan_id] of [['partly hidden', 'FR-00000*****', '12345678********'], ['fully hidden', '****', '****']]) {
+  test(`the earlier stages are found when the list shows the IDs ${how}`, async () => {
+    const at = (land) => ({ [rows]: [{ land_id: land }] });
+    const { request } = register([
+      cropRecord('a', {}, at('RIGHT')),
+      // Another farmer's record that the search also finds: it has the identifiers in another field.
+      cropRecord('b', { farmer_id: 'FR-0000000002', fayda_fan_id: '1234567890123457', remarks: `${FARMER} ${FAN}` }, at('OTHER-FARMER')),
+    ]);
+    const masked = async (service, endpoint, method, params) => {
+      const answer = await request(service, endpoint, method, params);
+      return endpoint === 'records' ? { records: answer.records.map((r) => ({ ...r, farmer_id, fayda_fan_id })) } : answer;
+    };
+    for (const [kind, id] of [['farmer_id', FARMER], ['fayda_fan_id', FAN]]) {
+      const [planning] = await farmerStages(masked, kind, id, '2018', 'MEHER', ['planning'], false);
+      assert.deepEqual(planning.rows.map((r) => r.land_id), ['RIGHT'], kind);
+    }
+  });
+}
+
 test('the stages come in the order of the question; clustered land has its own registers', async () => {
   const { request, calls } = register([cropRecord('a')]);
   const stages = await farmerStages(request, 'farmer_id', FARMER, '2018', 'MEHER', ['sowing', 'cultivation', 'planning'], true);

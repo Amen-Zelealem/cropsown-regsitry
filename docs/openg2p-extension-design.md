@@ -38,7 +38,27 @@ There is no hook on intake submit or approval.
 | `PipelineChangeRequestWorkerService` | The platform never starts approval for an ingested update | No. Not fixed in 1.3.2 either |
 | `OANRegistrantAuthenticationService`, identity verification controller | Fayda verification during intake | Not assessed |
 | History patches (`history_*`) | Record history fails to load without them | Platform bug. Stays until fixed upstream |
+| `personal_data_masking`: the register, submission and change request searches, and the export worker's `write_rows` and `_process_export` | Lists and exports hide part of the personal data | When the platform masks lists and exports itself |
 | `AttributeValueValidator` | Readable messages for invalid coded values | Only the wording is lost if removed |
+
+## Masking another field
+
+`personal_data_fields.json` lists only the fields to mask, with one rule for lists and one for exports:
+
+| Rule | Shows |
+| --- | --- |
+| `show` | The value; a separate number of 9 to 16 digits in text is still partly hidden |
+| `hide` | `****` |
+| `id` | The first half of the digits: `FR-90000*****` |
+| `name` | The first word: `Abebe ****` |
+| `email` | `a****@example.com` |
+| `year` | The year of a date |
+
+To mask a field, add its exact column name and deploy the staff API (lists) and the Celery worker (exports). A field
+that is not listed is shown, so a new column with personal data must be added here. A name that no record has,
+misspelled or not in the database, is ignored without an error. Of a field listed twice, the last entry counts. A rule
+that does not exist hides the value. A missing file or one that is not JSON stops the service at start. The rules do not
+apply to an opened record: staff edit it, and a masked value could be saved over the real one.
 
 ## The farmer search
 

@@ -7,8 +7,9 @@ the git log and the pull requests.
 ## [Unreleased]
 
 - Changes to an existing farmer from another registry now wait for both officer approval stages.
-- The staff API hides part of names, Farmer ID, FAN, phone numbers and email in every list (registers, submissions, change requests, tasks) and in Excel and CSV exports (`Abebe ****`, `FR-90000*****`); opening a record shows them in full.
+- The staff API hides part of names, Farmer ID, FAN, phone numbers and email in the register, submission, change request and task lists and in Excel and CSV exports (`Abebe ****`, `FR-90000*****`); opening a record shows them in full.
 - Excel and CSV exports also hide disability and exact coordinates, and keep only the year of a birth date. Staff with the new permission `register:export_full` (and `register:export`) can export the full data after giving a reason; `cropsown_full_export_log` keeps who, when, which register and why.
+- `personal_data_fields.json` lists the fields to mask, with a rule for lists and one for exports.
 - Ethiopian calendar dates now appear beside season start and end dates in Planning, Cultivation, Cluster and Cultivation Cluster rows; Farmer registration dates also have a display-only Ethiopian twin.
 - The Crop sown list and its cards show the farmer name first, then Farmer ID and the place; the FAN stands behind Kebele and is no longer among the six columns shown.
 - Equal crop rows are allowed, and cross-stage date checks use the earliest available date.
