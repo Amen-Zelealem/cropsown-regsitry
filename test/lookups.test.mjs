@@ -28,7 +28,6 @@ const {
   sameSeason,
   farmerPlans,
   findFarmer,
-  mayBeId,
 } = await import('../ui/staff-ui/overrides/src/oan/widgets/lookups.ts');
 
 const root = new URL('../', import.meta.url);
@@ -420,20 +419,45 @@ test('a known Crop Farmer ID does not show the not-in-Crop note for a missing FA
   assert.equal(missingLookupStatus('farmer_id', true, true, 'FARMER_NOT_FOUND'), 'registryMissing');
 });
 
-test('a farmer and the plans are found when the list hides the last digits of the IDs', async () => {
-  const hide = (row) => ({ internal_record_id: row.internal_record_id, display_fields: [
-    { field_name: 'farmer_id', value: `${row.farmer_id.slice(0, 8)}*****` },
-    { field_name: 'fayda_fan_id', value: `${row.fayda_fan_id.slice(0, 8)}********` },
-  ] });
-  const masked = async (service, endpoint, method, params) => {
-    if (endpoint === 'records') return { records: (params.register_id === FARMER_REGISTER ? [abebe, almaz] : [cropSown]).map(hide) };
-    if (params.section_register_id === PLANNING_REGISTER) return plans;
-    return [abebe, almaz, cropSown].filter((row) => row.internal_record_id === params.internal_record_id);
+// The search matches the full identifiers; its results show them as the masking rule of the field says.
+const LISTED = {
+  'partly hidden': (row) => ({ farmer_id: `${row.farmer_id.slice(0, 8)}*****`, fayda_fan_id: `${row.fayda_fan_id.slice(0, 8)}********` }),
+  'fully hidden': () => ({ farmer_id: '****', fayda_fan_id: '****' }),
+};
+for (const [how, listed] of Object.entries(LISTED)) {
+  const masked = (routes) => async (service, endpoint, method, params) => {
+    const answer = await routes.request(service, endpoint, method, params);
+    if (endpoint !== 'records') return answer;
+    const whole = [abebe, almaz, cropSown, otherCrop];
+    return { records: answer.records.map(({ internal_record_id }) => ({
+      internal_record_id,
+      display_fields: Object.entries(listed(whole.find((row) => row.internal_record_id === internal_record_id)))
+        .map(([field_name, value]) => ({ field_name, value })),
+    })) };
   };
-  assert.equal((await findFarmer(masked, 'farmer_id', 'FR-9000000002')).farmer_name, 'Almaz Bekele Haile');
-  assert.equal((await findFarmer(masked, 'fayda_fan_id', '9000000000000001')).farmer_name, 'Abebe Kebede Tadesse');
-  assert.equal(await findFarmer(masked, 'farmer_id', 'FR-9000000009'), undefined);
-  assert.equal((await farmerPlans(masked, 'farmer_id', 'FR-9000000002', '2026', 'SEASON_MEHER')).length, plans.length);
-  assert.equal(mayBeId('farmer_id', 'FR-90000*****', 'FR-8000000002'), false);
-  assert.equal(mayBeId('farmer_id', 'FR-9000000001', 'FR-9000000002'), false);
-});
+  // Another farmer's crop record that the search also finds: it has Almaz's identifiers in another field.
+  const otherCrop = {
+    ...cropSown, internal_record_id: 'cs-2', farmer_id: 'FR-9000000001', fayda_fan_id: '9000000000000001',
+    remarks: 'Shares land with FR-9000000002, 9000000000000002',
+  };
+
+  test(`a farmer is found when the list shows the IDs ${how}`, async () => {
+    const inFarmers = masked(fakeRoutes({ farmers: [abebe, almaz] }));
+    assert.equal((await findFarmer(inFarmers, 'farmer_id', 'FR-9000000002')).farmer_name, 'Almaz Bekele Haile');
+    assert.equal((await findFarmer(inFarmers, 'fayda_fan_id', '9000000000000001')).farmer_name, 'Abebe Kebede Tadesse');
+    assert.equal(await findFarmer(inFarmers, 'farmer_id', 'FR-9000000009'), undefined);
+
+    const inCrops = masked(fakeRoutes({ cropSowns: [otherCrop, cropSown] }));
+    assert.equal((await findFarmer(inCrops, 'farmer_id', 'FR-9000000002')).internal_record_id, 'cs-1');
+    const onlyOther = masked(fakeRoutes({ cropSowns: [otherCrop] }));
+    assert.equal(await findFarmer(onlyOther, 'farmer_id', 'FR-9000000002'), undefined, 'another farmer is not taken for this one');
+  });
+
+  test(`the farmer's plans are found when the list shows the IDs ${how}`, async () => {
+    const request = masked(fakeRoutes({
+      cropSowns: [otherCrop, cropSown], plansOf: { 'cs-1': plans, 'cs-2': [{ internal_record_id: 'p-other', land_id: 'OTHER-FARMER' }] },
+    }));
+    assert.deepEqual(await farmerPlans(request, 'farmer_id', 'FR-9000000002', '2026', 'SEASON_MEHER'), plans);
+    assert.deepEqual(await farmerPlans(request, 'fayda_fan_id', '9000000000000002', '2026', 'SEASON_MEHER'), plans);
+  });
+}

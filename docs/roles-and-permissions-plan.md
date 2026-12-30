@@ -49,6 +49,10 @@ matching `view` permissions.)
 | Edit **data models** | `dataModel:edit` | **Integration Specialist** |
 | **Everything** (all 72 permissions) | — | **Technical Administrator** |
 
+**Full exports:** an export hides part of the personal data. The full data needs `register:export` and
+`register:export_full`. OpenG2P's IAM registration has only the first, so add `register:export_full` in IAM in each
+environment and grant it to the roles that may export full data.
+
 **Key gap to be aware of:** there is a dedicated role to *approve intake forms*
 (**Intake Validator**), but there is **no dedicated role to *approve change
 requests*** — `changeRequest:approve` exists **only** inside

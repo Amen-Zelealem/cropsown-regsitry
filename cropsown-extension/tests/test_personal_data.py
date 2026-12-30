@@ -2,13 +2,17 @@
 import asyncio
 import csv
 import importlib
+import importlib.util
+import shutil
 import sys
 from datetime import date
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 from openg2p_registry_cropsown_extension.personal_data import (
-    MaskedExportRow, mask_export_field, mask_field, mask_id, mask_ids_in, mask_list_row, mask_name, mask_task)
+    FIELDS, MaskedExportRow, load_fields, mask_export_field, mask_field, mask_id, mask_ids_in, mask_list_row, mask_name,
+    mask_task)
 
 
 @pytest.mark.parametrize("value, shown", [
@@ -52,6 +56,20 @@ def test_an_approval_task():
     assert task["context"]["record_name"] == "Abebe Kebede FR-9000000001"
 
 
+def test_the_approval_task_list_is_masked(monkeypatch):
+    pytest.importorskip("openg2p_registry_core")
+    from openg2p_registry_cropsown_extension import awe_proxy
+
+    async def tasks(self, payload, *, bearer_token):
+        return {"total": 1, "items": [{"artifact_id": "a", "context": {
+            "register_mnemonic": "Farmer", "record_name": "Abebe Kebede FR-9000000001"}}]}
+
+    monkeypatch.setattr(awe_proxy.ScopedAweTasksMixin, "list_my_tasks", tasks)
+    service = object.__new__(awe_proxy.ScopedAweProxyControllerService)
+    assert asyncio.run(service.list_my_tasks(None, bearer_token="t")) == {"total": 1, "items": [{
+        "artifact_id": "a", "context": {"register_mnemonic": "Farmer", "record_name": "Abebe **** FR-90000*****"}}]}
+
+
 @pytest.mark.parametrize("name, value, shown", [
     ("disabled", False, "****"), ("disability_type", "VISUAL", "****"), ("disability_severity", None, None),
     ("latitude", 6.512345, "****"), ("crop_longitude", "38.75", "****"), ("plus_code", "6GXG+22", "****"),
@@ -72,6 +90,42 @@ def test_an_export_row_and_its_source():
         "Abebe ****", "FR-90000*****", "09110*****", 2.5, "id-1")
     assert record.record_name == "Abebe Kebede"
     assert getattr(row, "no_such_column", None) is None
+
+
+def test_only_fields_to_mask_are_listed():
+    assert [name for name, rules in FIELDS.items() if set(rules.values()) == {"show"}] == []
+
+
+def test_a_field_named_twice_takes_the_last_rule():
+    same = '"a": {"list": "id", "export": "id"}'
+    assert load_fields(f"{{{same}, {same}}}") == {"a": {"list": "id", "export": "id"}}
+    assert load_fields(f'{{{same}, "a": {{"list": "hide", "export": "show"}}}}') == {
+        "a": {"list": "hide", "export": "show"}}
+
+
+def test_a_misspelled_or_unknown_field_is_ignored(monkeypatch):
+    monkeypatch.setitem(FIELDS, "adress_line_1", {"list": "hide", "export": "hide"})
+    row = MaskedExportRow(SimpleNamespace(address_line_1="Bensa", farmer_id="FR-9000000001"), "Farmer")
+    assert (row.address_line_1, row.farmer_id) == ("Bensa", "FR-90000*****")
+
+
+def test_a_misspelled_rule_hides_the_value():
+    assert load_fields('{"a": {"list": "hiden", "export": "id"}}') == {"a": {"list": "hide", "export": "id"}}
+
+
+@pytest.mark.parametrize("text", [None, "", '{"farmer_id": {"list": "id", "export": "id"}'])
+def test_a_missing_or_broken_file_stops_the_service(tmp_path, text):
+    code = shutil.copy(Path(__file__).parents[1] / "src/openg2p_registry_cropsown_extension/personal_data.py", tmp_path)
+    if text is not None:
+        (tmp_path / "personal_data_fields.json").write_text(text, encoding="utf-8")
+    spec = importlib.util.spec_from_file_location("personal_data_copy", code)
+    with pytest.raises((FileNotFoundError, ValueError)):
+        spec.loader.exec_module(importlib.util.module_from_spec(spec))
+
+
+def test_a_phone_number_is_hidden_however_it_is_written():
+    assert mask_field("phones", [{"phone_number": "0911-000-000", "is_primary": True}]) == [
+        {"phone_number": "0911-0**-***", "is_primary": True}]
 
 
 def _result():

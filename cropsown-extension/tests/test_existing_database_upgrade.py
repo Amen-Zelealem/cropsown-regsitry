@@ -42,6 +42,7 @@ class ExistingDatabaseUpgradeTests(unittest.IsolatedAsyncioTestCase):
         dbengine.set(self.engine)
         for name in app.MODEL_NAMES:
             await getattr(app.models, name).create_migrate()
+        await importlib.import_module("openg2p_registry_extensions.full_export").FullExportLog.create_migrate()
 
     async def asyncTearDown(self):
         dbengine.set(self.previous_engine)
