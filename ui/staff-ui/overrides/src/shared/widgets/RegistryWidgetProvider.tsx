@@ -9,8 +9,13 @@ import { brandingToWidgetTheme } from './brandingToWidgetTheme';
 // OAN: registers the OAN widgets once, after the package's defaults, wherever
 // registry widgets render.
 import '@/oan/widgets/register';
+// OAN: the record header without its created and approved rows while they are empty.
+import '@/oan/widgets/recordHeader.css';
 // OAN: validation messages show their translated text, not their key.
-import { nextIntlLookup, translatingStore } from '@/oan/validationMessages';
+import { nextIntlLookup, translateValidationAction, translatingStore } from '@/oan/validationMessages';
+import { installDateEntry } from '@/oan/widgets/dateEntry';
+// OAN: crop rows know the season, crop year and farmer of their crop record.
+import { useRecordContext } from '@/oan/widgets/useRecordContext';
 
 type RegistryWidgetProviderProps = ComponentProps<typeof WidgetProvider>;
 
@@ -19,6 +24,7 @@ export function RegistryWidgetProvider({
   theme,
   store,
   dataSourceRequestHandler: handler,
+  schemaData,
   ...props
 }: RegistryWidgetProviderProps) {
   const translations = useTranslations();
@@ -37,14 +43,24 @@ export function RegistryWidgetProvider({
     () => translatingStore(store ?? createWidgetStore(), (key) => lookup.current(key)),
     [store],
   );
+  const dateOptions = {
+    translateAction: (action: unknown) => translateValidationAction(action, (key) => lookup.current(key)),
+    message: 'validation_date_full',
+  };
+  installDateEntry(widgetStore, dateOptions);
+
+  const data = useRecordContext(schemaData, props.hostContext, handler ?? dataSourceRequestHandler);
 
   return (
-    <WidgetProvider
-      {...props}
-      store={widgetStore}
-      t={t ?? translations}
-      theme={theme ?? brandingTheme}
-      dataSourceRequestHandler={handler ?? dataSourceRequestHandler}
-    />
+    <div ref={(element) => { if (element) installDateEntry(widgetStore, dateOptions, element); }} style={{ display: 'contents' }}>
+      <WidgetProvider
+        {...props}
+        schemaData={data}
+        store={widgetStore}
+        t={t ?? translations}
+        theme={theme ?? brandingTheme}
+        dataSourceRequestHandler={handler ?? dataSourceRequestHandler}
+      />
+    </div>
   );
 }

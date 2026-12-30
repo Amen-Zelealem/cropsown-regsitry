@@ -85,25 +85,6 @@ def _filled(value: Any) -> bool:
     return value is not None and str(value).strip() != ""
 
 
-def _fayda_pair(row: dict[str, Any]) -> tuple[str | None, str | None]:
-    """(FAN, FIN) of a Farmer lookup row; fayda_id is either, told apart by length."""
-    fan = _digits(row.get("fayda_fan_id"))
-    fin = _digits(row.get("fayda_fin"))
-    other = _digits(row.get("fayda_id"))
-    if other and not (fan or fin):
-        if len(other) == 12:
-            fin = other
-        else:
-            fan = other
-    return fan, fin
-
-
-def _digits(value: Any) -> str | None:
-    if not _filled(value):
-        return None
-    return "".join(str(value).split())
-
-
 @dataclass(frozen=True)
 class RegistryIntakeConfig:
     enabled: bool
@@ -226,6 +207,8 @@ def prepare_section_rows(
     seen: dict[str, int] = {}
     for index, row in enumerate(rows):
         out = {name: _exact_number(value) for name, value in row.items()}
+        if section_name in DETAILS_BY_SHARE_ID.values():
+            out["sync_id"] = "INGESTED"  # as the intake templates mark their rows
         if section_name in ROOT_SECTION_KEYS:
             out["internal_record_id"] = out.get("internal_record_id") or root_id
         else:

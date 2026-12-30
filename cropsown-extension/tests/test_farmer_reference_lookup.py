@@ -301,3 +301,40 @@ def test_a_farmer_that_cannot_be_vouched_for_fails_the_message_readably(configur
         G2PFarmerRegistryEnricherService().enrich(dict(NOTICE), None)
     assert sentence in str(caught.value)
     assert FARMER not in str(caught.value) and "FARMER_REFERENCE" not in str(caught.value)
+
+
+def _run_gate(monkeypatch, respond, *, ask=True):
+    import asyncio
+    from openg2p_registry_cropsown_extension.register_domain.services import crop_intake_service as intake
+
+    async def local_farmer(session, farmer_id):
+        return (None, "ACTIVE")
+
+    class Session:
+        async def execute(self, query):
+            return SimpleNamespace(first=lambda: None)
+
+    with monkeypatch.context() as mp:
+        sent = farmer_registry(mp, respond)
+        mp.setattr(intake, "local_farmer", local_farmer)
+        return asyncio.run(intake.farmer_gate(Session(), FARMER, FAN, ask=ask)), sent
+
+
+def test_farmer_gate_with_signed_search_lets_farmer_without_fan_through(configured, monkeypatch):
+    responses = [
+        lambda request: httpx.Response(200, json=answer(request, [])),
+        lambda request: httpx.Response(200, json=answer(request, [record(fan=None)])),
+    ]
+    result, sent = _run_gate(monkeypatch, lambda request: responses.pop(0)(request), ask=True)
+    assert result is None
+    assert len(sent) == 2
+
+
+def test_farmer_gate_with_signed_search_holds_approval_and_lets_submit_for_two_records(configured, monkeypatch):
+    two = signed([record(farmer_id=FARMER), record(farmer_id="FR-0000000002")])
+    held, sent_approve = _run_gate(monkeypatch, two, ask=True)
+    submitted, sent_submit = _run_gate(monkeypatch, two, ask=False)
+    assert len(sent_approve) == len(sent_submit) == 1
+    assert "could not be verified" in held and "reason: the returned records" in held
+    assert submitted is None
+    assert FAN not in held and "FR-0000000002" not in held

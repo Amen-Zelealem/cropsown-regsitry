@@ -2,7 +2,8 @@
 
 The calendar is upstream's ("widget-data-format": {"calendar": "gregory"},
 registry-widgets 1.1.9-dev.17, platform 1.2 branch); no OAN widget replaces
-the date input. The metadata sets it on every editable date.
+the date input. OanDateWidget only shows a date taken over from an earlier record
+in grey, and hands every entered date to the native widget. The metadata sets it on every editable date.
 """
 
 import json
@@ -19,8 +20,22 @@ def test_no_overlay_replaces_the_date_widget():
     assert not (overrides / "features/activity").exists()
     for path in overrides.rglob("*.ts*"):
         text = path.read_text(encoding="utf-8")
-        assert "register({ widget: 'date'" not in text, path
+        if path.name != "register.ts":
+            assert "register({ widget: 'date'" not in text, path
         assert "EthiopianDateInput" not in text, path
+
+
+def test_the_date_wrapper_keeps_the_native_input():
+    widgets_dir = ROOT / "ui/staff-ui/overrides/src/oan/widgets"
+    register = (widgets_dir / "register.ts").read_text(encoding="utf-8")
+    dates = [line for line in register.splitlines() if "register({ widget: 'date'" in line]
+    assert dates == ["widgetRegistry.register({ widget: 'date', component: OanDateWidget as never });"]
+    wrapper = (widgets_dir / "OanDateWidget.tsx").read_text(encoding="utf-8")
+    assert "import { DateInputWidget } from '@openg2p/registry-widgets';" in wrapper
+    # grey only for a date of an earlier record; otherwise the native widget with its config unchanged
+    assert ("return useRow(config)?.isGrey(config) ? <GreyField config={config} /> "
+            ": <DateInputWidget config={config as never} />;") in wrapper
+    assert "<input" not in wrapper
 
 
 

@@ -4,7 +4,7 @@ from openg2p_registry_core.services import G2PRegisterDomainService
 
 from .domain_compute_utils import compute_production_results
 
-from .domain_validation_utils import as_float, validation_error, field_label
+from .domain_validation_utils import as_float, validation_error
 
 _logger = logging.getLogger("g2p-register-domain-service")
 
@@ -15,12 +15,8 @@ class G2PRegisterDomainServiceProduction(G2PRegisterDomainService):
         await validate_record_fields(records, table=True)
         for record in records:
 
-            from .domain_validation_utils import validate_alphabetical_name, validate_mobile_number
+            from .domain_validation_utils import validate_alphabetical_name
             validate_alphabetical_name(record.get("farmer_name"), "Farmer name")
-            # validate_alphabetical_name(record.get("da_name"), "Development agent name")
-            # validate_alphabetical_name(record.get("supervisor_name"), "Supervisor name")
-            # validate_mobile_number(record.get("da_mobile_number"), "Development agent mobile number")
-            # validate_mobile_number(record.get("supervisor_mobile_number"), "Supervisor mobile number")
             from .domain_validation_utils import resolve_production_season
             prod_season = await resolve_production_season(record, session)
 
@@ -35,18 +31,11 @@ class G2PRegisterDomainServiceProduction(G2PRegisterDomainService):
 
             compute_production_results(record)
             self._validate_area_under_production(record)
-            self._validate_yields(record)
 
     def _validate_area_under_production(self, record: dict) -> None:
         area = as_float(record.get("area_under_production"))
         if area is not None and area <= 0:
             validation_error("Area under production must be greater than zero")
-
-    def _validate_yields(self, record: dict) -> None:
-        for field in ("expected_yield", "actual_yield", "yield_per_ha"):
-            value = as_float(record.get(field))
-            if value is not None and value < 0:
-                validation_error(f"{field_label(field)} must not be negative")
 
     def construct_search_text(self, payload: dict, extra: list[str] = None) -> str:
         _logger.info("Constructing search text for production")

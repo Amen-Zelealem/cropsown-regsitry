@@ -9,7 +9,10 @@ import {
   cropFits,
   cropList,
   cropOptions,
+  isCropBlocked,
 } from '../ui/staff-ui/overrides/src/oan/widgets/cropFilter.ts';
+import { OAN_REQUIRED, isGrey, rowWindowColumns } from '../ui/staff-ui/overrides/src/oan/widgets/rowRules.ts';
+import { categoryOfCrop, isVarietyBlocked, varietyFits } from '../ui/staff-ui/overrides/src/oan/widgets/varietyFilter.ts';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -122,11 +125,80 @@ test('Add crop planning and Add cultivation carry the mark; planned date and are
 
 test('the select override applies the crop filter before anything else', () => {
   assert.match(select, /import \{ useCropFilter \} from '\.\/useCropFilter';/);
-  assert.match(select, /export function CascadingSelectWidget\(\{ config: given \}[^)]*\) \{\s*\/\/[^\n]*\n\s*const config = useCropFilter\(given\);/);
+  assert.match(select, /export function CascadingSelectWidget\(\{ config: given \}[^)]*\) \{\s*\/\/[^\n]*\n\s*const \{ config, blocked: cropBlocked \} = useCropFilter\(given\);/);
 });
 
 test('a new category\'s crops reach the select, which loads its options only once', () => {
   const hook = read('ui/staff-ui/overrides/src/oan/widgets/useCropFilter.ts');
-  assert.match(hook, /dispatch\(setDataSource\(\{ widgetId, data: options \} as never\)\)/);
-  assert.match(hook, /\}, \[optionsKey, widgetId\]\);/);
+  assert.match(hook, /useOptions\(widgetId, options\);/);
+  // The platform's own load of the full list may answer last: the store is watched, not written once.
+  const options = read('ui/staff-ui/overrides/src/oan/widgets/useOptions.ts');
+  assert.match(options, /if \(options && !sameOptions\(current, options\)\) dispatch\(setDataSource\(/);
+  assert.match(options, /\}, \[current, dispatch, options, widgetId\]\);/);
+  // While the crops are being read there is no crop to choose either.
+  assert.match(hook, /cropOptions\(crops \?\? \[\], category, crop\)/);
+});
+
+test("a picked plan's crop and details are kept, not replaced by Master Data's (G2R-924)", async () => {
+  const { fromPick, keepPicked } = await import('../ui/staff-ui/overrides/src/oan/widgets/cropFilter.ts');
+  const cells = { 'r-commodity': 'CROP_MAIZE', 'r-crop_category': 'cereals', 'r-local_name': 'Bokolo', 'r-scientific_name': 'Zea mays L.' };
+  const pick = (cropChanged, crop = 'CROP_MAIZE', category = 'cereals') =>
+    fromPick(cells, 'r-commodity', 'r-crop_category', crop, category, cropChanged);
+  assert.equal(pick(true), true);
+  assert.equal(pick(true, 'CROP_MAIZE', ''), true, 'a plan without a category keeps its crop');
+  assert.equal(pick(false, 'CROP_MAIZE', 'pulses'), false, 'the user changed the category afterwards');
+  assert.equal(pick(true, 'CROP_TEFF'), false, 'the user chose another crop');
+  assert.equal(fromPick(undefined, 'r-commodity', 'r-crop_category', 'CROP_MAIZE', 'cereals', true), false);
+  const details = { 'r-local_name': null, 'r-scientific_name': 'Zea mays', 'r-cropping_system': 'CS_MONO' };
+  assert.deepEqual(keepPicked(details, cells, cells), { 'r-cropping_system': 'CS_MONO' });
+  const hook = read('ui/staff-ui/overrides/src/oan/widgets/useCropFilter.ts');
+  assert.match(hook, /keepPicked\(/);
+});
+
+test('crop category is required on the screen only in Planning and Cultivation crop rows', () => {
+  const schemas = [...sections.matchAll(/'(\{(?:[^']|'')*\})'/g)].map((f) => JSON.parse(f[1].replaceAll("''", "'")));
+  const tables = [];
+  const walk = (n) => { if (!n || typeof n !== 'object') return; if (Array.isArray(n['widget-data-columns'])) tables.push(n); Object.values(n).forEach(walk); };
+  schemas.forEach(walk);
+  for (const id of ['cs_planning_details_table', 'cs_cultivation_details_table']) {
+    const table = tables.find((t) => t['widget-id'] === id);
+    assert.ok(table, id);
+    const column = table['widget-data-columns'].find((c) => c['column-key'] === 'crop_category');
+    assert.ok(column, id);
+    assert.equal(column[OAN_REQUIRED], true, `${id}: oan-required`);
+    assert.equal(column['widget-required'], undefined, `${id}: no widget-required in metadata`);
+    assert.doesNotMatch(JSON.stringify(column['widget-data-options'] ?? {}), /"require"/, `${id}: no require rule`);
+    const [screenColumn] = rowWindowColumns([column], {}, () => true);
+    assert.equal(screenColumn['widget-required'], true, `${id}: screen copy is required`);
+  }
+});
+
+test('Crop and Variety block with their prompts only when the parent choice is empty and no value is held', () => {
+  assert.equal(isCropBlocked(true, false, false, '', ''), true);
+  assert.equal(isCropBlocked(true, false, false, null, null), true);
+  assert.equal(isCropBlocked(true, false, false, 'cereals', ''), false);
+  // Older saved record without category keeps its crop visible and unblocked; fitting category keeps it.
+  assert.equal(isCropBlocked(true, false, false, '', 'CROP_TEFF'), false);
+  assert.deepEqual(cropOptions(crops, '', 'CROP_TEFF'), [{ value: 'CROP_TEFF', label: 'Teff' }]);
+  assert.equal(cropFits(crops, 'CROP_TEFF', 'cereals'), true);
+  assert.equal(cropFits(crops, 'CROP_TEFF', 'pulses'), false);
+  // Earlier plan/cultivation without category: when Master Data gives nothing, category stays open (not grey) and crop stays.
+  assert.equal(isCropBlocked(true, false, true, '', 'CROP_UNKNOWN'), false);
+  assert.equal(categoryOfCrop(crops, 'CROP_UNKNOWN'), '');
+  assert.equal(isGrey({ 'column-key': 'crop_category', 'oan-fill': 'earlier' }, { commodity: 'CROP_UNKNOWN' }, { source: 'earlier', key: 'p1', cells: { commodity: 'CROP_UNKNOWN' } }, {}), false);
+  // Master Data unavailable or uncategorized: full list is never blocked.
+  assert.equal(isCropBlocked(true, true, false, '', ''), false);
+  // Variety waits for a crop unless unavailable or holding a saved value.
+  assert.equal(isVarietyBlocked(true, false, '', ''), true);
+  assert.equal(isVarietyBlocked(true, false, 'CROP_TEFF', ''), false);
+  assert.equal(isVarietyBlocked(true, false, '', 'VAR_1'), false);
+  assert.equal(isVarietyBlocked(true, true, '', ''), false);
+  assert.equal(varietyFits([{ value_code: 'VAR_1', attributes: { crop: 'CROP_TEFF' } }], 'VAR_1', ''), false);
+  assert.match(select, /oan_crop_category_short/);
+  assert.match(select, /oan_crop_category_first/);
+  assert.match(select, /oan_variety_crop_short/);
+  assert.match(select, /oan_variety_crop_first/);
+  assert.match(select, /oan_variety_none/);
+  assert.match(select, /<Note>\{say\('oan_crop_category_first', 'Choose a crop category first\.'\)\}<\/Note>/);
+  assert.match(select, /<Note>\{say\('oan_variety_crop_first', 'Choose a crop first\.'\)\}<\/Note>/);
 });

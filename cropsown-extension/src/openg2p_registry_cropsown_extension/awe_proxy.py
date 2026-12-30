@@ -8,6 +8,7 @@ from openg2p_registry_core.helpers import AWEClientError, AweHelper
 from sqlalchemy import text
 
 from .awe_task_scope import ScopedAweTasksMixin
+from .personal_data import mask_task
 
 _logger = logging.getLogger("oan-awe-task-scope")
 
@@ -17,6 +18,10 @@ class ScopedAweProxyControllerService(ScopedAweTasksMixin, G2PAweProxyController
 
     def _awe_helper(self):
         return AweHelper.get_component()
+
+    async def list_my_tasks(self, payload, *, bearer_token):
+        result = await super().list_my_tasks(payload, bearer_token=bearer_token)
+        return {**result, "items": [mask_task(task) for task in result.get("items") or []]}
 
     async def _refuse_intake_without_farmer(self, submission_id):
         """An intake waits for its Farmer: refused before the engine records an approval the registry cannot apply."""

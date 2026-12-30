@@ -19,7 +19,7 @@ from openg2p_registry_cropsown_extension.register_domain.services import (  # no
     cropsown_intake_validation_service as checks,
 )
 from test_cross_stage_land_and_crop import (  # noqa: E402
-    CULTIVATED, CULTIVATION, HARVEST, PLANNED, SOWING, SOWN, Session, changed_area, not_cultivated, refused, save,
+    CULTIVATED, CULTIVATION, HARVEST, MARK, PLANNED, SOWING, SOWN, Session, changed_area, not_cultivated, refused, save,
     stage,
 )
 from test_file_import import BASE, render  # noqa: E402
@@ -80,7 +80,9 @@ def test_a_file_row_with_a_changed_total_land_area_is_refused(form, service, sec
 
 
 def change(service, row, session):
-    """The rows of a change request, validated as the platform does it: no submission, no session."""
+    """The rows of a change request, validated as the platform does it: no submission, no session. The platform
+    lets no change request carry the mark, so a correction follows the rules of the form; with the mark the
+    earlier rows are still found through the record that is edited."""
     payload = ChangeRequestRequestPayload(change_payload=[row])
     records = G2PRegisterChangeRequestService._records_from_change_request_payload(payload)
 
@@ -104,16 +106,17 @@ CHANGES = [
 
 @pytest.mark.parametrize("linked", [True, False])
 @pytest.mark.parametrize("service, own, extra, earlier, stage_name", CHANGES)
-def test_a_change_request_with_a_changed_total_land_area_is_refused(service, own, extra, earlier, stage_name, linked):
+def test_a_change_request_may_change_the_total_land_area_unless_its_row_is_marked(service, own, extra, earlier, stage_name, linked):
     edited = {"internal_record_id": "row-1", "link_internal_record_id": "rec-1"}
     session = Session(**{**earlier, own: [*earlier.get(own, []), edited]})
     session.tables["g2p_register_crop_sowns"] = [{"production_season": "SEASON_MEHER"}]
     row = {"edit_action": "UPDATE", "internal_record_id": "row-1", **stage(30, **extra)}
     if linked:
         row["link_internal_record_id"] = "rec-1"
-    change(service, row, session)
+    change(service, {**row, **MARK}, session)
+    change(service, {**row, "land_area": 20}, session)
     with pytest.raises(Exception) as error:
-        change(service, {**row, "land_area": 20}, session)
+        change(service, {**row, "land_area": 20, **MARK}, session)
     assert error.value.message == changed_area(20, stage_name)
 
 
@@ -127,7 +130,7 @@ def test_a_file_sowing_of_a_crop_cultivation_did_not_record_is_refused():
 
 
 @pytest.mark.parametrize("linked", [True, False])
-def test_a_change_request_to_a_crop_cultivation_did_not_record_is_refused(linked):
+def test_a_change_request_may_name_a_crop_cultivation_did_not_record_unless_its_row_is_marked(linked):
     _, own, extra, earlier, _ = CHANGES[1]
     edited = {"internal_record_id": "row-1", "link_internal_record_id": "rec-1"}
     session = Session(**{**earlier, own: [edited]})
@@ -135,7 +138,8 @@ def test_a_change_request_to_a_crop_cultivation_did_not_record_is_refused(linked
     row = {"edit_action": "UPDATE", "internal_record_id": "row-1", **stage(30, **extra)}
     if linked:
         row["link_internal_record_id"] = "rec-1"
-    change(SOWING, row, session)
+    change(SOWING, {**row, **MARK}, session)
+    change(SOWING, {**row, "commodity": "teff"}, session)
     with pytest.raises(Exception) as error:
-        change(SOWING, {**row, "commodity": "teff"}, session)
+        change(SOWING, {**row, "commodity": "teff", **MARK}, session)
     assert error.value.message == not_cultivated()

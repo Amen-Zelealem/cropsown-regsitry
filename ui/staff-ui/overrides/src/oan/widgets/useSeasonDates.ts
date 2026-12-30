@@ -15,6 +15,7 @@
 import { useEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { getValueByPath, setValues, useWidgetContext, type WidgetRootState } from '@openg2p/registry-widgets';
+import { useRow } from './RowFill';
 import { attributeValues, datesCameWithSeason, seasonDateCells, seasonDates } from './seasonDates';
 
 type Config = Record<string, any>;
@@ -51,6 +52,12 @@ export function useSeasonDates(config: Config): void {
     const start = cells ? values[cells.start] : undefined;
     const end = cells ? values[cells.end] : undefined;
 
+    // Dates that came with an earlier record are its own; the season fills again once they are gone.
+    const row = useRow(config);
+    const isFilled = useRef<(cell: string) => boolean>(() => false);
+    isFilled.current = (cell) => !!row?.isFilled(cell);
+    const held = !!cells && (isFilled.current(cells.start) || isFilled.current(cells.end));
+
     // The season whose dates the row holds: the one it was opened with, then each one applied.
     const seen = useRef<{ season: string } | null>(null);
     // The row as the last render left it, to tell dates set together with the season (a picked plan).
@@ -84,16 +91,16 @@ export function useSeasonDates(config: Config): void {
                 });
                 if (!dates) return;
                 const write: Record<string, unknown> = {};
-                if (dates.start !== undefined) write[cells.start] = dates.start;
-                if (dates.end !== undefined) write[cells.end] = dates.end;
-                dispatch(setValues(write as never));
+                if (dates.start !== undefined && !isFilled.current(cells.start)) write[cells.start] = dates.start;
+                if (dates.end !== undefined && !isFilled.current(cells.end)) write[cells.end] = dates.end;
+                if (Object.keys(write).length) dispatch(setValues(write as never));
             })
             .catch(() => undefined); // the dates stay as they are; the season itself is kept
         return () => {
             current = false;
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [season, cropYear, dataSourceRequestHandler]);
+    }, [season, cropYear, dataSourceRequestHandler, held]);
     useEffect(() => {
         lastRender.current = { season, start, end };
     });

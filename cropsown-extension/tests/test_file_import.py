@@ -4,6 +4,7 @@ import importlib
 import json
 import os
 import re
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -33,8 +34,12 @@ FORMS = {
                    'details': 'cs_harvest_details', 'season': 'cs_common_intake_season',
                    'required': {'land_id', 'commodity', 'harvest_date', 'qty_harvested'}},
 }
-IDENTITY = {'farmer_id', 'fayda_id', 'crop_year', 'production_season'}
+IDENTITY = {'farmer_id', 'fayda_alias_number', 'crop_year', 'production_season'}
 GEO = {'region', 'zone', 'woreda', 'kebele', 'latitude', 'longitude'}
+STAFF = ('da_name', 'da_mobile_number', 'supervisor_name', 'supervisor_mobile_number')
+STAFF_PREFIXES = {'cs_planning_details': ('',), 'cs_cultivation_details': ('',), 'cs_cluster_details': ('',),
+                  'cs_cultivation_cluster_details': ('',), 'cs_sowing_details': ('', 'cluster_'),
+                  'cs_harvest_details': ('', 'cluster_')}
 CHILD_SECTIONS = {'cs_cluster_details', 'cs_cultivation_cluster_details', 'cs_infestation_details'}
 BASE = {'farmer_id': 'FR-0000000001', 'fayda_id': '0000 1234 5678 9012', 'crop_year': '2026',
         'production_season': 'SEASON_MEHER'}
@@ -63,6 +68,7 @@ def header(form):
     return (REPO / 'import-templates' / f'crop_{form}_intake_import_template.csv').read_text(encoding='utf-8').strip().split(',')
 
 
+@cache
 def section_columns():
     """Section mnemonic -> {column key: column definition} of the dialog tables in the register metadata."""
     found = {}
@@ -76,6 +82,11 @@ def section_columns():
             # The server works these out from the dates, so the form has no boxes for them.
             for part in ('start_month', 'start_day', 'end_month', 'end_day'):
                 found[row['section_mnemonic']].setdefault(part, {'widget': 'number'})
+        if row['section_mnemonic'] in STAFF_PREFIXES:
+            # The form has no boxes for the staff names any more, but a file may still bring them.
+            for prefix in STAFF_PREFIXES[row['section_mnemonic']]:
+                for part in STAFF:
+                    found[row['section_mnemonic']].setdefault(prefix + part, {'widget': 'text'})
     return found
 
 
@@ -104,13 +115,16 @@ CHILD = {'planning': ('cs_cluster_details', 'cluster_'), 'cultivation': ('cs_cul
 CHILD_GROUPS = 3
 # Child fields no file column fills: read-only (the registry fills them), removed from the form by an overlay
 # (computed by the server), or never shown (the nutrient and
-# climate infestation fields, whose infestation types are not in Master Data).
-CLUSTER_NOT_IMPORTED = {'cluster_id', 'cluster_area_hectare', 'start_month', 'start_day', 'end_month', 'end_day'}
+# climate infestation fields, whose infestation types are not in Master Data. Display-only Ethiopian twins
+# have no CSV input columns.
+CLUSTER_NOT_IMPORTED = {'cluster_id', 'cluster_area_hectare', 'start_month', 'start_day', 'end_month', 'end_day',
+                        'start_gc_ec', 'end_gc_ec', 'establishing_date_ec'}
 CHILD_NOT_IMPORTED = {
     'cs_cluster_details': CLUSTER_NOT_IMPORTED, 'cs_cultivation_cluster_details': CLUSTER_NOT_IMPORTED,
     'cs_infestation_details': {'infestation_id', 'nutrient_type', 'nutrient_name', 'nutrient_control_method',
                                'nutrient_fertilizer_type', 'nutrient_fertilizer_name', 'nutrient_frequency_of_application',
                                'shock_type', 'shock_event_name', 'climate_control_method', 'recovery_input_type',
+                               'observation_date_ec',
                                'recovery_input_name', 'climate_frequency_of_application'}}
 CHILD_VALUES = {'land_id': 'C1', 'region': 'ET04', 'zone': 'ET0404', 'woreda': 'ET040404', 'kebele': 'ET040404888003',
                 'sub_kebele': 'Goro', 'latitude': '9.1', 'longitude': '38.8', 'cluster_status': 'CLUSTERED',
@@ -227,7 +241,7 @@ def test_blank_file_is_header_only_and_every_column_is_documented(form):
     for n in range(1, CHILD_GROUPS + 1):
         documented.update({c.replace('<n>', str(n)): r for c, r in rows.items() if '<n>' in c})
     assert list(documented) == columns
-    assert {c for c, required in documented.items() if required == 'Yes'} == (IDENTITY - {'farmer_id', 'fayda_id'}) | FORMS[form]['required']
+    assert {c for c, required in documented.items() if required == 'Yes'} == (IDENTITY - {'farmer_id', 'fayda_alias_number'}) | FORMS[form]['required']
 
 
 @pytest.mark.parametrize('form', FORMS)
@@ -242,7 +256,8 @@ def test_columns_are_the_register_fields_and_every_column_is_read(form):
     result = render(form, full_row(form))
     record = result[spec['details']][0]
     assert set(record) >= columns - IDENTITY - GEO
-    assert set(record) <= set(details)
+    # sync_id is not on the form: it marks the row as not entered there.
+    assert set(record) <= set(details) | {'sync_id'} and record['sync_id'] == 'INGESTED'
     assert result[spec['season']] == [{'crop_year': '2026', 'production_season': 'SEASON_MEHER'}]
 
 
@@ -293,7 +308,7 @@ def test_planning_row_maps_columns_to_the_sections_of_the_form():
     assert result['cs_planning_details'] == [{
         'land_id': 'L1', 'commodity': 'CROP_TEFF', 'land_area': 1.5, 'planned_labor': 4, 'is_plot_not_registered': False,
         'cropping_system': 'CSYS_PURE', 'start_gc': '2026-06-01', 'region': 'ET04', 'zone': 'ET0404',
-        'latitude': '9.0', 'longitude': '38.7', 'season': 'SEASON_MEHER'}]
+        'latitude': '9.0', 'longitude': '38.7', 'season': 'SEASON_MEHER', 'sync_id': 'INGESTED'}]
     assert 'cs_cropsown_location' not in result  # the Address comes from the Farmer Registry
     location = result['crop_farmer_lookup'][0]
     assert location['geo_lowest_level_value_id'] == 'ET0404'
@@ -315,6 +330,24 @@ def test_either_the_farmer_id_or_the_fan_is_enough(form):
     only_fan = render(form, {**BASE, **NEEDED[form], 'farmer_id': '', 'land_id': 'L1'})['crop_farmer_lookup'][0]
     assert only_fan['farmer_id'] is None and only_fan['fayda_fan_id'] == '0000123456789012'
     assert 'fayda_fin' not in only_fan
+
+
+@pytest.mark.parametrize('form', ['planning', 'cultivation', 'sowing', 'harvesting'])
+def test_fayda_alias_number_is_the_new_import_header_and_old_header_still_works(form):
+    values = {**BASE, **NEEDED[form], 'farmer_id': '', 'fayda_id': '',
+              'fayda_alias_number': '0000123456789012', 'land_id': 'L1'}
+    assert render(form, values)['crop_farmer_lookup'][0]['fayda_fan_id'] == '0000123456789012'
+    values.pop('fayda_alias_number')
+    values['fayda_id'] = '0000123456789012'
+    assert render(form, values)['crop_farmer_lookup'][0]['fayda_fan_id'] == '0000123456789012'
+
+
+@pytest.mark.parametrize('form', ['planning', 'cultivation', 'sowing', 'harvesting'])
+def test_different_old_and_new_fan_columns_are_refused(form):
+    values = {**BASE, **NEEDED[form], 'fayda_alias_number': '0000123456789012',
+              'fayda_id': '0000123456789013', 'land_id': 'L1'}
+    with pytest.raises(UndefinedError, match='fayda_alias_number and fayda_id contain different values'):
+        render(form, values)
 
 
 def test_planning_submission_id_is_the_farmer_id_or_else_the_fan():
@@ -347,10 +380,12 @@ def test_sowing_and_harvest_cluster_status_are_lists_and_headers_ignore_case():
                                'cluster_land_id': 'C1', 'cluster_status': 'cluster; independent'})
     assert sowing['cs_sowing_details'][0] == {
         'land_id': 'L1', 'commodity': 'CROP_TEFF', 'area_sown': 1.0, 'sowing_date': '2026-06-01', 'cluster_land_id': 'C1',
-        'cluster_season': 'SEASON_MEHER', 'cluster_status': ['CLUSTERED', 'INDEPENDENT'], 'season': 'SEASON_MEHER'}
+        'cluster_season': 'SEASON_MEHER', 'cluster_status': ['CLUSTERED', 'INDEPENDENT'], 'season': 'SEASON_MEHER',
+        'sync_id': 'INGESTED'}
     harvest = render('harvesting', {**BASE, **NEEDED['harvesting'], 'land_id': 'L1', 'qty_harvested': '12'})
     assert harvest['cs_harvest_details'][0] == {
-        'land_id': 'L1', 'commodity': 'CROP_TEFF', 'harvest_date': '2026-10-01', 'qty_harvested': 12.0}
+        'land_id': 'L1', 'commodity': 'CROP_TEFF', 'harvest_date': '2026-10-01', 'qty_harvested': 12.0,
+        'sync_id': 'INGESTED'}
 
 
 @pytest.mark.parametrize('form,change,message', [
@@ -429,7 +464,7 @@ def test_planning_rows_take_the_crop_location_as_text():
 def test_the_template_knows_exactly_the_columns_of_its_blank_file(form):
     template = (ROOT / 'templates' / f'crop_file_import_{form}_intake.j2').read_text(encoding='utf-8')
     listed = re.search(r"\{% set file_columns = (\[.*?\]) %\}", template).group(1)
-    assert json.loads(listed.replace("'", '"')) == header(form)
+    assert json.loads(listed.replace("'", '"')) == header(form)[:2] + ['fayda_id'] + header(form)[2:]
 
 
 @pytest.mark.parametrize('undefined', ENVIRONMENTS)
@@ -664,3 +699,15 @@ def test_a_planning_location_without_administrative_units_reaches_the_record():
     result = render('planning', {**BASE, **NEEDED['planning'], 'land_id': 'L1', 'latitude': '9.0', 'longitude': '38.7'})
     lookup = result['crop_farmer_lookup'][0]
     assert (lookup['latitude'], lookup['longitude']) == ('9.0', '38.7')
+
+
+@pytest.mark.parametrize('undefined', ENVIRONMENTS)
+def test_harvest_ethiopian_date_is_not_a_file_column(undefined):
+    assert 'harvest_date_ec' not in header('harvesting')
+    with pytest.raises(UndefinedError, match='Unexpected columns: harvest_date_ec'):
+        render('harvesting', {
+            **BASE,
+            **NEEDED['harvesting'],
+            'land_id': 'L1',
+            'harvest_date_ec': '2016-01-01',
+        }, undefined)

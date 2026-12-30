@@ -125,7 +125,21 @@ Database columns are mostly nullable, so do not rely on `NOT NULL` for a require
   pin is in `ui/staff-ui/deps.json`. `test/test_rp_pin_lockstep.py` checks that the image pins agree.
 - The seed job runs `psql` with `ON_ERROR_STOP=0`. A failing statement is skipped, with all its rows, the rest of the
   file runs, and the job still succeeds. Every `INSERT` needs `ON CONFLICT`, because the seed runs on every upgrade.
-- Removing a metadata row from a file does not remove it from an existing database. That needs SQL that deletes it.
+- Removing a metadata row from a file does not remove it from an existing database. That needs SQL that deletes it, in
+  `meta_data/zz-upgrades/`.
+
+### Changes to an existing database
+
+The same approach as OpenG2P's farmer registry (1.4.2). Check a change on a database made by the previous release, not
+only on an empty one; `cropsown-extension/tests/test_existing_database_upgrade.py` does this for the columns.
+
+| Change | What to do |
+|---|---|
+| New table | Nothing more: `create_migrate` creates it when the staff API starts. |
+| New column | Add it to the model, nullable. `add_missing_columns` (`app.py`) adds it to existing tables at start-up. |
+| Text field becomes a multi-select | Call `convert_text_to_list` in `migrate_database` (`app.py`). |
+| Other column type change | Write a function for it next to `convert_text_to_list`. Drop any reporting view that reads the column first. |
+| Stored values, removed rows, dropped columns | An SQL file in `meta_data/zz-upgrades/`. The seed job runs these after the other `meta_data`, on every upgrade, so each must be safe to run again. |
 
 ## 5. Where things are
 

@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { registerHooks } from 'node:module';
 import test from 'node:test';
-import {
+
+// The app's build adds the extension; Node does not.
+registerHooks({ resolve: (name, context, next) => next(name === './rowRules' ? `${name}.ts` : name, context) });
+const {
   CROP_SOWN_REGISTER,
   FARMER_REGISTER,
   PLANNING_REGISTER,
@@ -9,7 +13,10 @@ import {
   exactRecord,
   farmerDetails,
   isCompleteId,
-  isStaleFill,
+  lastId,
+  lateOtherId,
+  missingLookupStatus,
+  onIdChange,
   isYes,
   normalizeId,
   otherId,
@@ -19,8 +26,9 @@ import {
   rowPrefix,
   rowsOf,
   sameSeason,
-} from '../ui/staff-ui/overrides/src/oan/widgets/lookups.ts';
-import { farmerPlans, findFarmer } from '../ui/staff-ui/overrides/src/oan/widgets/lookups.ts';
+  farmerPlans,
+  findFarmer,
+} = await import('../ui/staff-ui/overrides/src/oan/widgets/lookups.ts');
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -93,7 +101,8 @@ test('the found farmer fills the empty identifier and shows name, gender and pla
   });
   assert.equal(otherId('farmer_id', details, ''), '9000000000000001');
   assert.equal(otherId('fayda_fan_id', details, null), 'FR-9000000001');
-  assert.equal(otherId('farmer_id', details, '9999999999999999'), null);
+  assert.equal(otherId('farmer_id', details, '9999999999999999'), null, 'a filled field is never overwritten');
+  assert.equal(otherId('farmer_id', details, '9000 0000 0000 0001'), null);
   assert.equal(farmerDetails({ first_name: 'Dawit', last_name: 'Gebre' }).name, 'Dawit Gebre');
 });
 
@@ -107,10 +116,10 @@ test("the farmer's plans are those of the intake's crop year and season (G2R-924
 
 test('several plans: the user picks one by plot, season and crop; inactive plans are not offered', () => {
   const labels = { SEASON_MEHER: 'Meher', CROP_MAIZE: 'Maize', CROP_TEFF: 'Teff' };
-  assert.equal(planLabel(plans[0], labels), 'Land DEMO-LAND-0002 · Meher · Maize · 2 ha');
+  assert.equal(planLabel(plans[0], labels), 'Land DEMO-LAND-0002 · Meher · Maize · 2 hectares');
   assert.deepEqual(planChoices(plans, labels).map((c) => c.label), [
-    'Land DEMO-LAND-0002 · Meher · Maize · 2 ha',
-    'Land DEMO-LAND-0003 · Meher · Teff · 0.75 ha',
+    'Land DEMO-LAND-0002 · Meher · Maize · 2 hectares',
+    'Land DEMO-LAND-0003 · Meher · Teff · 0.75 hectares',
   ]);
 });
 
@@ -141,21 +150,6 @@ test('helpers: dialog row prefix, Yes, and the routes\' rows', () => {
   assert.deepEqual(rowsOf([2]), [2]);
   assert.deepEqual(rowsOf({}), []);
   assert.equal(exactRecord([abebe, abebe], 'farmer_id', 'FR-9000000001'), undefined);
-});
-
-test('a corrected Farmer ID or FAN drops what was filled from the old one', () => {
-  const filled = { source: 'farmer_id', from: 'FR-9000000001', value: '9000000000000001' };
-  const stale = (last, value, other) => isStaleFill(last, 'farmer_id', 'farmer_id', value, other);
-  assert.equal(stale(filled, 'FR-9000000002', '9000000000000001'), true);
-  assert.equal(stale(filled, '', '9000000000000001'), true);
-  assert.equal(stale(filled, ' fr-9000000001 ', '9000000000000001'), false);
-  assert.equal(stale(filled, 'FR-9000000002', '9999999999999999'), false);
-  assert.equal(stale(undefined, 'FR-9000000002', '9000000000000001'), false);
-  // The last fill went the other way (from the FAN), so the Farmer ID field drops nothing.
-  assert.equal(stale({ ...filled, source: 'fayda_fan_id' }, '', '9000000000000001'), false);
-  const component = read('ui/staff-ui/overrides/src/oan/widgets/OanTextWidget.tsx');
-  assert.match(component, /if \(isStaleFill\(lookupFills\.get\(pair\)[\s\S]*?dispatch\(setValues\(\{ \[mark\.other\]: '' \}/);
-  assert.match(component, /const filled = \{ source: widgetId, from: normalizeId\(mark\.kind, value\), value: fill \};\s*lookupFills\.set\(pair, filled\);/);
 });
 
 test('picking another plan empties what only the previous one filled, not what the user changed', () => {
@@ -192,23 +186,278 @@ test('the marks: Farmer ID and FAN on the farmer look-up section, the plan pick 
   assert.match(register, /widgetRegistry\.register\(\{ widget: 'text', component: OanTextWidget as never \}\);/);
 });
 
-test('what the look-up filled is kept for the page, so a reload still lets a corrected ID empty it', async () => {
-  const { fillKey, readFill, writeFill, isStaleFill } = await import('../ui/staff-ui/overrides/src/oan/widgets/lookups.ts');
-  const data = {};
-  const storage = { getItem: (k) => (k in data ? data[k] : null), setItem: (k, v) => { data[k] = v; }, removeItem: (k) => { delete data[k]; } };
-  const key = fillKey('/en/intake-form/cropsown/new/f1?sid=s1', 'farmer_id|fayda_fan_id');
-  assert.equal(key, 'oan-lookup-fill:/en/intake-form/cropsown/new/f1?sid=s1:farmer_id|fayda_fan_id');
-  const filled = { source: 'farmer_id', from: 'FR-9000000002', value: '9000000000000002' };
-  writeFill(storage, key, filled);
-  // After a reload the memory is empty, the session storage is not.
-  const kept = readFill(storage, key);
-  assert.deepEqual(kept, filled);
-  assert.equal(isStaleFill(kept, 'farmer_id', 'farmer_id', 'FR-9000000001', '9000000000000002'), true);
-  writeFill(storage, key, undefined);
-  assert.equal(readFill(storage, key), undefined);
-  assert.equal(readFill({ getItem: () => '{bad' }, key), undefined);
-  assert.equal(readFill(undefined, key), undefined);
-  const widget = read('ui/staff-ui/overrides/src/oan/widgets/OanTextWidget.tsx');
-  assert.match(widget, /const kept = readFill\(session\(\), stored\);/);
-  assert.match(widget, /writeFill\(session\(\), fillKey\(pageKey\(\), pair\), filled\);/);
+test('a failed request is not read as "not in Crop" or "no plan"', async () => {
+  const { listLabels } = await import('../ui/staff-ui/overrides/src/oan/widgets/lookups.ts');
+  const failing = async () => null; // the staff portal's handler answers null on an error
+  await assert.rejects(findFarmer(failing, 'farmer_id', 'FR-9000000001'));
+  await assert.rejects(farmerPlans(failing, 'farmer_id', 'FR-9000000001', '2026', 'SEASON_MEHER'));
+  await assert.rejects(listLabels(failing, 'CROP_SEASON'));
 });
+
+test("every crop record of the farmer is searched for plans, not only the first five", async () => {
+  const old = Array.from({ length: 7 }, (_, i) => ({ ...cropSown, internal_record_id: `old-${i}`, crop_year: String(2019 + i) }));
+  const { request, calls } = fakeRoutes({ cropSowns: [...old, { ...cropSown, internal_record_id: 'now' }], plansOf: { now: plans } });
+  const paged = async (service, endpoint, method, params) => {
+    const answer = await request(service, endpoint, method, params);
+    return endpoint === 'records' ? { records: answer.records.slice(0, params.page_size) } : answer;
+  };
+  assert.equal((await farmerPlans(paged, 'farmer_id', 'FR-9000000002', '2026', 'SEASON_MEHER')).length, 3);
+  assert.ok(calls.length > 7);
+});
+
+test('after a row is reopened, the plan it holds is the one its cells match, not the first of the Land ID', async () => {
+  const { heldPlan } = await import('../ui/staff-ui/overrides/src/oan/widgets/lookups.ts');
+  const columns = planMark().fill;
+  const maize = { ...plans[0], seed_variety: 'BH-661' };
+  const teff = { ...plans[1], land_id: maize.land_id, seed_variety: 'QUNCHO' };
+  const row = planCells(teff, 'r-', columns);
+  assert.equal(heldPlan([maize, teff], row, 'r-', columns), teff);
+  assert.equal(heldPlan([maize, teff], { 'r-land_id': 'OTHER' }, 'r-', columns), undefined);
+});
+
+test('the plan names and the gender are in the words of the screen', () => {
+  assert.equal(planLabel(plans[0], {}, 'የመሬት መለያ'), 'የመሬት መለያ DEMO-LAND-0002 · SEASON_MEHER · CROP_MAIZE · 2 hectares');
+  const widget = read('ui/staff-ui/overrides/src/oan/widgets/OanTextWidget.tsx');
+  assert.match(widget, /details\.gender && say\(t, details\.gender, details\.gender\)/);
+  assert.match(widget, /say\(t, 'Land ID', 'Land'\)/);
+});
+
+test('the not-found note says when the Farmer Registry is asked: at Submit, not at the next step', () => {
+  const files = [
+    'translation/domain.json',
+    'ui/staff-ui/overrides/src/oan/widgets/OanTextWidget.tsx',
+    'cropsown-extension/src/openg2p_registry_cropsown_extension/meta_data/registry-configurations/registry_languages.sql',
+  ];
+  for (const file of files) assert.doesNotMatch(read(file), /at the next step/, file);
+});
+
+test('a filled or cleared identifier is written where the field is shown and saved from', async () => {
+  const { shownValue, fieldWrite } = await import('../ui/staff-ui/overrides/src/oan/widgets/lookups.ts');
+  // A saved section holds its values under the field's data path as well as under the field id.
+  const values = { sec: { farmer_id: 'FR-9000000002', fayda_fan_id: '9000000000000001' }, fayda_fan_id: '' };
+  assert.equal(shownValue(values, 'sec.farmer_id', 'fayda_fan_id'), '9000000000000001');
+  assert.deepEqual(fieldWrite(values, 'sec.farmer_id', 'fayda_fan_id', ''),
+    { fayda_fan_id: '', sec: { farmer_id: 'FR-9000000002', fayda_fan_id: '' } });
+  assert.deepEqual(fieldWrite({}, 'sec.farmer_id', 'fayda_fan_id', 'x'), { fayda_fan_id: 'x', sec: { fayda_fan_id: 'x' } });
+  assert.deepEqual(fieldWrite({}, '', 'fayda_fan_id', 'x'), { fayda_fan_id: 'x' });
+  assert.equal(shownValue({ fayda_fan_id: 'x' }, '', 'fayda_fan_id'), 'x');
+  const widget = read('ui/staff-ui/overrides/src/oan/widgets/OanTextWidget.tsx');
+  assert.match(widget, /fieldWrite\(now\(\), path, mark\.other, next\)/);
+});
+
+test('the hectare unit and the season and crop names of a plan are in the words of the screen', () => {
+  assert.equal(planLabel(plans[0], { SEASON_MEHER: 'መኸር' }, 'Land', 'ሄክታር'), 'Land DEMO-LAND-0002 · መኸር · CROP_MAIZE · 2 ሄክታር');
+  const widget = read('ui/staff-ui/overrides/src/oan/widgets/OanTextWidget.tsx');
+  assert.match(widget, /say\(t, 'oan_unit_hectare', 'hectares'\)/);
+  assert.match(widget, /\[code, say\(t, name, name\)\]/);
+  const sql = read('cropsown-extension/src/openg2p_registry_cropsown_extension/meta_data/registry-configurations/registry_languages.sql');
+  assert.equal(sql.match(/"oan_unit_hectare":/g).length, 4);
+  assert.equal(JSON.parse(read('translation/domain.json')).oan_unit_hectare, 'hectares');
+});
+
+// The two fields as the widget runs them: on a change, onIdChange before the look-up, then lastId.
+// `saved` is what Next would send.
+const FIELDS = ['farmer_id', 'fayda_fan_id'];
+const ID = { farmer_id: 'FR-9000000001', fayda_fan_id: '9000000000000001' };
+const TO = { farmer_id: 'FR-9000000002', fayda_fan_id: '9000000000000002' };
+const NOBODY = { farmer_id: 'FR-9000000009', fayda_fan_id: '9000000000000009' };
+const beside = (kind) => FIELDS.find((f) => f !== kind);
+const pairOf = (farmer) => ({ farmer_id: farmer.farmer_id, fayda_fan_id: farmer.fayda_fan_id });
+
+function openForm(held = { farmer_id: '', fayda_fan_id: '' }, { fails = false } = {}) {
+  const saved = { ...held };
+  const last = {};
+  const routes = fakeRoutes({ farmers: [abebe, almaz] });
+  const form = { saved, fails };
+  const note = (kind, typed) => { last[kind] = lastId(kind, last[kind], saved[kind], saved[beside(kind)], typed); };
+  async function changed(kind, typed) {
+    const other = beside(kind);
+    const canClearFarmerId = kind === 'fayda_fan_id' && form.lookupWroteFarmerId === String(saved.farmer_id ?? '').replace(/\s+/g, '').toUpperCase();
+    if (kind === 'farmer_id' && typed) form.lookupWroteFarmerId = undefined;
+    const step = onIdChange(kind, last[kind], saved[kind], saved[other], typed, canClearFarmerId);
+    if (step.empty) {
+      saved[other] = '';
+      if (kind === 'fayda_fan_id') form.lookupWroteFarmerId = undefined;
+    }
+    note(kind, typed);
+    note(other, false);
+    form.whileLooking = { ...saved };
+    if (!step.lookUp) return;
+    const record = await findFarmer(form.fails ? async () => null : routes.request, kind, saved[kind]).catch(() => undefined);
+    const fill = record && otherId(kind, farmerDetails(record), saved[other]);
+    if (fill) {
+      saved[other] = fill;
+      if (other === 'farmer_id') form.lookupWroteFarmerId = fill.replace(/\s+/g, '').toUpperCase();
+      note(kind, typed);
+      await changed(other, false);
+    }
+  }
+  form.type = async (kind, value) => { saved[kind] = value; await changed(kind, true); };
+  // The values arrive with the form; nobody is in a field.
+  form.load = async () => { for (const kind of FIELDS) await changed(kind, false); return form; };
+  return form;
+}
+
+// How the form comes to hold farmer one's pair: typed now, or saved before and opened again
+// (after a reload, from the Submissions list, in another tab), with nothing remembered.
+const OPENED = {
+  'new intake': async () => { const form = openForm(); await form.type('farmer_id', ID.farmer_id); return form; },
+  reload: () => openForm(pairOf(abebe)).load(),
+  'reopened draft': () => openForm(pairOf(abebe)).load(),
+  'new tab': () => openForm(pairOf(abebe)).load(),
+};
+
+for (const [name, open] of Object.entries(OPENED)) {
+  for (const kind of FIELDS) {
+    const other = beside(kind);
+    test(`${name}: a changed ${kind} never keeps the other identifier of the farmer before`, async () => {
+      for (const [outcome, value, expected] of [
+        ['found', TO[kind], TO[other]], ['not found', NOBODY[kind], ''], ['failed look-up', TO[kind], ''],
+      ]) {
+        const form = await open();
+        assert.deepEqual(form.saved, pairOf(abebe), outcome);
+        form.fails = outcome === 'failed look-up';
+        await form.type(kind, value);
+        const actual = kind === 'fayda_fan_id' ? { farmer_id: ID.farmer_id, fayda_fan_id: value } : { [kind]: value, [other]: expected };
+        assert.deepEqual(form.saved, actual, outcome);
+      }
+    });
+  }
+}
+
+test('while the look-up runs, the old identifier is already gone', async () => {
+  const form = await OPENED['reopened draft']();
+  form.fails = true;
+  await form.type('farmer_id', TO.farmer_id);
+  assert.equal(form.whileLooking.fayda_fan_id, '');
+});
+
+test('a changed identifier typed one character at a time empties the other once complete', async () => {
+  const form = await OPENED['reopened draft']();
+  for (const value of ['FR-900000000', '', 'FR-9', 'FR-9000000009']) await form.type('farmer_id', value);
+  assert.deepEqual(form.saved, { farmer_id: NOBODY.farmer_id, fayda_fan_id: '' });
+});
+
+test('a Farmer ID and a FAN typed by hand one after the other both stay', async () => {
+  for (const [first, fails] of [['farmer_id', false], ['fayda_fan_id', false], ['farmer_id', true], ['fayda_fan_id', true]]) {
+    const form = openForm(undefined, { fails });
+    for (const kind of [first, beside(first)]) {
+      await form.type(kind, NOBODY[kind].slice(0, -1));
+      await form.type(kind, NOBODY[kind]);
+    }
+    assert.deepEqual(form.saved, NOBODY, `${first} first, fails: ${fails}`);
+  }
+});
+
+test('hand-typed for one farmer, then both typed for another: the new pair stays', async () => {
+  const form = openForm({ ...NOBODY });
+  await form.load();
+  await form.type('farmer_id', 'FR-9000000008');
+  assert.equal(form.saved.fayda_fan_id, '');
+  await form.type('fayda_fan_id', '9000000000000008');
+  assert.deepEqual(form.saved, { farmer_id: 'FR-9000000008', fayda_fan_id: '9000000000000008' });
+});
+
+test('a hand-typed identifier is kept when a look-up finds a different farmer', async () => {
+  const form = openForm();
+  await form.type('fayda_fan_id', NOBODY.fayda_fan_id);
+  await form.type('farmer_id', ID.farmer_id);
+  assert.deepEqual(form.saved, { farmer_id: ID.farmer_id, fayda_fan_id: NOBODY.fayda_fan_id });
+});
+
+test('a second identifier typed while the first look-up runs is not overwritten by the late answer', () => {
+  const details = farmerDetails(abebe);
+  assert.equal(lateOtherId('farmer_id', details, ''), ID.fayda_fan_id, 'empty field');
+  assert.equal(lateOtherId('farmer_id', details, TO.fayda_fan_id), null, 'another FAN typed');
+  assert.equal(lateOtherId('fayda_fan_id', details, TO.farmer_id), null, 'the other way round');
+  const widget = read('ui/staff-ui/overrides/src/oan/widgets/OanTextWidget.tsx');
+  assert.match(widget, /lateOtherId\(mark\.kind, details, shownValue\(now\(\)/);
+});
+
+test('a lookup-written Farmer ID is replaced after a FAN change; a draft Farmer ID is kept', async () => {
+  const found = openForm();
+  await found.type('fayda_fan_id', ID.fayda_fan_id);
+  assert.equal(found.saved.farmer_id, ID.farmer_id);
+  await found.type('fayda_fan_id', TO.fayda_fan_id);
+  assert.deepEqual(found.saved, pairOf(almaz));
+
+  const draft = await OPENED['reopened draft']();
+  await draft.type('fayda_fan_id', TO.fayda_fan_id);
+  assert.deepEqual(draft.saved, { farmer_id: ID.farmer_id, fayda_fan_id: TO.fayda_fan_id });
+});
+
+test('a typed Farmer ID is kept in either typing order when the other farmer is found', async () => {
+  for (const first of FIELDS) {
+    const form = openForm();
+    await form.type(first, first === 'farmer_id' ? ID.farmer_id : TO.fayda_fan_id);
+    await form.type(beside(first), first === 'farmer_id' ? TO.fayda_fan_id : ID.farmer_id);
+    assert.equal(form.saved.farmer_id, ID.farmer_id, `${first} first`);
+    assert.equal(form.saved.fayda_fan_id, first === 'farmer_id' ? TO.fayda_fan_id : ID.fayda_fan_id, `${first} first`);
+  }
+});
+
+test('the widget keeps lookup provenance only for its mounted page', () => {
+  const widget = read('ui/staff-ui/overrides/src/oan/widgets/OanTextWidget.tsx');
+  assert.doesNotMatch(widget, /sessionStorage|location\.pathname/);
+  assert.match(widget, /onIdChange\(mark\.kind, last\.current, value,[\s\S]*?if \(step\.empty\) \{/);
+  assert.match(widget, /last\.current = lastId\(mark\.kind, last\.current/);
+});
+
+test("a plan's area is shown and filled without the digits the database adds", () => {
+  const plan = { land_id: 'LAND-1', planned_area: '10.1300000000000007815970093361102044582366943359375' };
+  assert.equal(planLabel(plan), 'Land LAND-1 · 10.13 hectares');
+  assert.equal(planLabel({ land_id: 'LAND-1', planned_area: '0.125' }), 'Land LAND-1 · 0.125 hectares');
+  assert.deepEqual(planCells(plan, '', ['planned_area']), { planned_area: '10.13' });
+});
+
+
+test('a known Crop Farmer ID does not show the not-in-Crop note for a missing FAN', () => {
+  assert.equal(missingLookupStatus('fayda_fan_id', true, true, 'FARMER_NOT_FOUND'), 'idle');
+  assert.equal(missingLookupStatus('fayda_fan_id', true, true, 'UNAVAILABLE'), 'idle', 'an unavailable Farmer Registry cannot say the Crop farmer is missing');
+  assert.equal(missingLookupStatus('fayda_fan_id', true, true, undefined), 'idle', 'no registry result cannot say the Crop farmer is missing');
+  assert.equal(missingLookupStatus('fayda_fan_id', false, true, 'FARMER_NOT_FOUND'), 'registryMissing');
+  assert.equal(missingLookupStatus('farmer_id', true, true, 'FARMER_NOT_FOUND'), 'registryMissing');
+});
+
+// The search matches the full identifiers; its results show them as the masking rule of the field says.
+const LISTED = {
+  'partly hidden': (row) => ({ farmer_id: `${row.farmer_id.slice(0, 8)}*****`, fayda_fan_id: `${row.fayda_fan_id.slice(0, 8)}********` }),
+  'fully hidden': () => ({ farmer_id: '****', fayda_fan_id: '****' }),
+};
+for (const [how, listed] of Object.entries(LISTED)) {
+  const masked = (routes) => async (service, endpoint, method, params) => {
+    const answer = await routes.request(service, endpoint, method, params);
+    if (endpoint !== 'records') return answer;
+    const whole = [abebe, almaz, cropSown, otherCrop];
+    return { records: answer.records.map(({ internal_record_id }) => ({
+      internal_record_id,
+      display_fields: Object.entries(listed(whole.find((row) => row.internal_record_id === internal_record_id)))
+        .map(([field_name, value]) => ({ field_name, value })),
+    })) };
+  };
+  // Another farmer's crop record that the search also finds: it has Almaz's identifiers in another field.
+  const otherCrop = {
+    ...cropSown, internal_record_id: 'cs-2', farmer_id: 'FR-9000000001', fayda_fan_id: '9000000000000001',
+    remarks: 'Shares land with FR-9000000002, 9000000000000002',
+  };
+
+  test(`a farmer is found when the list shows the IDs ${how}`, async () => {
+    const inFarmers = masked(fakeRoutes({ farmers: [abebe, almaz] }));
+    assert.equal((await findFarmer(inFarmers, 'farmer_id', 'FR-9000000002')).farmer_name, 'Almaz Bekele Haile');
+    assert.equal((await findFarmer(inFarmers, 'fayda_fan_id', '9000000000000001')).farmer_name, 'Abebe Kebede Tadesse');
+    assert.equal(await findFarmer(inFarmers, 'farmer_id', 'FR-9000000009'), undefined);
+
+    const inCrops = masked(fakeRoutes({ cropSowns: [otherCrop, cropSown] }));
+    assert.equal((await findFarmer(inCrops, 'farmer_id', 'FR-9000000002')).internal_record_id, 'cs-1');
+    const onlyOther = masked(fakeRoutes({ cropSowns: [otherCrop] }));
+    assert.equal(await findFarmer(onlyOther, 'farmer_id', 'FR-9000000002'), undefined, 'another farmer is not taken for this one');
+  });
+
+  test(`the farmer's plans are found when the list shows the IDs ${how}`, async () => {
+    const request = masked(fakeRoutes({
+      cropSowns: [otherCrop, cropSown], plansOf: { 'cs-1': plans, 'cs-2': [{ internal_record_id: 'p-other', land_id: 'OTHER-FARMER' }] },
+    }));
+    assert.deepEqual(await farmerPlans(request, 'farmer_id', 'FR-9000000002', '2026', 'SEASON_MEHER'), plans);
+    assert.deepEqual(await farmerPlans(request, 'fayda_fan_id', '9000000000000002', '2026', 'SEASON_MEHER'), plans);
+  });
+}

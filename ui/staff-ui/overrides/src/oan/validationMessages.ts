@@ -15,6 +15,7 @@
  * translation, and any other text, is left exactly as it was.
  */
 import type { WidgetStore } from '@openg2p/registry-widgets';
+import { setPreviousLabel } from './widgets/sectionNav';
 
 /** Looks up a translation; returns undefined when there is none. */
 export type MessageLookup = (key: string) => string | undefined;
@@ -44,9 +45,14 @@ export function translatingStore(store: WidgetStore, lookup: MessageLookup): Wid
 
 /** A lookup over next-intl's translator: raw text, so "{label}" or an apostrophe is never parsed. */
 export function nextIntlLookup(t: { has: (key: string) => boolean; raw: (key: string) => unknown }): MessageLookup {
-    return (key) => {
+    const lookup: MessageLookup = (key) => {
         if (!t.has(key)) return undefined;
         const text = t.raw(key);
         return typeof text === 'string' && text.trim() ? text : undefined;
     };
+    // The registry provider calls this with the screen's translator on every render, so the
+    // muted Previous on a form's first section (sectionNav.ts, G2R-919) takes its words here,
+    // without another line in Crop's copy of the platform's provider.
+    setPreviousLabel(lookup('common.previous') ?? 'Previous');
+    return lookup;
 }

@@ -12,6 +12,7 @@ import {
 } from '@openg2p/registry-widgets';
 import { levelOf, unitUnderPin } from './boundaries';
 import { levelsAbove, masterDataChain, type GeoLevel, type HierarchyEntry } from './geoChain';
+import { useRow } from './RowFill';
 
 type Config = Record<string, any>;
 
@@ -188,6 +189,8 @@ async function elevationAt(urlTemplate: string, lat: number, lon: number): Promi
  *                                     geoSource: {service, method, levelsEndpoint, valuesEndpoint}}}
  */
 export function GeoPointWidget({ config }: { config: Config }) {
+    // The land's place in a crop row comes with the land (RowFill.tsx).
+    const grey = useRow(config)?.isGrey(config);
     const dispatch = useDispatch();
     const { t, schemaData, dataSourceRequestHandler } = useWidgetContext();
     const values = useSelector((state: WidgetRootState) => state.widget.values);
@@ -195,7 +198,7 @@ export function GeoPointWidget({ config }: { config: Config }) {
     const paths = (row?.paths ?? config['widget-data-path'] ?? {}) as Record<string, string>;
     const format = { ...DEFAULTS, ...(config['widget-data-format'] ?? {}) };
     const base = useBaseWidget({ config: { ...config, 'widget-data-path': paths.latitude } as never });
-    const readonly = config['widget-readonly'] === true || !base.isEnabled;
+    const readonly = config['widget-readonly'] === true || !base.isEnabled || !!grey;
 
     const label = useCallback(
         (key: string) => {

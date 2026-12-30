@@ -33,17 +33,24 @@ def activity(share_id, farmer=None):
     return {"schema": SCHEMA, "share_id": share_id, "record": record}
 
 
+def marked(section, section_rows):
+    """The rows of a crop stage say in sync_id that they are not from the form, whatever was sent there."""
+    stages = ("cs_planning_details", "cs_cultivation_details", "cs_sowing_details", "cs_harvest_details")
+    return [{**row, "sync_id": "INGESTED"} if section in stages else row for row in section_rows]
+
+
 def seeded(table):
     return [row for row in rows(table) if row.get("data_model_id") == MODEL]
 
 
 @pytest.mark.parametrize("undefined", [Undefined, ChainableUndefined])
 @pytest.mark.parametrize("share_id", SECTIONS)
-def test_every_section_reaches_its_form_unchanged(share_id, undefined):
+def test_every_section_reaches_its_form_with_only_the_mark_added(share_id, undefined):
     sent = activity(share_id)
+    sent["record"][SECTIONS[share_id][1]].append({"land_id": "P2", "sync_id": "other"})
     made = render(sent, undefined)
     assert set(made) == {"crop_farmer_lookup", *SECTIONS[share_id]}
-    assert all(made[name] == sent["record"][name] for name in SECTIONS[share_id])
+    assert all(made[name] == marked(name, sent["record"][name]) for name in SECTIONS[share_id])
     assert made["crop_farmer_lookup"][0]["lifecycle_stage"] == FORM_OF.get(share_id, share_id).upper()
 
 
@@ -63,7 +70,8 @@ def test_a_cluster_row_with_only_what_ifarm_copies_from_the_activity_is_left_out
     copied = {"da_name": "ifarm-admin", "season": "Meher", "start_gc": "2026-09-01", "end_gc": "2026-11-30"}
     sent["record"][section] = [{**copied, "cluster_name": None, "land_id": None, "leader": ""}]
     made = render(sent)
-    assert section not in made and made[SECTIONS[share_id][1]] == sent["record"][SECTIONS[share_id][1]]
+    assert section not in made and made[SECTIONS[share_id][1]] == marked(
+        SECTIONS[share_id][1], sent["record"][SECTIONS[share_id][1]])
     sent["record"][section] = [{**copied, "cluster_name": "Kalu FPC", "land_id": "PLT-1"}]
     assert render(sent)[section] == [{**copied, "season": "SEASON_MEHER", "cluster_name": "Kalu FPC", "land_id": "PLT-1"}]
 
@@ -86,7 +94,8 @@ def test_a_production_record_is_a_harvest_in_quintal_with_the_season_it_names():
     assert made["cs_common_intake_season"] == [{"crop_year": "2026", "production_season": "SEASON_BELG"}]
     assert made["cs_harvest_details"] == [{"commodity": "coffee", "harvest_date": "2026-05-20",
                                            "land_id": "PLT-1", "area_harvested": 4,
-                                           "qty_harvested": 10.0, "qty_sold": 4.0, "qty_stored": 0.0482}]
+                                           "qty_harvested": 10.0, "qty_sold": 4.0, "qty_stored": 0.0482,
+                                           "sync_id": "INGESTED"}]
 
 
 def test_quantities_already_in_quintal_are_kept_and_an_unknown_unit_is_refused():
@@ -176,7 +185,8 @@ def test_the_template_holds_the_lists_ifarm_datashare_uses():
     made = render(sent)
     assert made["cs_cultivation_details"][0] == {
         "commodity": "teff", "primary_commodity": "maize", "secondary_commodity": "wheat",
-        "actual_fertilizer_type": "FERT_UREA", "water_source": "rainfall", "ownership_type": "tenant"}
+        "actual_fertilizer_type": "FERT_UREA", "water_source": "rainfall", "ownership_type": "tenant",
+        "sync_id": "INGESTED"}
     assert made["cs_cultivation_cluster_details"][0]["cluster_season"] == "SEASON_BELG"
     assert made["cs_cultivation_cluster_details"][0]["cluster_status"] == "CLUSTERED"
     assert source.count('"tef": "teff"') == 1

@@ -3,7 +3,7 @@ def test_each_status_gets_its_own_question_and_land_fields():
     for section_id in ("cropsown_sowing_details_section_01", "cropsown_harvest_details_section_01"):
         columns = {w["column-key"]: w for w in widgets(sections()[section_id]) if "column-key" in w}
         for key in ("is_land_recorded", "is_cluster_land_recorded"):
-            assert columns[key]["widget-label"] == "Is planning record created?", (section_id, key)
+            assert columns[key]["widget-label"] == "Is there an earlier record?", (section_id, key)
             assert not columns[key].get("widget-required")
         for key in ("plot_category", "land_area", "region", "kebele", "cluster_region", "cluster_longitude"):
             assert key in columns and not columns[key].get("widget-required"), (section_id, key)

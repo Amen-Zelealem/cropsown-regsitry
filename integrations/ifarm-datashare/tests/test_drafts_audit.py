@@ -145,7 +145,7 @@ def test_audit_reads_back_and_reports_every_gap(tmp_path: Path):
     [report] = _audit_lines(tmp_path)
     assert report["outcome"] == "draft" and report["application_reference"] == "REF-1"
     harvest = report["sections"]["cs_harvest_details"]
-    assert harvest["stored_ok"] == harvest["compared"] == 3
+    assert harvest["stored_ok"] == harvest["compared"] == 4  # the mark among them
     assert harvest["mismatched"] == []
     assert harvest["required_empty"] == ["harvest_date"]
     assert harvest["sent_empty"] == ["harvest_date"]
@@ -153,7 +153,7 @@ def test_audit_reads_back_and_reports_every_gap(tmp_path: Path):
     assert harvest["unverified_codes"] == ['cluster_status=["approved"] (CLUSTER_STATUS)']
     assert report["sections"]["crop_farmer_lookup"]["stored"] == "not submitted"
     line = summary_line(report)
-    assert "outcome=draft" in line and "stored=5/5" in line and "required_empty=1[harvest_date]" in line
+    assert "outcome=draft" in line and "stored=6/6" in line and "required_empty=1[harvest_date]" in line
 
 
 def test_compare_spots_a_value_stored_differently():

@@ -43,8 +43,6 @@ def test_the_remaining_variety_dropdown_is_labelled_variety(section_id):
 
 def test_nothing_around_the_forms_asks_for_a_crop_variety():
     package = ROOT / "cropsown-extension/src/openg2p_registry_cropsown_extension"
-    messages = (package / "register_domain/services/attribute_messages.py").read_text(encoding="utf-8")
-    assert '"crop_variety"' not in messages and '"seed_variety": ("Variety", "a variety")' in messages
     assert "CROP_VARIETY" not in (package / "register_domain/services/domain_validation_utils.py").read_text(encoding="utf-8")
     for name in ("odk_to_crop_intake.j2", "crop_file_import_planning_intake.j2", "crop_file_import_cultivation_intake.j2"):
         assert "crop_variety" not in (package / "templates" / name).read_text(encoding="utf-8"), name

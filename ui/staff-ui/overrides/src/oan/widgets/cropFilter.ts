@@ -50,6 +50,16 @@ export const categoryOf = (crop: CropValue | undefined) => text(crop?.attributes
 // the Crop list and the row's cells are then left as the platform has them.
 export const canFilter = (crops: CropValue[]) => crops.some((crop) => categoryOf(crop) !== '');
 
+// Whether the Crop select waits disabled until a category is chosen: never when Master Data is
+// unavailable/uncategorized, never for an earlier record, and never when the row already holds a crop.
+export const isCropBlocked = (
+    enabled: boolean,
+    fullList: boolean,
+    earlier: boolean,
+    category: unknown,
+    crop: unknown,
+): boolean => enabled && !fullList && !earlier && text(category) === '' && text(crop) === '';
+
 // The crops of a category, as select options in the list's own order. No category:
 // no crops, unless the row already has a crop (an older row), which stays listed.
 export function cropOptions(crops: CropValue[], category: unknown, current?: unknown): Option[] {
@@ -88,6 +98,31 @@ export function cropDetails(
         if (value !== '') details[cell] = value;
     }
     return details;
+}
+
+// Did this crop and category come with a picked plan (G2R-924)? picked: the cells the pick set.
+// The category the plan does not hold only counts in the update that brought the crop.
+export function fromPick(
+    picked: Record<string, unknown> | undefined,
+    cropCell: string,
+    categoryCell: string,
+    crop: unknown,
+    category: unknown,
+    cropChanged: boolean,
+): boolean {
+    if (!picked || text(picked[cropCell]) !== text(crop)) return false;
+    return cropChanged || text(picked[categoryCell]) === text(category);
+}
+
+// The crop details without the cells still holding what the picked plan put there.
+export function keepPicked(
+    details: Record<string, string | null>,
+    picked: Record<string, unknown>,
+    row: Record<string, unknown>,
+): Record<string, string | null> {
+    return Object.fromEntries(
+        Object.entries(details).filter(([cell]) => !(cell in picked) || text(row[cell]) !== text(picked[cell])),
+    );
 }
 
 // The list the attribute values endpoint answers (the same shapes as the season list).

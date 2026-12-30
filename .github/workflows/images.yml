@@ -20,5 +20,32 @@ jobs:
           context: .
           file: docker/${{ matrix.component }}/Dockerfile
           push: false
+          load: ${{ matrix.component == 'celery' }}
+          tags: cropsown-registry-${{ matrix.component }}:ci
           cache-from: type=gha,scope=${{ matrix.component }}
           cache-to: type=gha,mode=max,scope=${{ matrix.component }}
+      - name: Verify celery worker and beat import the intake hook
+        if: matrix.component == 'celery'
+        run: |
+          docker run --rm --network none -e CELERY_APP=openg2p_registry_celery_worker.main.celery_app --entrypoint python cropsown-registry-celery:ci -c "
+          import importlib
+          importlib.import_module('openg2p_registry_celery_worker.main')
+          importlib.import_module('openg2p_registry_extensions.intake_worker')
+          tasks = importlib.import_module('openg2p_registry_celery_worker.tasks')
+          worker = importlib.import_module('openg2p_registry_celery_worker.tasks.change_request_ingest_worker')
+          assert tasks.change_request_ingest_worker is not worker, 'expected package attribute to shadow submodule'
+          assert callable(worker._process_change_request_ingest_async)
+          assert hasattr(worker, '_session_maker')
+          assert getattr(worker._process_change_request_ingest_async, '_cropsown_profile_status_hook', False)
+          print('WORKER_IMPORT_OK', type(tasks.change_request_ingest_worker).__name__, worker._process_change_request_ingest_async)
+          "
+          docker run --rm --network none -e CELERY_APP=openg2p_registry_celery_beat.main.celery_app --entrypoint python cropsown-registry-celery:ci -c "
+          import importlib
+          importlib.import_module('openg2p_registry_celery_beat.main')
+          importlib.import_module('openg2p_registry_extensions.intake_worker')
+          tasks = importlib.import_module('openg2p_registry_celery_worker.tasks')
+          worker = importlib.import_module('openg2p_registry_celery_worker.tasks.change_request_ingest_worker')
+          assert tasks.change_request_ingest_worker is not worker, 'expected package attribute to shadow submodule'
+          assert getattr(worker._process_change_request_ingest_async, '_cropsown_profile_status_hook', False)
+          print('BEAT_IMPORT_OK', type(tasks.change_request_ingest_worker).__name__, worker._process_change_request_ingest_async)
+          "

@@ -49,6 +49,7 @@ class G2PSchemaSowing:
     zone: Optional[str] = None
     woreda: Optional[str] = None
     kebele: Optional[str] = None
+    other_kebele: Optional[str] = None
     latitude: Optional[str] = None
     longitude: Optional[str] = None
     cluster_region: Optional[str] = None

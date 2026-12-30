@@ -72,6 +72,7 @@
   "cs_planning_details": [
 {% for crop in crops %}
     {
+      "sync_id": "INGESTED",
       "land_uuid": "{{ crop.get('land_identifier', land_uuid) }}",
       "land_id": "{{ land_id }}",
       "season": "{{ (crop.get('season', '') or '') | upper }}",
@@ -85,6 +86,7 @@
   "cs_cultivation_details": [
 {% for crop in crops %}
     {
+      "sync_id": "INGESTED",
       "land_uuid": "{{ crop.get('land_identifier', land_uuid) }}",
       "land_id": "{{ land_id }}",
       "season": "{{ (crop.get('season', '') or '') | upper }}",
@@ -97,6 +99,7 @@
   "cs_sowing_details": [
 {% for crop in crops %}
     {
+      "sync_id": "INGESTED",
       "land_uuid": "{{ crop.get('land_identifier', land_uuid) }}",
       "land_id": "{{ land_id }}",
       "season": "{{ (crop.get('season', '') or '') | upper }}",
@@ -132,6 +135,7 @@
   {% if crop.get("harvest_date") or crop.get("quantity_harvested") %}
     {% if not harvest_rows.first %},{% endif %}
     {
+      "sync_id": "INGESTED",
       "land_uuid": "{{ crop.get('land_identifier', land_uuid) }}",
       "land_id": "{{ land_id }}",
       "commodity": "{{ crop.get('crop_type', '') }}",

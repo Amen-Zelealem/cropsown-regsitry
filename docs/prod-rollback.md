@@ -9,8 +9,8 @@ has to go back.
 | Changed by an upgrade | Undone by `--atomic` or `helm rollback` |
 | --- | --- |
 | Kubernetes objects, images, values | Yes |
-| Tables and columns added at staff API startup (`create_migrate`, `add_missing_mapped_columns`) | No. Additive; older images ignore them. |
-| Column type changes at startup (`native_schema_compat.sql`, e.g. `disease_type` text → jsonb) | **No.** Older images may fail on the new type. |
+| Tables and columns added at staff API startup (`create_migrate`, `add_missing_columns`) | No. Additive; older images ignore them. |
+| Column type changes at startup (`convert_text_to_list` in `app.py`, e.g. `disease_type` text → jsonb) | **No.** Older images may fail on the new type. |
 | Seed and data changes of the db-seed hook (`meta_data/`, `awe_meta_data/`, e.g. code recodes) | **No.** Rows are rewritten in place. |
 | Keycloak clients and IAM registration (hooks) | No |
 
@@ -24,7 +24,7 @@ So when an upgrade's startup or hooks changed the database, going back needs the
    with a checksum, copied off the host. Note the reference.
 3. Review the migrations between the running chart's source commit and the pinned one (`sourceCommit` in
    `ci/deploy/oan-chart-prod.json`; the running one is `oan.org/source-commit` of its chart): `git log` and
-   `git diff --stat` of `cropsown-extension/src/openg2p_registry_cropsown_extension/{app.py,native_schema_compat.sql,meta_data,awe_meta_data}`.
+   `git diff --stat` of `cropsown-extension/src/openg2p_registry_cropsown_extension/{app.py,meta_data,awe_meta_data}`.
    Mark each change as additive or one-way.
 4. Run `prod-dry-run`, then `prod-deploy` with `PROD_BACKUP_REF` set to the reference from step 2.
 

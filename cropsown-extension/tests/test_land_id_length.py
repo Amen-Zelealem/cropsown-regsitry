@@ -9,6 +9,8 @@ LAND_ID_COLUMNS = {"land_id", "cluster_land_id"}
 def land_id_widgets():
     found = []
     for schema in sections().values():
+        if schema.get("section-editable") is False:
+            continue  # only shows a stored Land ID, as the enumeration rows do
         for widget in widgets(schema):
             path = widget.get("widget-data-path")
             if (isinstance(path, str) and path.split(".")[-1] in LAND_ID_COLUMNS) or str(widget.get("widget-label", "")).startswith("Land ID"):
