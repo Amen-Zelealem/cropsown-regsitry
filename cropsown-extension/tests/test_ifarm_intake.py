@@ -17,7 +17,9 @@ SECTIONS = {
     "cultivation": ["cs_common_intake_season", "cs_cultivation_details", "cs_cultivation_cluster_details"],
     "sowing": ["cs_common_intake_season", "cs_sowing_details", "cs_infestation_details"],
     "harvesting": ["cs_common_intake_season", "cs_harvest_details"],
+    "production": ["cs_common_intake_season", "cs_harvest_details"],
 }
+FORM_OF = {"production": "harvesting"}
 
 
 def render(payload, undefined=ChainableUndefined):
@@ -49,7 +51,7 @@ def test_every_section_reaches_its_form_with_only_the_mark_added(share_id, undef
     made = render(sent, undefined)
     assert set(made) == {"crop_farmer_lookup", *SECTIONS[share_id]}
     assert all(made[name] == marked(name, sent["record"][name]) for name in SECTIONS[share_id])
-    assert made["crop_farmer_lookup"][0]["lifecycle_stage"] == share_id.upper()
+    assert made["crop_farmer_lookup"][0]["lifecycle_stage"] == FORM_OF.get(share_id, share_id).upper()
 
 
 @pytest.mark.parametrize(("farmer", "fan"), [
@@ -74,6 +76,51 @@ def test_a_cluster_row_with_only_what_ifarm_copies_from_the_activity_is_left_out
     assert render(sent)[section] == [{**copied, "season": "SEASON_MEHER", "cluster_name": "Kalu FPC", "land_id": "PLT-1"}]
 
 
+def production(unit="kg", **harvest):
+    """A production record as iFarm staging sends it: the harvest, its quantities and their unit."""
+    return {"schema": SCHEMA, "share_id": "production", "event_type": "production.record.approved", "moment": "changed",
+            "record": {
+                "crop_farmer_lookup": [{"farmer_id": "FR-0000000001", "fayda_fan_id": "1234567890123456"}],
+                "cs_common_intake_season": [{"crop_year": "2026", "production_season": None, "season_name": "Belg"}],
+                "cs_harvest_details": [{"commodity": "Coffee", "harvest_date": "2026-05-20", "land_id": "PLT-1",
+                                        "area_harvested": 4, "qty_harvested": 1000, "qty_sold": 400, "qty_stored": 4.82,
+                                        "quantity_unit": unit, "production_code": "PRD-1", **harvest}]}}
+
+
+def test_a_production_record_is_a_harvest_in_quintal_with_the_season_it_names():
+    made = render(production())
+    assert set(made) == {"crop_farmer_lookup", "cs_common_intake_season", "cs_harvest_details"}
+    assert made["crop_farmer_lookup"][0]["lifecycle_stage"] == "HARVESTING"
+    assert made["cs_common_intake_season"] == [{"crop_year": "2026", "production_season": "SEASON_BELG"}]
+    assert made["cs_harvest_details"] == [{"commodity": "coffee", "harvest_date": "2026-05-20",
+                                           "land_id": "PLT-1", "area_harvested": 4,
+                                           "qty_harvested": 10.0, "qty_sold": 4.0, "qty_stored": 0.0482,
+                                           "sync_id": "INGESTED"}]
+
+
+def test_quantities_already_in_quintal_are_kept_and_an_unknown_unit_is_refused():
+    assert render(production("Quintal"))["cs_harvest_details"][0]["qty_harvested"] == 1000.0
+    for unit in ("ton", None):
+        with pytest.raises(UndefinedError, match="qty_harvested in an unknown unit"):
+            render(production(unit))
+    no_quantities = production(None, qty_harvested=None, qty_sold=None, qty_stored=None)
+    assert "quantity_unit" not in render(no_quantities)["cs_harvest_details"][0]
+
+
+def test_a_production_record_without_the_unit_key_is_refused():
+    sent = production()
+    del sent["record"]["cs_harvest_details"][0]["quantity_unit"]
+    with pytest.raises(UndefinedError, match="qty_harvested in an unknown unit: none"):
+        render(sent)
+
+
+@pytest.mark.parametrize("field", ["qty_harvested", "qty_sold", "qty_stored"])
+@pytest.mark.parametrize("value", ["1,000", "ten"])
+def test_a_quantity_that_is_not_a_number_is_refused(field, value):
+    with pytest.raises(UndefinedError, match=f"gives {field} as something that is not a number"):
+        render(production(**{field: value}))
+
+
 @pytest.mark.parametrize(("payload", "message"), [
     (activity("grazing"), "Unknown iFarm share_id: grazing"),
     (activity("sowing", {"fayda_id": "123456789012"}), "no Farmer ID")])
@@ -87,9 +134,9 @@ def test_each_activity_type_matches_one_form():
     for share_id in SECTIONS:
         matched = [row for row in forms.values()
                    if re.fullmatch(row["pattern_for_intake_form"].split("=>")[1], share_id)]
-        assert [row["semantic_pattern_id"] for row in matched] == [f"{MODEL}_{share_id}_pattern"]
+        assert [row["semantic_pattern_id"] for row in matched] == [f"{MODEL}_{FORM_OF.get(share_id, share_id)}_pattern"]
         assert re.fullmatch(matched[0]["pattern_for_register"].split("=>")[1], SCHEMA)
-    assert len({row["intake_form_id"] for row in forms.values()}) == len(forms) == len(SECTIONS)
+    assert len({row["intake_form_id"] for row in forms.values()}) == len(forms) == len(set(SECTIONS) - set(FORM_OF))
 
 
 def test_signature_is_checked_over_the_payload_and_the_template_exists():
