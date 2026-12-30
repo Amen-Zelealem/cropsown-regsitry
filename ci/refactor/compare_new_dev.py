@@ -43,8 +43,9 @@ def paths(value):
             found.update(paths(item))
     return found
 
-def reconcile_sections(rows, metadata, transitions):
-    """Named schema changes count only when their effective target is usable."""
+def reconcile_sections(rows, metadata, transitions, stored={}):
+    """Named schema changes count only when their effective target is usable. `stored`: register id -> the columns
+    that its register, history and intake models all have."""
     sections = {row['section_id']:row for row in metadata['g2p_register_sections']}
     intake = metadata['g2p_intake_form_ui_tab_sections']
     registered = metadata['g2p_register_ui_tab_sections']
@@ -64,6 +65,15 @@ def reconcile_sections(rows, metadata, transitions):
             valid = False
             if len(rules)==1:
                 rule = rules[0]
+                if rule['mechanism']=='left_form':
+                    # The form stops asking for a field that other channels still store: nothing replaces it, so the
+                    # section stays without it and every model still has the column.
+                    own = sections.get(row['section_id'])
+                    valid = own is not None and own['section_register_id']==row['section_register_id']
+                    valid = valid and path not in paths(own['section_ui_schema']) and path in stored.get(row['section_register_id'],())
+                    outcomes.append({**rule,'verified':bool(valid)})
+                    if not valid: unresolved.append(path)
+                    continue
                 if rule['mechanism']=='retired_field':
                     # The field is retired on purpose: its section stays, no longer carries it, and carries
                     # the field that replaces it.
@@ -143,7 +153,10 @@ def main(domain):
         report["forms"].append(item)
     transition_file = repo / 'reference/metadata-transitions.json'
     transitions = json.loads(transition_file.read_text(encoding='utf-8'))['transitions'] if transition_file.exists() else []
-    report['section_transitions'] = reconcile_sections(report['sections'],target['metadata'],transitions)
+    stored = {entry['definition']['register_id']:set.intersection(*(set(target['models'][prefix+entry['definition']['register_mnemonic']]['columns'])
+                                                                    for prefix in ('G2PRegister','G2PRegisterHistory','G2PIntakeForm')))
+              for entry in live['registers']}
+    report['section_transitions'] = reconcile_sections(report['sections'],target['metadata'],transitions,stored)
     report['all_section_capabilities_preserved'] = all(row['present'] and row['relationship_preserved'] and not row['unexplained_removed_field_paths'] for row in report['sections'])
     report["all_live_register_fields_present"] = all(not item["missing_by_model"]["G2PRegister"] for item in report["runtime_model_presence"])
     report["all_section_field_paths_preserved"] = all(row["present"] and row["relationship_preserved"] and not row["removed_field_paths"] for row in report["sections"])

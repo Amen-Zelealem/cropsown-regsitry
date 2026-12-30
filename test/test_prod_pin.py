@@ -27,8 +27,8 @@ def metadata(version, chart="openg2p-cropsown-registry"):
 class CommittedProdPinTests(unittest.TestCase):
     def test_committed_pin_is_a_staging_rc_with_atis_values(self):
         pin = oan_chart.prod_profile()
-        self.assertTrue(pin["repository"].endswith("/repository/staging/"))
-        self.assertRegex(pin["version"], r"^\d+\.\d+\.\d+-staging\.\d+$")
+        self.assertRegex(pin["repository"], r"/repository/(staging|main)/$")
+        self.assertRegex(pin["version"], r"^\d+\.\d+\.\d+-(staging|rc)\.\d+$")
         self.assertEqual([url.rsplit("/environments/", 1)[1] for url, _ in oan_chart.prod_values_files(pin)],
                          ["ati/values/domain.yaml", "ati/values/hosts/crop.yaml", "ati/values/crop.yaml"])
         self.assertTrue(oan_chart.is_deployable(pin, "prod"))
@@ -55,12 +55,24 @@ class ProdPinRulesTests(unittest.TestCase):
             oan_chart.validate_prod(self.pin)
 
     def test_develop_channel_is_rejected(self):
-        self.pin["repository"] = self.pin["repository"].replace("/repository/staging/", "/repository/")
-        self.rejected("staging channel")
+        self.pin["repository"] = re.sub(r"/repository/(staging|main)/$", "/repository/", self.pin["repository"])
+        self.rejected("staging or main channel")
+
+    def test_main_channel_holds_only_release_candidates(self):
+        self.pin["repository"] = re.sub(r"/repository/(staging|main)/$", "/repository/main/", self.pin["repository"])
+        self.pin.update(version="1.0.9-rc.3", upgradeFrom=[])
+        self.assertIs(oan_chart.validate_prod(self.pin), self.pin)
+        self.pin["version"] = "1.0.9-staging.3"
+        self.rejected("only the release candidates")
 
     def test_develop_build_is_rejected(self):
         self.pin["version"] = "1.0.0-develop.14"
         self.rejected("staging rc")
+
+    def test_staging_build_and_main_release_candidate_are_accepted(self):
+        for version in ("1.0.26-staging.43", "1.0.26-rc.4"):
+            pin = dict(self.pin, version=version, upgradeFrom=["1.0.0-staging.60"])
+            self.assertEqual(oan_chart.validate_prod(pin)["version"], version)
 
     def test_moving_commit_is_rejected(self):
         self.pin["repository"] = re.sub(r"[0-9a-f]{40}", "main", self.pin["repository"])
@@ -128,6 +140,14 @@ class ClusterTests(unittest.TestCase):
 
 
 class ProdPipelineTests(unittest.TestCase):
+    def test_operator_pipeline_quotes_are_balanced(self):
+        # Jenkins compiles operator.groovy only when someone runs it: an apostrophe inside a single-quoted string (such
+        # as "repository's") ends the string, and every operator action then fails to start.
+        lines = (ROOT / "ci/pipelines/operator.groovy").read_text(encoding="utf-8").splitlines()
+        odd = [n for n, line in enumerate(lines, 1)
+               if not line.lstrip().startswith("//") and len(re.findall(r"(?<!\\)'", line)) % 2]
+        self.assertEqual(odd, [], "lines with an unbalanced single quote in ci/pipelines/operator.groovy")
+
     def test_prod_actions_run_only_on_main_and_deploy_needs_a_backup(self):
         operator = (ROOT / "ci/pipelines/operator.groovy").read_text(encoding="utf-8")
         # main runs the prod actions and the dashboard promotions (which only read staging), nothing that builds.

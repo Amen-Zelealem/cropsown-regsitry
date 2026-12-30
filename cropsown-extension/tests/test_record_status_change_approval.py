@@ -45,7 +45,8 @@ def change_request(section_id):
 RECORD = SimpleNamespace(internal_record_id="record-1", farmer_id="FR-0000000001",
                          crop_year="2026", record_name="FR-0000000001", functional_record_id="REG/S1/2026/71870",
                          created_by="Nina Patel", created_at=datetime(2026, 10, 30, 10, 21, 49, 271780))
-# What the header widget sends: the status and its reason, and the header's other values unchanged.
+# What a request holds: the status and its reason, and the header's other values unchanged. Requests made before the
+# header lost created_* and last_approved_* still carry those four.
 ECHO = {"internal_record_id": "record-1", "edit_action": "UPDATE", "record_name": "FR-0000000001",
         "functional_record_id": "REG/S1/2026/71870", "created_by": "Nina Patel",
         "created_at": "2026-10-30T10:21:49.271780", "last_approved_at": "2026-10-30T10:24:25.262330",

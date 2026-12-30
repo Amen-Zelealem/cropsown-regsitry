@@ -7,6 +7,26 @@ PIPELINE = (ROOT / "ci/pipelines/dev.groovy").read_text(encoding="utf-8")
 
 
 class ChartDeliveryTests(unittest.TestCase):
+    def test_dashboard_checkout_is_skipped_on_main_but_kept_on_develop(self):
+        for name in ("Checkout dashboard-api", "Checkout dashboard-ui"):
+            stage = PIPELINE.split("stage('%s')" % name, 1)[1].split("\n        }", 1)[0]
+            self.assertEqual(stage.count("when {"), 1, name)
+            self.assertIn("branch 'main'", stage)
+            self.assertIn("branch 'staging'", stage)
+            self.assertNotIn("branch 'develop'", stage)
+
+    def test_no_stage_has_multiple_when_conditions(self):
+        import re
+        starts = list(re.finditer(r"(?m)^\s*stage\('([^']+)'\)\s*\{", PIPELINE))
+        for start in starts:
+            depth = 1
+            index = start.end()
+            while depth and index < len(PIPELINE):
+                depth += (PIPELINE[index] == "{") - (PIPELINE[index] == "}")
+                index += 1
+            stage = PIPELINE[start.end():index - 1]
+            self.assertLessEqual(len(re.findall(r"\bwhen\s*\{", stage)), 1, start.group(1))
+
     def test_the_stages_run_in_order(self):
         order = [PIPELINE.index("stage('%s')" % name) for name in ("Build & Push", "Package chart", "Deploy", "Publish chart")]
         self.assertEqual(order, sorted(order))
@@ -80,6 +100,13 @@ class ChartDeliveryTests(unittest.TestCase):
         self.assertIn("record_image dashboardApi.image", PIPELINE)
         self.assertIn("record_image dashboardUi.image", PIPELINE)
 
+    def test_staff_ui_keep_alive_timeout_exceeds_envoy_idle_default(self):
+        import re
+        values = (ROOT / "helm/openg2p-cropsown-registry/values.yaml").read_text(encoding="utf-8")
+        staff_ui = values.split("  staffUi:", 1)[1].split("  sanity:", 1)[0]
+        match = re.search(r"^      KEEP_ALIVE_TIMEOUT: ['\"]([0-9]+)['\"]$", staff_ui, re.MULTILINE)
+        self.assertIsNotNone(match, "staffUi.envVars must set KEEP_ALIVE_TIMEOUT as a quoted string")
+        self.assertGreater(int(match.group(1)), 3_600_000, "must exceed Envoy's 1-hour idle default")
     def test_the_chart_has_no_fixed_version_and_no_old_image_paths(self):
         chart = ROOT / "helm/openg2p-cropsown-registry"
         self.assertIn("version: 0.0.0\n", (chart / "Chart.yaml").read_text(encoding="utf-8"))

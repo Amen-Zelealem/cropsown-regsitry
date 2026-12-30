@@ -74,14 +74,15 @@ INSERT INTO "public"."g2p_register_schemas" ("register_id","deduplicate_schema",
  {"weight": 0.25, "field_name": "crop_year", "match_type": "exact"},
  {"weight": 0.25, "field_name": "production_season", "match_type": "exact"}
 ]','[
- {"order": 1, "field_name": "farmer_id", "display_label": "Farmer ID"},
- {"order": 2, "field_name": "fayda_fan_id", "display_label": "Fayda Alias Number (FAN)"},
+ {"order": 1, "field_name": "farmer_name", "display_label": "Farmer name"},
+ {"order": 2, "field_name": "farmer_id", "display_label": "Farmer ID"},
  {"order": 3, "field_name": "region_name", "display_label": "Region"},
  {"order": 4, "field_name": "zone_name", "display_label": "Zone"},
  {"order": 5, "field_name": "woreda_name", "display_label": "Woreda"},
  {"order": 6, "field_name": "kebele_name", "display_label": "Kebele"},
- {"order": 7, "field_name": "crop_year", "display_label": "Crop year"},
- {"order": 8, "field_name": "status", "display_label": "Status"}
+ {"order": 7, "field_name": "fayda_fan_id", "display_label": "Fayda Alias Number (FAN)"},
+ {"order": 8, "field_name": "crop_year", "display_label": "Crop year"},
+ {"order": 9, "field_name": "status", "display_label": "Status"}
 ]','[
  {
   "order": 1,

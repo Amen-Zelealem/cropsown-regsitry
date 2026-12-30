@@ -55,8 +55,9 @@ test('the new intake page cancels to the registry, not to the form submissions l
 test('Planning, Cultivation, Sowing and Harvesting intake forms all belong to the Crop Sown Registry', () => {
   const cropSown = registers.match(/\('([0-9a-f-]{36})','CropSown',/);
   assert.ok(cropSown, 'CropSown register definition not found');
-  for (const stage of ['Planning', 'Cultivation', 'Sowing', 'Harvesting']) {
-    const row = forms.match(new RegExp(`\\('[0-9a-f-]{36}','([0-9a-f-]{36})','Crop ${stage.toLowerCase()} intake'`));
+  // The keys carry the stage's place so New intake lists them in that order (G2R-917).
+  for (const [place, stage] of ['Planning', 'Cultivation', 'Sowing', 'Harvesting'].entries()) {
+    const row = forms.match(new RegExp(`\\('[0-9a-f-]{36}','([0-9a-f-]{36})','Crop ${place + 1} ${stage.toLowerCase()} intake'`));
     assert.ok(row, `${stage} intake form not found`);
     assert.equal(row[1], cropSown[1], `${stage} intake form is not on the Crop Sown register`);
   }

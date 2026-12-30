@@ -28,21 +28,10 @@ JOIN public.approval_stage s ON s.policy_id=p.id AND s.stage_order=v.stage_order
 WHERE NOT EXISTS (SELECT 1 FROM public.approver_rule r WHERE r.stage_id=s.id AND r.rule_type='user' AND r.rule_value::text=v.rule_value)
 ON CONFLICT (id) DO NOTHING;
 
--- Optional policy for Farmer-reference change requests: the default two human
--- stages, except that an UPDATE which came from the verified Farmer registry is
--- approved without review. Each stage carries the same skip_if rule (JSONLogic
--- over the request context); when every stage is skipped the workflow engine
--- approves the request itself ("all_stages_skipped") and sends the usual
--- request_approved callback. An ADD, or anything unverified, is never skipped.
+-- Retained policy for Farmer-reference change requests. Farmer section bindings
+-- use registry.change_request.cropsown-farmer.default, so changes from other
+-- registries go through the two officer stages.
 --
--- The identity section's binding names it. The pipeline
--- supplies change_type and source (pipeline_change_request.py): source is "farmer-registry" only for a message
--- signed by the Farmer Registry's own key (partner PARTNER_FARMER_REGISTRY). A staff edit, or a notice the
--- connector signed itself, has no such source and still goes to the two officer stages.
--- THE SWITCH for how many levels of approval a ministry wants: edit this policy's stages in the AWE policy
--- editor (a stage with no skip_if is always required, so registry updates then wait for it too), or point the
--- binding at registry.change_request.cropsown-farmer.default (two officer stages, awe_meta_data/20, 30), or at
--- any policy built in the editor. An active policy version is immutable: change it with a new version.
 INSERT INTO public.approval_policy (id,policy_key,version,name,description,status,artifact_type,created_by,forbid_self_approval,forbid_repeat_approvers,created_at,updated_at) VALUES
 ('8b48ddca-4f01-5b84-8578-0c104314870d','registry.change_request.cropsown-farmer.verified-update-skips-review',1,'Farmer reference change request - verified updates skip review','Default two human stages; an UPDATE from the verified Farmer registry skips both','active','registry.change_request','seed',FALSE,FALSE,NOW(),NOW())
 ON CONFLICT (policy_key,version) DO NOTHING;

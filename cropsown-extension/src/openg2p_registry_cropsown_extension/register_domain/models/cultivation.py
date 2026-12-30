@@ -33,6 +33,7 @@ class G2PCultivation:
     zone: Mapped[str] = mapped_column(String, nullable=True)
     woreda: Mapped[str] = mapped_column(String, nullable=True)
     kebele: Mapped[str] = mapped_column(String, nullable=True)
+    other_kebele: Mapped[str] = mapped_column(String, nullable=True)  # Farmer Registry other_land_kebele
     latitude: Mapped[str] = mapped_column(String, nullable=True)
     longitude: Mapped[str] = mapped_column(String, nullable=True)
     crop_latitude: Mapped[str] = mapped_column(String, nullable=True)

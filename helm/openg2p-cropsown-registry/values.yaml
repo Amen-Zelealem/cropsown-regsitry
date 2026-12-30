@@ -238,6 +238,7 @@ registry:
     iamPublicUrl: https://staff-iam.development.oanstaging.com
     partnerIngestUrl: https://partner-crop.development.oanstaging.com/partner/ingest_data?data_model=dcivc
     envVars:
+      KEEP_ALIVE_TIMEOUT: '3660000'
       COOKIE_DOMAIN: .development.oanstaging.com
       IAM_URL: https://staff-iam.development.oanstaging.com
       APP_URL: https://crop-registry.development.oanstaging.com
@@ -246,6 +247,7 @@ registry:
       CSP_SRC_IMG: 'self blob: data: https://minio-farmer.development.oanstaging.com
         https://tile.openstreetmap.org'
       MASTERDATA_BACKEND_API_URL: http://commons-services-master-data-api.commons.svc.cluster.local
+      FARMER_STAFF_API_URL: http://farmer-registry-staff-portal-api.farmer.svc.cluster.local
       PARTNER_INGEST_URL: https://partner-crop.development.oanstaging.com/partner/ingest_data?data_model=dcivc
       NOTIFICATION_BACKEND_URL: ''
       NOTIFICATION_WEBSOCKET_URL: ''

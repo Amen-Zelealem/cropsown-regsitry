@@ -16,3 +16,6 @@ install_attribute_messages()
 from .pipeline_change_request import install as install_pipeline_change_request
 
 install_pipeline_change_request()
+from .personal_data_masking import install_exports
+
+install_exports()

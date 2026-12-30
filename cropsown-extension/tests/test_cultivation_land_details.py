@@ -1,4 +1,4 @@
-"""Cultivation rows ask "Is planning record created?"; No shows the land details, Yes is checked."""
+"""Cultivation rows ask "Is there an approved plan?"; the land details always show, Yes is checked."""
 import asyncio
 from pathlib import Path
 from types import SimpleNamespace
@@ -107,22 +107,21 @@ def test_an_edited_record_is_checked_against_its_own_planning():
               master_ids=())
 
 
-def test_the_land_details_show_only_for_no():
+def test_the_land_details_show_whatever_the_answer_is():
     columns = {c["column-key"]: c for w in widgets(sections()["cropsown_cultivation_details_section_01"]) for c in w.get("widget-data-columns", [])}
-    assert columns["is_planning_record_created"]["widget-label"] == "Is planning record created?"
-    when_no = "'field': 'is_planning_record_created'"
+    assert columns["is_planning_record_created"]["widget-label"] == "Is there an approved plan?"
     for key in ("plot_category", "ownership_type", "soil_fertility_type", "region", "kebele", "latitude",
                 "longitude"):
-        assert when_no in str(columns[key]), key
+        assert "is_planning_record_created" not in str(columns[key]), key  # grey from the plan on a Yes row
     for key in ("is_planning_record_created", "plot_category", "ownership_type", "region"):
         assert not columns[key].get("widget-required"), key  # ODK and file import do not send the answer yet
 
 
-def test_the_crop_location_is_on_every_row_after_the_actual_crop_area():
+def test_the_crop_location_is_on_every_row_after_the_actual_yield():
     columns = {c["column-key"]: c for w in widgets(sections()["cropsown_cultivation_details_section_01"]) for c in w.get("widget-data-columns", [])}
     keys = list(columns)
     location = ["crop_map_location", "crop_latitude", "crop_longitude"]
-    start = keys.index("actual_crop_area") + 1
+    start = keys.index("actual_yield") + 1
     assert keys[start:start + 3] == location
     for key in location:
         assert "is_planning_record_created" not in str(columns[key]), key  # shown whatever the answer

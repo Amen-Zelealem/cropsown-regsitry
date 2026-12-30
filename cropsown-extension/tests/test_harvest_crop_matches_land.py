@@ -32,9 +32,9 @@ class Session:
         return SimpleNamespace(fetchall=lambda: hit, fetchone=lambda: hit[0] if hit else None)
 
 
-def harvest(rows, commodity, harvest_date="2026-12-01", land_id="L1"):
+def harvest(rows, commodity, harvest_date="2026-12-01", land_id="L1", sync_id="INGESTED"):
     row = {"cluster_status": ["INDEPENDENT"], "land_id": land_id, "commodity": commodity,
-           "season": "SEASON_MEHER", "harvest_date": harvest_date}
+           "season": "SEASON_MEHER", "harvest_date": harvest_date, "sync_id": sync_id}
     with patch.object(checks, "get_master_records_for_submission", new=AsyncMock(return_value=MASTER)):
         asyncio.run(checks.validate_harvest_against_sowing(Session(rows), [row], "sub-1"))
 
@@ -80,6 +80,10 @@ def test_without_sowing_the_crop_is_matched_against_cultivation_then_planning():
             "g2p_register_plannings": [("L1", "CROP_BARLEY", "SEASON_MEHER", "2026-05-01")]}
     assert "in Cultivation. Harvest a crop recorded for this land (Teff)" in refused(rows, "CROP_BARLEY")
     harvest(rows, "CROP_TEFF")
+    # A form row takes a crop any of the earlier sections holds.
+    harvest(rows, "CROP_BARLEY", sync_id=None)
+    assert "in Cultivation. Harvest a crop recorded for this land (Barley, Teff)" in refused(
+        rows, "CROP_MAIZE", sync_id=None)
     plan_only = {"g2p_intake_form_plannings": [("L1", "CROP_BARLEY", "SEASON_MEHER", "2026-05-01")]}
     assert "in Planning" in refused(plan_only, "CROP_TEFF")
 

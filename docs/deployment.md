@@ -17,6 +17,11 @@ Image names follow [`ci/image_names.py`](../ci/image_names.py). Farmer, Livestoc
 On install and on every upgrade, the post-install hooks replay the seed (`meta_data/`, `awe_meta_data/`) and run the
 sanity smoke tests (`test/sanity`). The seed is written to be replayed: every INSERT has ON CONFLICT.
 
+On a first install against an empty database, with both API autoscalers off, set `registry.staffApi.replicaCount` to `1`
+and `registry.partnerApi.replicaCount` to `0` (or vice versa): both APIs run the startup migrations, and simultaneous
+table creation can fail. Scale the second API up as soon as the first is ready, while the install is still running: the
+`db-seed` hook waits for both APIs, so the install cannot finish with one at zero.
+
 ## Environments
 
 | | Dev (New Dev) | Staging | Production |
@@ -51,6 +56,19 @@ image digests under an rc version, deployed with oan-helm `scripts/ci/deliver_st
 develop never built the tree, the build fails, so staging only runs what New Dev ran first. The connector release and
 the dashboard UI follow in the same build. `LOAD_SAMPLE_DATA` (off by default) loads the sample records.
 
+### Promote button
+
+Instead of merging the promotion pull request, run **Promote branch** in Actions with its number. It takes only an open
+pull request of this repository from `develop` to `staging` or from `staging` to `main`, wants the latest run of every
+workflow on its last commit to be green, and then moves the target branch to exactly that commit, without a merge
+commit. It never forces.
+
+- It refuses when the target branch has commits that the source branch lacks, and names them. A pull request merged with
+  a merge commit leaves such a commit: bring the target branch back into the source branch first.
+- It refuses when the commit has no check at all.
+- The move starts no GitHub workflow that runs on a push.
+- A promotion that GitHub refuses because it changes a workflow file has to be pushed by hand.
+
 ### Production
 
 Production is ATI's oan-cluster. Nothing reaches it on a merge: the operator job on `main` runs it, a person starts
@@ -63,7 +81,7 @@ it and the Jenkins `admin` user approves each run.
 
 [`ci/deploy/oan-chart-prod.json`](../ci/deploy/oan-chart-prod.json) pins:
 
-- the chart: a **staging rc**, so production runs only what UAT ran, from oan-helm `repository/staging/` at a full
+- the chart: a **staging rc**, so production runs only what UAT ran, from oan-helm `repository/main/` (older release candidates `repository/staging/`) at a full
   commit, with its SHA-256, source commit and platform version;
 - the values: ATI's `environments/ati` files at one oan-helm commit, each with its SHA-256, and `hosts-check.sh`
   from the same commit. A change in oan-helm reaches production only through a new pin;

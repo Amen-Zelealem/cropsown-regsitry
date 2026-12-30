@@ -17,30 +17,16 @@ _logger = logging.getLogger("g2p-register-domain-service")
 
 
 class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
-    # Cultivation feeds the Harvest performance figures (harvest_metrics.py):
-    # recalculate them when a cultivation row reaches the register or is changed.
-    async def post_ingest(self, register_id, register_row, session):
-        from .harvest_metrics import refresh_after_change
-        await refresh_after_change(session, getattr(register_row, "link_internal_record_id", None))
-
-    async def post_approve(self, change_request, session):
-        from .harvest_metrics import refresh_after_change
-        await refresh_after_change(session, change_request.internal_record_id)
-
     async def validate_domain_attributes(self, records: list[dict], session=None, **kwargs):
         from .field_rules import validate_record_fields
         await validate_record_fields(records, table=True)
         from .domain_validation_utils import is_record_deleted
         active_records = [r for r in records if not is_record_deleted(r)]
         for record in active_records:
-            from .domain_validation_utils import validate_alphabetical_name, validate_mobile_number
+            from .domain_validation_utils import validate_alphabetical_name
             validate_alphabetical_name(record.get("farmer_name"), "Farmer name")
-            validate_alphabetical_name(record.get("da_name"), "Development agent name")
-            validate_alphabetical_name(record.get("supervisor_name"), "Supervisor name")
             validate_alphabetical_name(record.get("local_name"), "Local name")
             validate_alphabetical_name(record.get("scientific_name"), "Scientific name")
-            validate_mobile_number(record.get("da_mobile_number"), "Development agent mobile number")
-            validate_mobile_number(record.get("supervisor_mobile_number"), "Supervisor mobile number")
             if not str(record.get("land_id") or "").strip():
                 validation_error("Land ID is required in Cultivation / land preparation.")
             # The map can hand back numbers; the columns hold text, as in Planning.
@@ -86,20 +72,7 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
             # Retired: the Actual cultivation date may be earlier than the Planned date in
             # Planning (land is often prepared before the planned date). The date stays checked
             # against the row's own Start and End date above.
-            # if session:
-            #     await self._validate_date_after_planning(record, session)
         self._validate_cumulative_actual_crop_area(active_records)
-        self._validate_no_duplicate_commodity_season(active_records)
-        # One Land ID, one location: within these rows, then against the intake's other
-        # sections and the farmer's registered crop records.
-        from .land_location import section_check, validate_rows_one_location
-        validate_rows_one_location(active_records)
-        from .domain_validation_utils import run_previous_section_validation
-        await run_previous_section_validation(section_check("cultivations"), active_records, session)
-        # Retired (see above): Cultivation date >= matching Planning date on Next.
-        # from .domain_validation_utils import run_previous_section_validation
-        # from .cropsown_intake_validation_service import validate_cultivation_against_planning
-        # await run_previous_section_validation(validate_cultivation_against_planning, active_records, session)
 
     # Actual crop area within Total land area, as Planning checks its planned area
     # (g2p_register_domain_service_planning.py). These run on save and submit for every
@@ -108,10 +81,10 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
     # land area (for example "Is planning record created?" = yes) is not compared.
     def _validate_actual_crop_area(self, record: dict) -> None:
         crop_area = as_float(record.get("actual_crop_area"))
-        # Same row: an Actual crop area needs the Total land area it is part of (ODK
-        # checks it on the phone).
+        # Same row: an Actual crop area needs the Total land area it is part of (ODK checks it on
+        # the phone); not on a form row, whose land may have no area in the Farmer Registry.
         from .domain_validation_utils import is_blank
-        if crop_area is not None and is_blank(record.get("land_area")):
+        if crop_area is not None and is_blank(record.get("land_area")) and record.get("sync_id") == "INGESTED":
             validation_error("Enter Total land area first: Actual crop area needs Total land area.")
         land_area = as_float(record.get("land_area"))
         if crop_area is not None and land_area is not None and land_area > 0 and crop_area > land_area + 1e-6:
@@ -128,12 +101,11 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
 
         for land_id, land_records in by_land.items():
             total = sum(as_float(r.get("actual_crop_area")) or 0.0 for r in land_records)
-            land_area = next(
-                (as_float(r.get("land_area")) for r in land_records
-                 if as_float(r.get("land_area")) is not None and as_float(r.get("land_area")) > 0),
-                None,
-            )
-            if land_area is not None and total > land_area + 1e-6:
+            areas = [area for r in land_records if (area := as_float(r.get("land_area"))) and area > 0]
+            if any(r.get("sync_id") == "INGESTED" for r in land_records):
+                areas = areas[:1]
+            land_area = max(areas, default=0.0)
+            if land_area > 0 and total > land_area + 1e-6:
                 validation_error(
                     f"Total actual crop area ({total:g} hectares) across all records for Land ID '{land_id}' "
                     f"exceeds Total land area ({land_area:g} hectares)."
@@ -145,9 +117,11 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
         (this intake's own Planning rows, the farmer's matching crop records, or the crop
         record being edited) and fills the land and crop details the row leaves empty from
         it (the one of the same crop when there are several), whatever the answer to "Is
-        planning record created?", so they are not entered twice. Yes to that question
-        refuses a row with no such Planning row; when neither the intake nor the record
+        planning record created?", so they are not entered twice. A form row that says
+        whether the plot is registered was saved with the land the user chose and is not added to.
+        Yes refuses a row with no such Planning row; when neither the intake nor the record
         can be told, nothing is refused."""
+        from .domain_validation_utils import is_blank
         answer = record.get("is_planning_record_created")
         planning_required = answer is True or str(answer).strip().lower() in ("true", "yes")
         land_id = str(record.get("land_id") or "").strip()
@@ -168,7 +142,8 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
                      f"AND TRIM(land_id) = :land {order} LIMIT 1"),
                 {**params, "sid": str(submission_id)})).mappings().first()
             if found:
-                fill_from_planning(record, found)
+                if record.get("sync_id") == "INGESTED" or is_blank(record.get("is_plot_not_registered")):
+                    fill_from_planning(record, found)
                 return
             record_ids, _, _, _ = await get_master_records_for_submission(session, str(submission_id))
         if record.get("link_internal_record_id"):
@@ -181,28 +156,14 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
                      f"AND record_status = 'ACTIVE' AND TRIM(land_id) = :land {order} LIMIT 1"),
                 {**params, "ids": record_ids})).mappings().first()
             if found:
-                fill_from_planning(record, found)
+                if record.get("sync_id") == "INGESTED" or is_blank(record.get("is_plot_not_registered")):
+                    fill_from_planning(record, found)
                 return
         if planning_required:
             validation_error(
                 f"No planning record found for Land ID '{land_id}' for this farmer in this crop year and season. "
-                "Check the Land ID, or choose No for \"Is planning record created?\" and enter the land details."
+                "Check the Land ID, or choose No for the question about an approved plan."
             )
-
-    def _validate_no_duplicate_commodity_season(self, records: list[dict]) -> None:
-        seen: set[tuple[str, str, str]] = set()
-        for record in records:
-            commodity = str(record.get("commodity") or "").strip()
-            season = str(record.get("season") or record.get("production_season") or "").strip()
-            land_id = str(record.get("land_id") or "").strip()
-            if not commodity:
-                continue
-            key = (commodity, season, land_id)
-            if key in seen:
-                validation_error(
-                    "Duplicate commodity entries for the same season and land are not allowed"
-                )
-            seen.add(key)
 
     async def _validate_date_in_season_enhanced(self, record: dict, field: str, session) -> None:
         value = parse_date(record.get(field))

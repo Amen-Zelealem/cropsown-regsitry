@@ -1,6 +1,6 @@
 # Farmer from the Farmer Registry (signed search)
 
-Describes how a Farmer reaches this registry from the Farmer Registry (`farmer-enrichment.md` covers the lookup identity and secrets). Almost all of it is OpenG2P's own pipeline and configuration.
+Describes how a Farmer reaches this registry from the Farmer Registry ([Farmer lookup: identity and keys](farmer-enrichment.md) covers who signs the search). Almost all of it is OpenG2P's own pipeline and configuration.
 
 ```
 Submit (Crop)                  Crop pipeline                                              Farmer Registry
@@ -24,27 +24,40 @@ Farmer Registry change ──profile notice──▶ WebSub receiver ─▶ inge
 * **Farmer already here: a change request.** An UPDATE of a known record is always a change request in the OpenG2P
   pipeline; one request per message, for the identity section (seed `97w_farmer_update_from_registry.sql`).
   The platform classifies an update to one section per message, so the profile fields an update must carry sit in the
-  identity section: marital status is there as a read-only choice that holds the Farmer Registry's code (SINGLE, MARRIED,
-  WIDOWED, DIVORCED, SEPARATED, UNKNOWN) and shows its word.
+  identity section: marital status is there as a read-only choice that holds the Farmer Registry's code and shows the
+  word of its Master Data list, and the estimated age stands beside it, read-only. Every coded Farmer field is shown this way, from the list the Farmer Registry uses;
+  the answer carries codes, never labels.
 * **Approval is configuration.**
   * A new farmer arrives through a form only the pipeline fills, so its intake binding is an auto-approve policy
     (one stage whose `skip_if` is always true; the workflow engine approves without a task).
-  * An update of a farmer already here is a change request on the identity section, whose binding is shared with
-    staff edits. Its policy (`registry.change_request.cropsown-farmer.verified-update-skips-review`) has the two
-    officer stages, each skipped only when `change_type` is `UPDATE` and `source` is `farmer-registry`. The
-    pipeline sets `source` to `farmer-registry` only when the message was signed by the Farmer Registry's own key
-    (partner `PARTNER_FARMER_REGISTRY`); a staff edit, or a notice the connector signed itself, still goes to two
-    people.
-  * The levels are the ministry's: edit that policy's stages in the AWE editor (a stage without `skip_if` is
-    always required), point the binding at `registry.change_request.cropsown-farmer.default`, or at any policy
-    it builds.
-* **Submit, then approval.** A Crop record whose Farmer is not in the Farmer register is submitted as usual. With
-  `REGISTRY_FARMER_REFERENCE_DCI_URL` set, Submit sends the notice above (`request_farmer`,
-  `crop_intake_service.py`). The approval is refused until the Farmer has been added: the decision call is stopped
-  before the workflow engine records it (`awe_proxy.py`), and each attempt asks again (at most one message per
-  farmer a minute). Rejecting never waits. With the setting unset, such a record can be submitted but not approved.
-  A FAN that is not the Farmer's own is refused at Submit, or at approval when the Farmer arrives later. A Farmer ID
-  the Farmer Registry does not know never arrives, so the approver rejects it.
+  * Changes to an existing farmer from another registry are change requests bound to
+    `registry.change_request.cropsown-farmer.default`, which has two officer stages. The identity and record status
+    sections use this binding.
+* **What the screen checks.** The first step looks up each complete Farmer ID or FAN in Crop and fills only an empty
+  paired field. When both are complete, it checks the pair against Crop and asks the Farmer Registry only when Crop
+  cannot compare the pair. A clear difference shows a message under the Farmer ID and keeps the rows from showing
+  lands; a failed, unanswered, or incomparable check shows no mismatch message. Submit runs the same check and waits
+  up to 8 s: a clear difference stops Submit with the same message; a failed, unanswered, or incomparable check lets
+  Submit continue. This screen message does not replace the server check.
+* **Submit, then approval.** For a Farmer already in the local register, a FAN differing from the local FAN is
+  refused. If the local farmer has no FAN, the gate first checks whether another active local farmer has the entered
+  FAN, then searches the Farmer Registry by FAN and, if that answer does not identify this farmer, by Farmer ID.
+  A FAN returned for another farmer, or a Farmer ID answer carrying a different FAN, is refused. A missing,
+  inactive or not-approved search result does not establish a conflict; an unreachable or unverifiable answer stops
+  the search, holds the approver's decision with its reason, and lets Submit continue. When the recorded approval is
+  carried out, the pair is compared once more: a wrong pair is refused, an unreachable registry no longer holds it.
+  These checks also normalize spaces in the FAN.
+  A Crop record whose Farmer is not in the Farmer register is submitted as usual. With
+  `REGISTRY_FARMER_REFERENCE_DCI_URL` set, Submit sends the notice above (`request_farmer`, `crop_intake_service.py`).
+  The approval is refused until the Farmer has been added: the decision call is stopped before the workflow engine
+  records it (`awe_proxy.py`), and each attempt searches the Farmer Registry and, if it accepts the Farmer, asks again
+  (at most one message per farmer a minute). If it refuses (not found, inactive, not approved) or cannot be reached,
+  the approver is told that reason. Rejecting never waits. With the setting unset, such a record can be submitted but
+  not approved. Submit also asks the Farmer Registry about a Farmer not here yet, with or without a FAN, and waits up
+  to 8 s: an inactive Farmer, or a FAN that is not theirs, is refused there. For any other answer, or none, the record
+  is submitted and the reason is told at approval. A record entered with only a Farmer ID takes the Farmer's FAN at
+  Submit, or at approval when the Farmer arrives later. Records approved before this keep an empty FAN, and a search
+  by FAN does not find them.
 * **Intake auto-approve (accepted tradeoff).** The pipeline-only Farmer intake form is bound to a policy that
   approves without a task. What guards it is that no human can use that form and that the details come from a signed
   Farmer Registry message: the search answer the enricher verified, or the profile notice. Anyone who may post to
@@ -60,6 +73,25 @@ where AWE is configured). It names the notice's sender partner and uses the
 same approval policy as the identity section. Approving the status change marks active Crop Sown records for that
 farmer with `Farmer inactive in the Farmer Registry` (and clears that reason on reactivation).
 
+The same template (`crop_farmer_search_response_intake.j2`) handles the rest of the status in configuration:
+
+* The identity section carries the full `farmer_name`, built from the name parts, so an approved update also renames
+  the record.
+* A reactivation raises one change request, the status one, when the identity details are unchanged. Known limit: the
+  reactivated farmer keeps the old inactive reason text.
+* A farmer who is `INACTIVE` and new to Crop gets `record_status` and the reason from a section that only this intake
+  form has (`cropsown_farmer_intake_status_section`). An update reads the identity section only, so it never changes
+  an existing farmer's status.
+
+A notice that has to change a detail in the identity section fails as a whole, status included, while an identity change
+for that farmer is waiting for approval. A notice that changes only the status goes through. Known limit: the full name
+counts as a detail, so a farmer whose stored full name is out of date against the name parts is affected even when
+only the status changed. The platform tries it six times, about 20 seconds apart, then shows it as FAILED
+in Incoming Messages with no change request, and staff cannot process it again there. It is not taken up again: only a
+later notice from the Farmer Registry for that farmer, after the waiting change is decided, brings the change in. The
+approver should approve or reject the waiting change soon, then compare the Farmer with the Farmer Registry: a change
+that arrived while approval was waiting was not taken in, and will not be taken in later by itself.
+
 On every approved farmer change the Farmer Registry also publishes `farmer-registry.farmer-profile.v1`: the farmer
 id and the same `farmer_reference` block as the search answer (without the photo and the land list). The Crop
 connector receiver wraps and signs it, and the pipeline treats it exactly like the search answer (seed `97x`):
@@ -73,9 +105,7 @@ limited to the Crop connector and the ministry has accepted the exposure.
 
 Origin: the notice is not signed by the Farmer Registry. The hub-to-connector call is authenticated (HMAC), but
 the connector then signs the notice as the Crop partner, so the platform cannot tell who published it. A second
-condition for enabling the topic is therefore that only the Farmer Registry may publish to it at the hub; the
-better fix is for the Farmer Registry to sign the notice, so the receiver can use `sign_registry_payload: false`
-and verify it against `PARTNER_FARMER_REGISTRY`, as for the search answer.
+condition for enabling the topic is therefore that only the Farmer Registry may publish to it at the hub.
 
 ## Deployed by
 

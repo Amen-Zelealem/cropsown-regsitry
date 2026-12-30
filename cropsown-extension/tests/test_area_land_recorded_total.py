@@ -40,7 +40,8 @@ def check(totals, **row):
 
 
 YES = {"is_land_recorded": True, "land_id": "L1"}
-CLUSTER_YES = {"is_cluster_land_recorded": True, "cluster_land_id": "C1"}
+# A row of ODK or a file; a form row may enter a larger Total cultivated area (test_land_checks_follow_farmer_registry.py).
+CLUSTER_YES = {"is_cluster_land_recorded": True, "cluster_land_id": "C1", "sync_id": "INGESTED"}
 
 
 def refused(totals, **row):

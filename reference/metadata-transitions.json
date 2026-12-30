@@ -226,7 +226,186 @@
       "path": "gps_coordinate",
       "mechanism": "retired_field",
       "replaced_by": "latitude",
-      "reason": "The plot position is taken from the Map location (Latitude and Longitude) instead of a typed GPS coordinate; the database column stays"
+      "reason": "The plot position is kept in Latitude and Longitude, filled with the land, instead of a typed GPS coordinate; the database column stays"
+    },
+    {
+      "from_section": "cropsown_planning_details_section_01",
+      "path": "da_name",
+      "mechanism": "left_form",
+      "reason": "The form no longer asks for the development agent and supervisor; ODK and file import still store them and the database column stays"
+    },
+    {
+      "from_section": "cropsown_planning_details_section_01",
+      "path": "da_mobile_number",
+      "mechanism": "left_form",
+      "reason": "The form no longer asks for the development agent and supervisor; ODK and file import still store them and the database column stays"
+    },
+    {
+      "from_section": "cropsown_planning_details_section_01",
+      "path": "supervisor_name",
+      "mechanism": "left_form",
+      "reason": "The form no longer asks for the development agent and supervisor; ODK and file import still store them and the database column stays"
+    },
+    {
+      "from_section": "cropsown_planning_details_section_01",
+      "path": "supervisor_mobile_number",
+      "mechanism": "left_form",
+      "reason": "The form no longer asks for the development agent and supervisor; ODK and file import still store them and the database column stays"
+    },
+    {
+      "from_section": "cropsown_cluster_details_section_01",
+      "path": "da_name",
+      "mechanism": "left_form",
+      "reason": "The form no longer asks for the development agent and supervisor; ODK and file import still store them and the database column stays"
+    },
+    {
+      "from_section": "cropsown_cluster_details_section_01",
+      "path": "da_mobile_number",
+      "mechanism": "left_form",
+      "reason": "The form no longer asks for the development agent and supervisor; ODK and file import still store them and the database column stays"
+    },
+    {
+      "from_section": "cropsown_cluster_details_section_01",
+      "path": "supervisor_name",
+      "mechanism": "left_form",
+      "reason": "The form no longer asks for the development agent and supervisor; ODK and file import still store them and the database column stays"
+    },
+    {
+      "from_section": "cropsown_cluster_details_section_01",
+      "path": "supervisor_mobile_number",
+      "mechanism": "left_form",
+      "reason": "The form no longer asks for the development agent and supervisor; ODK and file import still store them and the database column stays"
+    },
+    {
+      "from_section": "cropsown_cultivation_details_section_01",
+      "path": "da_name",
+      "mechanism": "left_form",
+      "reason": "The form no longer asks for the development agent and supervisor; ODK and file import still store them and the database column stays"
+    },
+    {
+      "from_section": "cropsown_cultivation_details_section_01",
+      "path": "da_mobile_number",
+      "mechanism": "left_form",
+      "reason": "The form no longer asks for the development agent and supervisor; ODK and file import still store them and the database column stays"
+    },
+    {
+      "from_section": "cropsown_cultivation_details_section_01",
+      "path": "supervisor_name",
+      "mechanism": "left_form",
+      "reason": "The form no longer asks for the development agent and supervisor; ODK and file import still store them and the database column stays"
+    },
+    {
+      "from_section": "cropsown_cultivation_details_section_01",
+      "path": "supervisor_mobile_number",
+      "mechanism": "left_form",
+      "reason": "The form no longer asks for the development agent and supervisor; ODK and file import still store them and the database column stays"
+    },
+    {
+      "from_section": "cropsown_cultivation_cluster_details_section_01",
+      "path": "da_name",
+      "mechanism": "left_form",
+      "reason": "The form no longer asks for the development agent and supervisor; ODK and file import still store them and the database column stays"
+    },
+    {
+      "from_section": "cropsown_cultivation_cluster_details_section_01",
+      "path": "da_mobile_number",
+      "mechanism": "left_form",
+      "reason": "The form no longer asks for the development agent and supervisor; ODK and file import still store them and the database column stays"
+    },
+    {
+      "from_section": "cropsown_cultivation_cluster_details_section_01",
+      "path": "supervisor_name",
+      "mechanism": "left_form",
+      "reason": "The form no longer asks for the development agent and supervisor; ODK and file import still store them and the database column stays"
+    },
+    {
+      "from_section": "cropsown_cultivation_cluster_details_section_01",
+      "path": "supervisor_mobile_number",
+      "mechanism": "left_form",
+      "reason": "The form no longer asks for the development agent and supervisor; ODK and file import still store them and the database column stays"
+    },
+    {
+      "from_section": "cropsown_sowing_details_section_01",
+      "path": "da_name",
+      "mechanism": "left_form",
+      "reason": "The form no longer asks for the development agent and supervisor; ODK and file import still store them and the database column stays"
+    },
+    {
+      "from_section": "cropsown_sowing_details_section_01",
+      "path": "da_mobile_number",
+      "mechanism": "left_form",
+      "reason": "The form no longer asks for the development agent and supervisor; ODK and file import still store them and the database column stays"
+    },
+    {
+      "from_section": "cropsown_sowing_details_section_01",
+      "path": "supervisor_name",
+      "mechanism": "left_form",
+      "reason": "The form no longer asks for the development agent and supervisor; ODK and file import still store them and the database column stays"
+    },
+    {
+      "from_section": "cropsown_sowing_details_section_01",
+      "path": "supervisor_mobile_number",
+      "mechanism": "left_form",
+      "reason": "The form no longer asks for the development agent and supervisor; ODK and file import still store them and the database column stays"
+    },
+    {
+      "from_section": "cropsown_harvest_details_section_01",
+      "path": "da_name",
+      "mechanism": "left_form",
+      "reason": "The form no longer asks for the development agent and supervisor; ODK and file import still store them and the database column stays"
+    },
+    {
+      "from_section": "cropsown_harvest_details_section_01",
+      "path": "da_mobile_number",
+      "mechanism": "left_form",
+      "reason": "The form no longer asks for the development agent and supervisor; ODK and file import still store them and the database column stays"
+    },
+    {
+      "from_section": "cropsown_harvest_details_section_01",
+      "path": "supervisor_name",
+      "mechanism": "left_form",
+      "reason": "The form no longer asks for the development agent and supervisor; ODK and file import still store them and the database column stays"
+    },
+    {
+      "from_section": "cropsown_harvest_details_section_01",
+      "path": "supervisor_mobile_number",
+      "mechanism": "left_form",
+      "reason": "The form no longer asks for the development agent and supervisor; ODK and file import still store them and the database column stays"
+    },
+    {
+      "from_section": "cropsown_harvest_details_section_01",
+      "path": "fertilizer_efficiency",
+      "mechanism": "retired_field",
+      "replaced_by": "qty_harvested",
+      "reason": "Harvest performance figures are no longer calculated or shown; the entered quantity stays and the database column stays"
+    },
+    {
+      "from_section": "cropsown_harvest_details_section_01",
+      "path": "land_utilization_rate",
+      "mechanism": "retired_field",
+      "replaced_by": "qty_harvested",
+      "reason": "Harvest performance figures are no longer calculated or shown; the entered quantity stays and the database column stays"
+    },
+    {
+      "from_section": "cropsown_harvest_details_section_01",
+      "path": "seed_productivity",
+      "mechanism": "retired_field",
+      "replaced_by": "qty_harvested",
+      "reason": "Harvest performance figures are no longer calculated or shown; the entered quantity stays and the database column stays"
+    },
+    {
+      "from_section": "cropsown_harvest_details_section_01",
+      "path": "yield_kg_ha",
+      "mechanism": "retired_field",
+      "replaced_by": "qty_harvested",
+      "reason": "Harvest performance figures are no longer calculated or shown; the entered quantity stays and the database column stays"
+    },
+    {
+      "from_section": "cropsown_harvest_details_section_01",
+      "path": "yield_performance_pct",
+      "mechanism": "retired_field",
+      "replaced_by": "qty_harvested",
+      "reason": "Harvest performance figures are no longer calculated or shown; the entered quantity stays and the database column stays"
     }
   ]
 }

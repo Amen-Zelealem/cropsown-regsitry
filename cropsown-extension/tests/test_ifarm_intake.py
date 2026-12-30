@@ -31,17 +31,24 @@ def activity(share_id, farmer=None):
     return {"schema": SCHEMA, "share_id": share_id, "record": record}
 
 
+def marked(section, section_rows):
+    """The rows of a crop stage say in sync_id that they are not from the form, whatever was sent there."""
+    stages = ("cs_planning_details", "cs_cultivation_details", "cs_sowing_details", "cs_harvest_details")
+    return [{**row, "sync_id": "INGESTED"} if section in stages else row for row in section_rows]
+
+
 def seeded(table):
     return [row for row in rows(table) if row.get("data_model_id") == MODEL]
 
 
 @pytest.mark.parametrize("undefined", [Undefined, ChainableUndefined])
 @pytest.mark.parametrize("share_id", SECTIONS)
-def test_every_section_reaches_its_form_unchanged(share_id, undefined):
+def test_every_section_reaches_its_form_with_only_the_mark_added(share_id, undefined):
     sent = activity(share_id)
+    sent["record"][SECTIONS[share_id][1]].append({"land_id": "P2", "sync_id": "other"})
     made = render(sent, undefined)
     assert set(made) == {"crop_farmer_lookup", *SECTIONS[share_id]}
-    assert all(made[name] == sent["record"][name] for name in SECTIONS[share_id])
+    assert all(made[name] == marked(name, sent["record"][name]) for name in SECTIONS[share_id])
     assert made["crop_farmer_lookup"][0]["lifecycle_stage"] == share_id.upper()
 
 
@@ -52,6 +59,19 @@ def test_every_section_reaches_its_form_unchanged(share_id, undefined):
 def test_the_intake_takes_the_fan_and_never_a_fin(farmer, fan):
     lookup = render(activity("sowing", {"farmer_id": "FR-0000000001", **farmer}))["crop_farmer_lookup"][0]
     assert lookup["fayda_fan_id"] == fan and "fayda_id" not in lookup and "fayda_fin" not in lookup
+
+
+@pytest.mark.parametrize(("share_id", "section"), [
+    ("planning", "cs_cluster_details"), ("cultivation", "cs_cultivation_cluster_details")])
+def test_a_cluster_row_with_only_what_ifarm_copies_from_the_activity_is_left_out(share_id, section):
+    sent = activity(share_id)
+    copied = {"da_name": "ifarm-admin", "season": "Meher", "start_gc": "2026-09-01", "end_gc": "2026-11-30"}
+    sent["record"][section] = [{**copied, "cluster_name": None, "land_id": None, "leader": ""}]
+    made = render(sent)
+    assert section not in made and made[SECTIONS[share_id][1]] == marked(
+        SECTIONS[share_id][1], sent["record"][SECTIONS[share_id][1]])
+    sent["record"][section] = [{**copied, "cluster_name": "Kalu FPC", "land_id": "PLT-1"}]
+    assert render(sent)[section] == [{**copied, "season": "SEASON_MEHER", "cluster_name": "Kalu FPC", "land_id": "PLT-1"}]
 
 
 @pytest.mark.parametrize(("payload", "message"), [
@@ -132,7 +152,8 @@ def test_the_template_holds_the_lists_ifarm_datashare_uses():
     made = render(sent)
     assert made["cs_cultivation_details"][0] == {
         "commodity": "teff", "primary_commodity": "maize", "secondary_commodity": "wheat",
-        "actual_fertilizer_type": "FERT_UREA", "water_source": "rainfall", "ownership_type": "tenant"}
+        "actual_fertilizer_type": "FERT_UREA", "water_source": "rainfall", "ownership_type": "tenant",
+        "sync_id": "INGESTED"}
     assert made["cs_cultivation_cluster_details"][0]["cluster_season"] == "SEASON_BELG"
     assert made["cs_cultivation_cluster_details"][0]["cluster_status"] == "CLUSTERED"
     assert source.count('"tef": "teff"') == 1

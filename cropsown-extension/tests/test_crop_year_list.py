@@ -123,27 +123,12 @@ def test_the_odk_forms_offer_the_open_years(form):
     assert forms[f"crop_sown_registry_{form}"]["master_data_lists"]["crop_year"] == "CROP_YEAR"
 
 
-@pytest.fixture
-def registered_attribute_messages():
-    pytest.importorskip("openg2p_registry_core")
-    from openg2p_fastapi_common.context import component_registry
-
-    from openg2p_registry_cropsown_extension.register_domain.services.attribute_messages import install_attribute_messages
-
-    registered = component_registry[:]
-    try:
-        install_attribute_messages()
-        yield
-    finally:
-        component_registry[:] = registered
-
-
 @pytest.mark.parametrize("channel", ["file", "odk"])
 @pytest.mark.parametrize("stage", ["planning", "cultivation", "sowing", "harvesting"])
 @pytest.mark.parametrize("clustered", [False, True], ids=["independent", "clustered"])
 @pytest.mark.parametrize("year", ["2026", "2025", "2024", "2029"])
 def test_worker_validates_crop_year_from_each_intake_transform(
-    channel, stage, clustered, year, monkeypatch, registered_attribute_messages,
+    channel, stage, clustered, year, monkeypatch,
 ):
     from openg2p_registry_core.config import Settings
     from openg2p_registry_core.errors import G2PRegistryException
@@ -231,5 +216,5 @@ def test_worker_validates_crop_year_from_each_intake_transform(
     else:
         with pytest.raises(G2PRegistryException) as caught:
             asyncio.run(save)
-        assert caught.value.message == f"Crop year {year} is not allowed. Choose 2026 or 2027."
+        assert f"crop_year='{year}' is not a value of CROP_YEAR" in caught.value.message
         service._upsert_intake_rows.assert_not_awaited()

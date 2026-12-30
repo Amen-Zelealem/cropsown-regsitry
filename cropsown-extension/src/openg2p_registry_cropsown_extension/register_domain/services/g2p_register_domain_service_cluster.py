@@ -4,7 +4,7 @@ from openg2p_registry_core.services import G2PRegisterDomainService
 
 from .domain_compute_utils import compute_cluster_area, compute_season_parts
 
-from .domain_validation_utils import as_float, as_int, validation_error, field_label
+from .domain_validation_utils import as_float, validation_error
 from .cluster_common import ClusterRecordMixin
 
 _logger = logging.getLogger("g2p-register-domain-service")
@@ -18,12 +18,8 @@ class G2PRegisterDomainServiceCluster(ClusterRecordMixin, G2PRegisterDomainServi
         active_records = [r for r in records if not is_record_deleted(r)]
         for record in active_records:
 
-            from .domain_validation_utils import validate_alphabetical_name, validate_mobile_number
+            from .domain_validation_utils import validate_alphabetical_name
             validate_alphabetical_name(record.get("farmer_name"), "Farmer name")
-            validate_alphabetical_name(record.get("da_name"), "Development agent name")
-            validate_alphabetical_name(record.get("supervisor_name"), "Supervisor name")
-            validate_mobile_number(record.get("da_mobile_number"), "Development agent mobile number")
-            validate_mobile_number(record.get("supervisor_mobile_number"), "Supervisor mobile number")
             from .domain_validation_utils import resolve_production_season
             prod_season = await resolve_production_season(record, session)
             if prod_season and not record.get("production_season"):
@@ -44,8 +40,6 @@ class G2PRegisterDomainServiceCluster(ClusterRecordMixin, G2PRegisterDomainServi
 
             compute_season_parts(record)
             compute_cluster_area(record)
-            self._validate_cluster_area(record)
-            self._validate_smallholders(record)
             self._validate_collected_land(record)
             self._validate_cluster_plan(record)
             self._validate_collected_by_combiner(record)
@@ -56,17 +50,6 @@ class G2PRegisterDomainServiceCluster(ClusterRecordMixin, G2PRegisterDomainServi
             # if session:
             #     await self._validate_land_id_matches_planning(record, session=session)
         self._validate_no_duplicate_cluster(active_records)
-
-    def _validate_cluster_area(self, record: dict) -> None:
-        area = as_float(record.get("cluster_area_hectare"))
-        if area is not None and area < 0:
-            validation_error("Total cultivated area must not be negative")
-
-    def _validate_smallholders(self, record: dict) -> None:
-        for field in ("number_of_smallholders",):
-            value = as_int(record.get(field))
-            if value is not None and value < 0:
-                validation_error(f"{field_label(field)} must not be negative")
 
     def _validate_collected_land(self, record: dict) -> None:
         area = as_float(record.get("cluster_area_hectare"))

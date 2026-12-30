@@ -19,6 +19,7 @@ INSERT INTO "public"."g2p_intake_form_ui_tab_sections" ("tab_section_id","tab_id
 ('c3ec085a-57b3-4598-b60f-1aa5364108c6','8bd9fe3b-bb8c-4d5d-9f57-f7b5542050b8','cropsown_planning_details_section_01',4),
 ('6798d81c-5319-4137-892e-b00d7e1e6f38','8bd9fe3b-bb8c-4d5d-9f57-f7b5542050b8','cropsown_cluster_details_section_01',5),
 ('farmer_registry_search_response_tab_identity','farmer_registry_search_response_tab','cropsown_farmer_identity_section_01',10),
+('farmer_registry_search_response_tab_status','farmer_registry_search_response_tab','cropsown_farmer_intake_status_section',15),
 ('farmer_registry_search_response_tab_personal','farmer_registry_search_response_tab','cropsown_farmer_personal_section_01',20),
 ('farmer_registry_search_response_tab_socio_economic','farmer_registry_search_response_tab','cropsown_farmer_socio_economic_section_01',30),
 ('farmer_registry_search_response_tab_contact','farmer_registry_search_response_tab','cropsown_farmer_contact_section_01',40),

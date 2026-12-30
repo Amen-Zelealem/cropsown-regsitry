@@ -26,10 +26,10 @@ spec.loader.exec_module(builder)
 
 # form id -> intake form (g2p_intake_form_definitions) its submissions create
 INTAKE = {
-    "crop_sown_registry_plan": "Crop planning intake",
-    "crop_sown_registry_prep": "Crop cultivation intake",
-    "crop_sown_registry_sown": "Crop sowing intake",
-    "crop_sown_registry_harvest": "Crop harvesting intake",
+    "crop_sown_registry_plan": "Crop 1 planning intake",
+    "crop_sown_registry_prep": "Crop 2 cultivation intake",
+    "crop_sown_registry_sown": "Crop 3 sowing intake",
+    "crop_sown_registry_harvest": "Crop 4 harvesting intake",
 }
 COMMON = {("cs_common_intake_season", "crop_year"): "crop_year",
           ("cs_common_intake_season", "production_season"): "production_season",
@@ -152,8 +152,11 @@ def test_every_required_registry_field_is_a_required_question(registry, form_id)
         # Farmer ID or FAN is checked below; any other conditionally required field carries its condition.
         assert asked and (key in LOOKUP or all(
             r["required"] == "yes" or (key in either_or and r["required"].startswith("${")) for r in asked)), (form_id, key, questions[key])
-    # Farmer ID or FAN: one condition, at the FAN, covers both; two that name each other are a loop
-    assert set(LOOKUP) <= either_or, form_id
+    # ODK keeps its own conditional question requirement; the registry web widget does not.
+    lookup = next(schema for mnemonic, _, schema in intake_sections(form_id) if mnemonic == "crop_farmer_lookup")
+    lookup_widgets = list(required.widgets_of(lookup))
+    assert all(not any(rule["action"] == "require" for rule in required._rules(widget.get("widget-data-options")))
+               for widget in lookup_widgets), form_id
     assert {r["name"]: r["required"] for r in rows if r["name"] in ("farmer_id", "fayda_id_entered")} == {
         "farmer_id": None, "fayda_id_entered": "${farmer_id} = ''"}, form_id
     for row in rows:
@@ -178,10 +181,10 @@ CALCULATED = {"start_month": "06", "start_day": "01", "end_month": "11", "end_da
               "cluster_end_month": "11", "cluster_end_day": "30"}
 
 
-def submission(form_id, without=(), answers=None):
+def submission(form_id, without=(), answers=None, sender=None):
     """A submission answering the required questions only, nested as ODK Central sends it."""
     given = {**ANSWERS, **(answers or {})}
-    root = {"__system": {"submissionDate": "2026-11-30T00:00:00Z"}}
+    root = {"__system": {"submissionDate": "2026-11-30T00:00:00Z", "submitterName": sender}}
     stack = [root]
     for row in survey(form_id):
         kind = (row["type"] or "").split()[0]
@@ -203,11 +206,11 @@ def submission(form_id, without=(), answers=None):
     return root
 
 
-def refusals(registry, form_id, without=(), answers=None):
+def refusals(registry, form_id, without=(), answers=None, sender=None):
     """What the registry's required-field and format checks say of the transformed submission."""
     required, fields = registry
     template = (EXTENSION / "templates/odk_to_crop_intake.j2").read_text(encoding="utf-8")
-    record = json.loads(Environment().from_string(template).render(expanded=submission(form_id, without, answers)))
+    record = json.loads(Environment().from_string(template).render(expanded=submission(form_id, without, answers, sender)))
     problems = []
     for mnemonic, is_list, schema in intake_sections(form_id):
         data = record.get(mnemonic) or []
@@ -222,6 +225,14 @@ def refusals(registry, form_id, without=(), answers=None):
 @pytest.mark.parametrize("form_id", builder.FORM_IDS)
 def test_the_required_answers_alone_are_accepted(registry, form_id):
     assert refusals(registry, form_id) == []
+
+
+@pytest.mark.parametrize("form_id", builder.FORM_IDS)
+@pytest.mark.parametrize("sender, taken", [("Abebe Kebede", True), ("DA 12", False), ("da.adama@example.org", False)])
+def test_the_account_that_sent_the_form_never_refuses_it(registry, form_id, sender, taken):
+    # It becomes the surveyor when none was typed; a name the registry would refuse there is left out.
+    assert (registry[1].name_issue(sender, "da_name") is None) == taken
+    assert refusals(registry, form_id, sender=sender) == []
 
 
 @pytest.mark.parametrize("form_id", ("crop_sown_registry_plan", "crop_sown_registry_prep"))

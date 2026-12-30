@@ -917,9 +917,7 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
 
             for plot, plot_rows in by_plot.items():
                 total = sum(as_float(getattr(r, area_field, None)) or 0.0 for r in plot_rows)
-                plot_area = next(
-                    (as_float(getattr(r, "land_area", None)) for r in plot_rows if getattr(r, "land_area", None)), None
-                )
+                plot_area = max((as_float(getattr(r, "land_area", None)) or 0.0 for r in plot_rows), default=None)
                 if plot_area and total > plot_area + 1e-6:
                     validation_error(
                         f"Total {label} area on plot {plot} is {total:g} hectares, which exceeds "

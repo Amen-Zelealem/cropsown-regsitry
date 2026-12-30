@@ -50,6 +50,7 @@
       "land_id": {{ (ind.get('land_info_id') or (old if (has_ind or not has_cl) else '')) | trim | tojson }},
       "cluster_land_id": {{ (cl.get('cluster_land_info_id') or (old if has_cl else '')) | trim | tojson }},
       "is_land_recorded": {{ yes_no(ind.get('is_land_recorded')) }},
+      "sync_id": "INGESTED",
       "is_plot_not_registered": {{ ('false' if ind.get('is_plot_registered') == 'yes' else 'true') if ind.get('is_plot_registered') in ('yes', 'no') else 'null' }},
       "plot_category": {{ ((ind.get('land_category') or '') | trim) | trim | tojson }},
       "ownership_type": {{ ((ind.get('ownership_type') or '') | trim) | trim | tojson }},
@@ -179,6 +180,15 @@
 {% if fan_check and not (fan_check.isascii() and fan_check.isdigit() and fan_check | length == 16) %}{{ refuse('Fayda Alias Number (FAN) must be 16 digits') }}{% endif %}
 {% if not (farmer_id_check or fan_check) %}{{ refuse('Enter either the Farmer ID or the Fayda Alias Number (FAN)') }}{% endif %}
 {% set sub_date = d.get('__system', {}).get('submissionDate') or '' %}
+{#- The ODK account that sent the form, for a row whose surveyor was not typed ("Collected by").
+    Only a name the registry accepts (field_rules.name_issue: letters, spaces, hyphens, apostrophes,
+    at most 100): an account name with digits or an @ is left out, so the form is still accepted. -#}
+{% set sender = ((d.get('__system') or {}).get('submitterName') or '') | string | trim %}
+{% set ns_sender = namespace(ok=sender | length <= 100, letter=false) %}
+{% for ch in sender %}
+  {% if ch.isalpha() %}{% set ns_sender.letter = true %}{% elif ch not in " '-’" %}{% set ns_sender.ok = false %}{% endif %}
+{% endfor %}
+{% set sender = sender if ns_sender.ok and ns_sender.letter else '' %}
 {% set crop_year = production_season_info.get('crop_year') or farmer_id.get('crop_year') or farmer_plot.get('crop_year') or '' %}
 {% if not crop_year | string | trim %}{{ refuse('Crop year is required') }}{% endif %}
 {% set sub_dt = sub_date.split('T')[0] %}
@@ -311,6 +321,7 @@
     {% set raw_wfreq = (p.get('frequency') or p.get('water_source_frequency') or '') | lower %}
     {% set wfreq_val = p.get('frequency') or p.get('water_source_frequency') or '' %}
     {
+      "sync_id": "INGESTED",
       "is_plot_not_registered": {{ is_plot_unreg }},
       "land_id": {{ (p.get('land_info_id') or '') | trim | tojson }},
       "plot_category": {{ (p_cat) | trim | tojson }},
@@ -351,7 +362,7 @@
       "water_source": {{ (wsrc_val) | trim | tojson }},
       "water_source_method": {{ (wmeth_val) | trim | tojson }},
       "water_source_frequency": {{ (wfreq_val) | trim | tojson }},
-      "da_name": {{ (sp.get('surveyor_name') or '') | trim | tojson }},
+      "da_name": {{ ((sp.get('surveyor_name') or '') | trim or sender) | tojson }},
       "da_mobile_number": {{ (sp.get('surveyor_mobile_number') or '') | trim | tojson }},
       "supervisor_name": {{ (sp.get('supervisor_name') or '') | trim | tojson }},
       "supervisor_mobile_number": {{ (sp.get('supervisor_mobile_number') or '') | trim | tojson }}
@@ -415,7 +426,7 @@
       "water_source_method": {{ (c_wmeth) | trim | tojson }},
       "water_source_frequency": {{ (c_wfreq) | trim | tojson }},
       "number_of_smallholders": {{ whole(c.get('cluster_smallholders')) }},
-      "da_name": {{ (c.get('surveyor_name') or c.get('cluster_surveyor_name') or '') | trim | tojson }},
+      "da_name": {{ ((c.get('surveyor_name') or '') | trim or (c.get('cluster_surveyor_name') or '') | trim or sender) | tojson }},
       "da_mobile_number": {{ (c.get('surveyor_mobile_number') or c.get('cluster_surveyor_mobile_number') or '') | trim | tojson }},
       "supervisor_name": {{ (c.get('supervisor_name') or c.get('cluster_supervisor_name') or '') | trim | tojson }},
       "supervisor_mobile_number": {{ (c.get('supervisor_mobile_number') or c.get('cluster_supervisor_mobile_number') or '') | trim | tojson }}
@@ -505,6 +516,7 @@
     {% set wfreq_val = p.get('frequency') or p.get('water_source_frequency') or '' %}
     {
       "is_planning_record_created": {{ planned_val }},
+      "sync_id": "INGESTED",
       "is_plot_not_registered": {{ is_plot_unreg }},
       "land_id": {{ (p.get('land_info_id') or '') | trim | tojson }},
       "plot_category": {{ ((p.get('land_category') or '') | trim) | trim | tojson }},
@@ -547,7 +559,7 @@
       "water_source": {{ (wsrc_val) | trim | tojson }},
       "water_source_method": {{ (wmeth_val) | trim | tojson }},
       "water_source_frequency": {{ (wfreq_val) | trim | tojson }},
-      "da_name": {{ (sp.get('surveyor_name') or '') | trim | tojson }},
+      "da_name": {{ ((sp.get('surveyor_name') or '') | trim or sender) | tojson }},
       "da_mobile_number": {{ (sp.get('surveyor_mobile_number') or '') | trim | tojson }},
       "supervisor_name": {{ (sp.get('supervisor_name') or '') | trim | tojson }},
       "supervisor_mobile_number": {{ (sp.get('supervisor_mobile_number') or '') | trim | tojson }}
@@ -622,7 +634,7 @@
       "water_source_method": {{ (c_wmeth) | trim | tojson }},
       "water_source_frequency": {{ (c_wfreq) | trim | tojson }},
       "number_of_smallholders": {{ whole(c.get('cluster_smallholders')) }},
-      "da_name": {{ (c.get('surveyor_name') or c.get('cluster_surveyor_name') or '') | trim | tojson }},
+      "da_name": {{ ((c.get('surveyor_name') or '') | trim or (c.get('cluster_surveyor_name') or '') | trim or sender) | tojson }},
       "da_mobile_number": {{ (c.get('surveyor_mobile_number') or c.get('cluster_surveyor_mobile_number') or '') | trim | tojson }},
       "supervisor_name": {{ (c.get('supervisor_name') or c.get('cluster_supervisor_name') or '') | trim | tojson }},
       "supervisor_mobile_number": {{ (c.get('supervisor_mobile_number') or c.get('cluster_supervisor_mobile_number') or '') | trim | tojson }}
@@ -706,7 +718,7 @@
       "fertilizer_type": {{ (fert_val) | trim | tojson }},
       "fertilizer_qty": {{ num(id_details.get('actual_fertilizer_qty')) }},
       "has_pest_disease": {{ has_pest }},
-      "da_name": {{ (sp.get('surveyor_name') or '') | trim | tojson }},
+      "da_name": {{ ((sp.get('surveyor_name') or '') | trim or sender) | tojson }},
       "da_mobile_number": {{ (sp.get('surveyor_mobile_number') or '') | trim | tojson }},
       "supervisor_name": {{ (sp.get('supervisor_name') or '') | trim | tojson }},
       "supervisor_mobile_number": {{ (sp.get('supervisor_mobile_number') or '') | trim | tojson }}
@@ -885,7 +897,7 @@
       "cluster_post_harvest_loss_pct": {{ (cl_loss_pct | float) if has_cl and cl_loss_pct not in [none, ''] else 'null' }},
       "cluster_qty_stored": {{ (cl_s_qty | float) if has_cl and cl_s_qty not in [none, ''] else 'null' }},
       "cluster_qty_sold": {{ (cl_sold_qty | float) if has_cl and cl_sold_qty not in [none, ''] else 'null' }},
-      "da_name": {{ (sp.get('surveyor_name') or '') | trim | tojson }},
+      "da_name": {{ ((sp.get('surveyor_name') or '') | trim or sender) | tojson }},
       "da_mobile_number": {{ (sp.get('surveyor_mobile_number') or '') | trim | tojson }},
       "supervisor_name": {{ (sp.get('supervisor_name') or '') | trim | tojson }},
       "supervisor_mobile_number": {{ (sp.get('supervisor_mobile_number') or '') | trim | tojson }}

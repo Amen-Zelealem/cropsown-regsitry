@@ -43,6 +43,7 @@ class G2PSchemaCultivation:
     zone: Optional[str] = None
     woreda: Optional[str] = None
     kebele: Optional[str] = None
+    other_kebele: Optional[str] = None
     latitude: Optional[str] = None
     longitude: Optional[str] = None
     crop_latitude: Optional[str] = None

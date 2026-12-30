@@ -38,7 +38,7 @@ def amharic():
 
 def test_every_label_has_an_amharic_translation():
     translated = amharic()
-    missing = sorted(l for l in labels() if l not in translated and not l.startswith("cropsown_"))
+    missing = sorted(l for l in labels() if l and l not in translated and not l.startswith("cropsown_"))
     assert not missing, missing
 
 

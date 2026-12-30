@@ -40,7 +40,7 @@ def profiles():
     return json.loads(PROFILE.read_text(encoding="utf-8"))
 
 def validate_pin(pin):
-    if not re.fullmatch(r"https://raw\.githubusercontent\.com/Centre-for-Open-Societal-Systems/oan-helm/[0-9a-f]{40}/repository/(?:staging/)?",pin["repository"]):
+    if not re.fullmatch(r"https://raw\.githubusercontent\.com/Centre-for-Open-Societal-Systems/oan-helm/[0-9a-f]{40}/repository/(?:staging/|main/)?",pin["repository"]):
         raise ValueError("Central chart URL must pin an immutable oan-helm commit")
     if not re.fullmatch(r"[0-9a-f]{64}",pin["sha256"]):
         raise ValueError("Missing central chart SHA-256")
@@ -147,7 +147,9 @@ def fetch_values(pin, destination):
     target.write_bytes(data)
     return target.resolve()
 
-PROD_VERSION = r"\d+\.\d+\.\d+-staging\.\d+"
+# A chart of oan-helm's staging channel: <v>-staging.<n> (the staging build) or <v>-rc.<n> (the release candidate the
+# main build makes from it, same image digests). Both are what UAT ran; develop builds are not.
+PROD_VERSION = r"\d+\.\d+\.\d+-(?:staging|rc)\.\d+"
 
 
 def prod_values_files(pin):
@@ -179,10 +181,15 @@ def prod_hosts_check(pin):
 def validate_prod(pin):
     """The prod pin: a staging rc of oan-helm's staging channel, ATI's values and cluster, and the releases it may upgrade."""
     validate_pin(pin)
-    if not pin["repository"].endswith("/repository/staging/"):
-        raise ValueError("Prod must pin a chart of oan-helm's staging channel (repository/staging/)")
+    # A release candidate of main is in repository/main/; one published before main had its own channel, and every
+    # <version>-staging.<n>, is in repository/staging/.
+    channel = re.search(r"/repository/(staging|main)/$", pin["repository"])
+    if not channel:
+        raise ValueError("Prod must pin a chart of oan-helm's staging or main channel (repository/staging/ or repository/main/)")
+    if channel.group(1) == "main" and "-rc." not in pin["version"]:
+        raise ValueError("repository/main/ holds only the release candidates of main (<version>-rc.<n>)")
     if not re.fullmatch(PROD_VERSION, pin["version"]):
-        raise ValueError("Prod must pin a staging rc (<version>-staging.<n>), the chart UAT ran")
+        raise ValueError("Prod must pin a staging rc (<version>-staging.<n> or <version>-rc.<n>), the chart UAT ran")
     if (pin.get("environment"), pin.get("namespace"), pin.get("release")) != ("prod", "crop", "cropsown-registry"):
         raise ValueError("Prod pin must name environment prod, namespace crop and release cropsown-registry")
     if pin.get("promotionReady") is not True:

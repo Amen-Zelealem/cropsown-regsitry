@@ -13,6 +13,8 @@
 import { useEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { NumberInputWidget, setError, type WidgetRootState } from '@openg2p/registry-widgets';
+import { GreyField } from './RowFields';
+import { useRow } from './RowFill';
 import { limitCellId, overLimitMessage } from './rowLimit';
 
 type Config = Record<string, any>;
@@ -41,5 +43,7 @@ export function OanNumberWidget({ config }: { config: Config }) {
         }
     }, [config, dispatch, limit, limitId, value, widgetId]);
 
-    return <NumberInputWidget config={config as never} />;
+    // A crop row's filled cell (RowFill.tsx).
+    const grey = useRow(config)?.isGrey(config);
+    return grey ? <GreyField config={config} /> : <NumberInputWidget config={config as never} />;
 }

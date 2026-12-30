@@ -33,6 +33,21 @@ test('a planned area above the total land area gets the sentence at once', () =>
   );
 });
 
+test('independent harvest and sowing areas use the row land area, including a plain 100000000', () => {
+  for (const [label, column] of [['Area harvested', 'area_harvested'], ['Area sown', 'area_sown']]) {
+    const config = {
+      ...planned,
+      'column-key': column,
+      'oan-max-message': `${label} ({value} hectares) cannot be greater than Total land area ({max} hectares).`,
+    };
+    assert.equal(overLimitMessage(config, 100000001, 100000000), `${label} (100000001 hectares) cannot be greater than Total land area (100000000 hectares).`);
+    assert.equal(overLimitMessage(config, 100000000, 100000000), null);
+    assert.equal(overLimitMessage(config, 99999999, 100000000), null);
+    assert.equal(overLimitMessage(config, '100000000', '100000000'), null);
+    assert.equal(overLimitMessage(config, 5, null), null);
+  }
+});
+
 test('equal, lower, empty or missing limits show nothing', () => {
   assert.equal(overLimitMessage(planned, 1, 1), null);
   assert.equal(overLimitMessage(planned, 0.5, 1), null);
@@ -53,4 +68,9 @@ test('the planning row marks Planned crop area against Total land area and the n
   assert.match(sections, /"oan-max-column": "land_area"/);
   assert.doesNotMatch(sections, /"max": \{"value": \{"path": "land_area"\}/);
   assert.match(register, /widgetRegistry\.register\(\{ widget: 'number', component: OanNumberWidget as never \}\);/);
+});
+
+test('independent harvest and sowing rows mark their area against Total land area', () => {
+  assert.match(sections, /"column-key": "area_harvested"[\s\S]*?"oan-max-column": "land_area"[\s\S]*?"oan-max-message": "Area harvested \(\{value\} hectares\) cannot be greater than Total land area \(\{max\} hectares\)\."/);
+  assert.match(sections, /"column-key": "area_sown"[\s\S]*?"oan-max-column": "land_area"[\s\S]*?"oan-max-message": "Area sown \(\{value\} hectares\) cannot be greater than Total land area \(\{max\} hectares\)\."/);
 });

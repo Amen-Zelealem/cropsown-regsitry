@@ -58,6 +58,9 @@ The script does not move the other copies of the version, so move them by hand w
 
 `grep -rn 'rc\.[0-9]' Jenkinsfile ci/pipelines ci/refactor docker` lists them. No test checks these copies yet.
 
+When the widget library version changes (it follows the staff UI pin, `ui/staff-ui/deps.json`), run
+`bash ci/widgets/check-record-link.sh`: it shows whether the record number link still works.
+
 ## Rollback
 
 What the pipelines do today:

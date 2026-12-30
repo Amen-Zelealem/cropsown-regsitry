@@ -1,0 +1,463 @@
+{
+  "land": {
+    "record_id": "land-1",
+    "land_id": "LAND-1",
+    "land_area": 5,
+    "ownership_type": "Family land",
+    "soil_fertility_type": "Fairly good",
+    "region": "ET04",
+    "zone": "ET0404",
+    "woreda": "ET040404",
+    "kebele": "40404888003",
+    "other_kebele": "Gara Ades",
+    "latitude": null,
+    "longitude": null,
+    "land_use": "CROPLAND"
+  },
+  "earlier": {
+    "independent": {
+      "planning": [
+        {
+          "internal_record_id": "planning-1",
+          "record_status": "ACTIVE",
+          "land_id": "LAND-1",
+          "land_area": 5,
+          "ownership_type": "Family land",
+          "soil_fertility_type": "Fairly good",
+          "region": "ET04",
+          "zone": "ET0404",
+          "woreda": "ET040404",
+          "kebele": "40404888003",
+          "latitude": null,
+          "longitude": null,
+          "is_plot_not_registered": false,
+          "season": "SEASON_MEHER",
+          "last_approved_at": "2026-06-01T00:00:00",
+          "commodity": "faba_bean",
+          "crop_category": "CROPCAT_FOOD_LEGUME",
+          "plot_category": "ANNUAL_CROP",
+          "start_gc": "2026-06-01",
+          "end_gc": "2026-11-30",
+          "planned_area": 2
+        },
+        {
+          "internal_record_id": "planning-2",
+          "record_status": "ACTIVE",
+          "land_id": "LAND-1",
+          "land_area": 5,
+          "ownership_type": "Family land",
+          "soil_fertility_type": "Fairly good",
+          "region": "ET04",
+          "zone": "ET0404",
+          "woreda": "ET040404",
+          "kebele": "40404888003",
+          "latitude": null,
+          "longitude": null,
+          "is_plot_not_registered": false,
+          "season": "SEASON_MEHER",
+          "last_approved_at": "2026-06-01T00:00:00",
+          "commodity": "teff",
+          "crop_category": "cereals",
+          "plot_category": "ANNUAL_CROP",
+          "start_gc": "2026-06-01",
+          "end_gc": "2026-11-30",
+          "planned_area": 2,
+          "seed_variety": "MADE_UP_VARIETY"
+        }
+      ],
+      "cultivation": [
+        {
+          "internal_record_id": "cultivation-1",
+          "record_status": "ACTIVE",
+          "land_id": "LAND-1",
+          "land_area": 5,
+          "ownership_type": "Family land",
+          "soil_fertility_type": "Fairly good",
+          "region": "ET04",
+          "zone": "ET0404",
+          "woreda": "ET040404",
+          "kebele": "40404888003",
+          "latitude": null,
+          "longitude": null,
+          "is_plot_not_registered": false,
+          "season": "SEASON_MEHER",
+          "last_approved_at": "2026-06-01T00:00:00",
+          "commodity": "faba_bean",
+          "crop_category": "CROPCAT_FOOD_LEGUME",
+          "plot_category": "ANNUAL_CROP",
+          "start_gc": "2026-06-01",
+          "end_gc": "2026-11-30",
+          "actual_crop_area": 2,
+          "actual_cultivation_date": "2026-06-10"
+        },
+        {
+          "internal_record_id": "cultivation-2",
+          "record_status": "ACTIVE",
+          "land_id": "LAND-1",
+          "land_area": 5,
+          "ownership_type": "Family land",
+          "soil_fertility_type": "Fairly good",
+          "region": "ET04",
+          "zone": "ET0404",
+          "woreda": "ET040404",
+          "kebele": "40404888003",
+          "latitude": null,
+          "longitude": null,
+          "is_plot_not_registered": false,
+          "season": "SEASON_MEHER",
+          "last_approved_at": "2026-06-01T00:00:00",
+          "commodity": "teff",
+          "crop_category": "cereals",
+          "plot_category": "ANNUAL_CROP",
+          "start_gc": "2026-06-01",
+          "end_gc": "2026-11-30",
+          "actual_crop_area": 2,
+          "actual_cultivation_date": "2026-06-10",
+          "seed_variety": "MADE_UP_VARIETY"
+        }
+      ],
+      "sowing": [
+        {
+          "internal_record_id": "sowing-1",
+          "record_status": "ACTIVE",
+          "land_id": "LAND-1",
+          "land_area": 5,
+          "ownership_type": "Family land",
+          "soil_fertility_type": "Fairly good",
+          "region": "ET04",
+          "zone": "ET0404",
+          "woreda": "ET040404",
+          "kebele": "40404888003",
+          "latitude": null,
+          "longitude": null,
+          "is_plot_not_registered": false,
+          "season": "SEASON_MEHER",
+          "last_approved_at": "2026-06-01T00:00:00",
+          "commodity": "faba_bean",
+          "crop_category": "CROPCAT_FOOD_LEGUME",
+          "plot_category": "ANNUAL_CROP",
+          "cluster_status": [
+            "INDEPENDENT"
+          ],
+          "area_sown": 2,
+          "sowing_date": "2026-06-20"
+        },
+        {
+          "internal_record_id": "sowing-2",
+          "record_status": "ACTIVE",
+          "land_id": "LAND-1",
+          "land_area": 5,
+          "ownership_type": "Family land",
+          "soil_fertility_type": "Fairly good",
+          "region": "ET04",
+          "zone": "ET0404",
+          "woreda": "ET040404",
+          "kebele": "40404888003",
+          "latitude": null,
+          "longitude": null,
+          "is_plot_not_registered": false,
+          "season": "SEASON_MEHER",
+          "last_approved_at": "2026-06-01T00:00:00",
+          "commodity": "teff",
+          "crop_category": "cereals",
+          "plot_category": "ANNUAL_CROP",
+          "cluster_status": [
+            "INDEPENDENT"
+          ],
+          "area_sown": 2,
+          "sowing_date": "2026-06-20"
+        }
+      ]
+    },
+    "clustered": {
+      "planning": [
+        {
+          "internal_record_id": "cluster-1",
+          "record_status": "ACTIVE",
+          "land_id": "CLUSTER-1",
+          "region": "ET04",
+          "zone": "ET0404",
+          "woreda": "ET040404",
+          "kebele": "40404888003",
+          "latitude": null,
+          "longitude": null,
+          "cluster_name": "Made-up cluster",
+          "cluster_area_hectare": 20,
+          "agro_ecological_zone": "WOINA_DEGA",
+          "season": "SEASON_MEHER",
+          "last_approved_at": "2026-06-01T00:00:00"
+        }
+      ],
+      "cultivation": [
+        {
+          "internal_record_id": "cluster-2",
+          "record_status": "ACTIVE",
+          "land_id": "CLUSTER-1",
+          "region": "ET04",
+          "zone": "ET0404",
+          "woreda": "ET040404",
+          "kebele": "40404888003",
+          "latitude": null,
+          "longitude": null,
+          "cluster_name": "Made-up cluster",
+          "cluster_area_hectare": 20,
+          "agro_ecological_zone": "WOINA_DEGA",
+          "season": "SEASON_MEHER",
+          "last_approved_at": "2026-06-01T00:00:00"
+        }
+      ],
+      "sowing": [
+        {
+          "internal_record_id": "sowing-3",
+          "record_status": "ACTIVE",
+          "cluster_status": [
+            "CLUSTERED"
+          ],
+          "cluster_land_id": "CLUSTER-1",
+          "cluster_region": "ET04",
+          "cluster_zone": "ET0404",
+          "cluster_woreda": "ET040404",
+          "cluster_kebele": "40404888003",
+          "cluster_name": "Made-up cluster",
+          "cluster_area_hectare": 20,
+          "cluster_area_sown": 4,
+          "cluster_season": "SEASON_MEHER",
+          "agro_ecological_zone": "WOINA_DEGA",
+          "last_approved_at": "2026-06-25T00:00:00"
+        }
+      ]
+    }
+  },
+  "filled": {
+    "planning": {
+      "independent": {
+        "land": {
+          "land_id": "LAND-1",
+          "land_area": 5,
+          "ownership_type": "Family land",
+          "soil_fertility_type": "Fairly good",
+          "region": "ET04",
+          "zone": "ET0404",
+          "woreda": "ET040404",
+          "kebele": "40404888003",
+          "other_kebele": "Gara Ades",
+          "latitude": null,
+          "longitude": null,
+          "is_plot_not_registered": false
+        },
+        "earlier": {}
+      }
+    },
+    "cultivation": {
+      "independent": {
+        "land": {
+          "land_id": "LAND-1",
+          "land_area": 5,
+          "ownership_type": "Family land",
+          "soil_fertility_type": "Fairly good",
+          "region": "ET04",
+          "zone": "ET0404",
+          "woreda": "ET040404",
+          "kebele": "40404888003",
+          "other_kebele": "Gara Ades",
+          "latitude": null,
+          "longitude": null,
+          "is_plot_not_registered": false
+        },
+        "earlier": {
+          "FABA_BEAN": {
+            "land_id": "LAND-1",
+            "land_area": 5,
+            "ownership_type": "Family land",
+            "soil_fertility_type": "Fairly good",
+            "region": "ET04",
+            "zone": "ET0404",
+            "woreda": "ET040404",
+            "kebele": "40404888003",
+            "other_kebele": null,
+            "latitude": null,
+            "longitude": null,
+            "is_plot_not_registered": false,
+            "commodity": "faba_bean",
+            "start_gc": "2026-06-01",
+            "end_gc": "2026-11-30",
+            "crop_category": "CROPCAT_FOOD_LEGUME",
+            "plot_category": "ANNUAL_CROP"
+          },
+          "TEFF": {
+            "land_id": "LAND-1",
+            "land_area": 5,
+            "ownership_type": "Family land",
+            "soil_fertility_type": "Fairly good",
+            "region": "ET04",
+            "zone": "ET0404",
+            "woreda": "ET040404",
+            "kebele": "40404888003",
+            "other_kebele": null,
+            "latitude": null,
+            "longitude": null,
+            "is_plot_not_registered": false,
+            "commodity": "teff",
+            "start_gc": "2026-06-01",
+            "end_gc": "2026-11-30",
+            "crop_category": "cereals",
+            "plot_category": "ANNUAL_CROP",
+            "seed_variety": "MADE_UP_VARIETY"
+          }
+        }
+      }
+    },
+    "sowing": {
+      "clustered": {
+        "land": {
+          "cluster_land_id": "LAND-1",
+          "cluster_region": "ET04",
+          "cluster_zone": "ET0404",
+          "cluster_woreda": "ET040404",
+          "cluster_kebele": "40404888003",
+          "cluster_latitude": null,
+          "cluster_longitude": null
+        },
+        "earlier": {
+          "ALL": {
+            "cluster_land_id": "CLUSTER-1",
+            "cluster_region": "ET04",
+            "cluster_zone": "ET0404",
+            "cluster_woreda": "ET040404",
+            "cluster_kebele": "40404888003",
+            "cluster_latitude": null,
+            "cluster_longitude": null,
+            "cluster_name": "Made-up cluster",
+            "agro_ecological_zone": "WOINA_DEGA",
+            "cluster_area_hectare": 20
+          }
+        }
+      },
+      "independent": {
+        "land": {
+          "land_id": "LAND-1",
+          "land_area": 5,
+          "ownership_type": "Family land",
+          "soil_fertility_type": "Fairly good",
+          "region": "ET04",
+          "zone": "ET0404",
+          "woreda": "ET040404",
+          "kebele": "40404888003",
+          "other_kebele": "Gara Ades",
+          "latitude": null,
+          "longitude": null,
+          "is_plot_not_registered": false
+        },
+        "earlier": {
+          "FABA_BEAN": {
+            "land_id": "LAND-1",
+            "land_area": 5,
+            "ownership_type": "Family land",
+            "soil_fertility_type": "Fairly good",
+            "region": "ET04",
+            "zone": "ET0404",
+            "woreda": "ET040404",
+            "kebele": "40404888003",
+            "other_kebele": null,
+            "latitude": null,
+            "longitude": null,
+            "is_plot_not_registered": false,
+            "commodity": "faba_bean",
+            "plot_category": "ANNUAL_CROP"
+          },
+          "TEFF": {
+            "land_id": "LAND-1",
+            "land_area": 5,
+            "ownership_type": "Family land",
+            "soil_fertility_type": "Fairly good",
+            "region": "ET04",
+            "zone": "ET0404",
+            "woreda": "ET040404",
+            "kebele": "40404888003",
+            "other_kebele": null,
+            "latitude": null,
+            "longitude": null,
+            "is_plot_not_registered": false,
+            "commodity": "teff",
+            "plot_category": "ANNUAL_CROP"
+          }
+        }
+      }
+    },
+    "harvest": {
+      "clustered": {
+        "land": {
+          "cluster_land_id": "LAND-1",
+          "cluster_region": "ET04",
+          "cluster_zone": "ET0404",
+          "cluster_woreda": "ET040404",
+          "cluster_kebele": "40404888003",
+          "cluster_latitude": null,
+          "cluster_longitude": null
+        },
+        "earlier": {
+          "ALL": {
+            "cluster_land_id": "CLUSTER-1",
+            "cluster_region": "ET04",
+            "cluster_zone": "ET0404",
+            "cluster_woreda": "ET040404",
+            "cluster_kebele": "40404888003",
+            "cluster_latitude": null,
+            "cluster_longitude": null,
+            "cluster_name": "Made-up cluster"
+          }
+        }
+      },
+      "independent": {
+        "land": {
+          "land_id": "LAND-1",
+          "land_area": 5,
+          "ownership_type": "Family land",
+          "soil_fertility_type": "Fairly good",
+          "region": "ET04",
+          "zone": "ET0404",
+          "woreda": "ET040404",
+          "kebele": "40404888003",
+          "other_kebele": "Gara Ades",
+          "latitude": null,
+          "longitude": null,
+          "is_plot_not_registered": false
+        },
+        "earlier": {
+          "FABA_BEAN": {
+            "land_id": "LAND-1",
+            "land_area": 5,
+            "ownership_type": "Family land",
+            "soil_fertility_type": "Fairly good",
+            "region": "ET04",
+            "zone": "ET0404",
+            "woreda": "ET040404",
+            "kebele": "40404888003",
+            "other_kebele": null,
+            "latitude": null,
+            "longitude": null,
+            "is_plot_not_registered": false,
+            "commodity": "faba_bean",
+            "plot_category": "ANNUAL_CROP"
+          },
+          "TEFF": {
+            "land_id": "LAND-1",
+            "land_area": 5,
+            "ownership_type": "Family land",
+            "soil_fertility_type": "Fairly good",
+            "region": "ET04",
+            "zone": "ET0404",
+            "woreda": "ET040404",
+            "kebele": "40404888003",
+            "other_kebele": null,
+            "latitude": null,
+            "longitude": null,
+            "is_plot_not_registered": false,
+            "commodity": "teff",
+            "plot_category": "ANNUAL_CROP"
+          }
+        }
+      }
+    }
+  }
+}

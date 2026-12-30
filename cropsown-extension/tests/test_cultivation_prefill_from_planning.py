@@ -81,6 +81,13 @@ def test_the_row_the_platform_saves_gets_what_the_check_filled():
     assert "submission_id" not in record  # the id the check borrowed is not added to the saved row
 
 
+def test_a_row_that_answers_the_plot_question_is_filled_only_when_it_is_not_from_the_form():
+    # The form saves the land the user chose with that answer; an ODK or file row (the mark) is filled as ever.
+    assert "land_area" not in fill(web_row(is_plot_not_registered=False), [planning_row()])
+    marked = fill(web_row(is_plot_not_registered=False, sync_id="INGESTED"), [planning_row()])
+    assert (marked["season"], marked["commodity"], marked["land_area"]) == ("SEASON_MEHER", "CROP_MAIZE", 2.25)
+
+
 def test_what_the_user_chose_is_kept():
     record = fill(web_row(season="SEASON_BELG", commodity="CROP_MAIZE", land_area=3), [planning_row()])
     assert (record["season"], record["land_area"]) == ("SEASON_BELG", 3)

@@ -198,4 +198,4 @@ def test_the_template_builds_the_intake_from_the_enriched_activity():
     made = json.loads(Environment(undefined=ChainableUndefined).from_string(source).render(expanded=done))
     lookup = made["crop_farmer_lookup"][0]
     assert (lookup["farmer_id"], lookup["fayda_fan_id"]) == (FARMER, FAN) and "fayda_fin" not in lookup
-    assert made["cs_sowing_details"] == [{"land_id": "P1", "area_sown": "1.4"}]
+    assert made["cs_sowing_details"] == [{"land_id": "P1", "area_sown": "1.4", "sync_id": "INGESTED"}]

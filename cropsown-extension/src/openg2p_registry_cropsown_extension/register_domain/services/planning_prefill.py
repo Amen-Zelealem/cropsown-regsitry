@@ -14,7 +14,7 @@ from .domain_validation_utils import is_blank
 # row of the Land ID.
 LAND_DETAILS = (
     "land_area", "ownership_type", "soil_fertility_type", "plot_category",
-    "region", "zone", "woreda", "kebele", "latitude", "longitude", "season",
+    "region", "zone", "woreda", "kebele", "other_kebele", "latitude", "longitude", "season",
 )
 # What describes the planned crop: taken only from a Planning row of the same crop, so that a
 # Cultivation row for another crop does not inherit the variety or water source planned for this one.

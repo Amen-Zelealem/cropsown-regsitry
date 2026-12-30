@@ -65,16 +65,3 @@ def area_text(value) -> str:
     except InvalidOperation:
         return text
     return format(number.normalize(), "f")
-
-
-def planning_record_name(payload: dict, extra=None) -> str:
-    """Crop, then the season with its year, then the planned area in hectares."""
-    season = season_label(payload.get("season"))
-    year = year_of(payload.get("planned_date"))
-    if season and year:
-        season = f"{season} {year}"
-    area = area_text(payload.get("planned_area"))
-    parts = [commodity_label(payload.get("commodity")), season, f"{area} hectares" if area else ""]
-    name = ", ".join(part for part in parts if part)
-    lead = " ".join(str(item).strip() for item in (extra or []) if str(item).strip())
-    return f"{lead} {name}".strip() if lead else name

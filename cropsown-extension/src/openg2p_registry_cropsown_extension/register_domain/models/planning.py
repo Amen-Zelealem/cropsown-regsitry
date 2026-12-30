@@ -33,6 +33,7 @@ class G2PPlanning:
     zone: Mapped[str] = mapped_column(String, nullable=True)
     woreda: Mapped[str] = mapped_column(String, nullable=True)
     kebele: Mapped[str] = mapped_column(String, nullable=True)
+    other_kebele: Mapped[str] = mapped_column(String, nullable=True)  # Farmer Registry other_land_kebele
     # Retired from the form; kept so stored
     # values stay readable.
     gps_coordinate: Mapped[str] = mapped_column(String, nullable=True)

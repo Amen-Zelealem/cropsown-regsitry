@@ -11,6 +11,16 @@ What checks a change to this repository, and where each check runs. Chart delive
 | Jenkins, [`Jenkinsfile`](../Jenkinsfile) | one multibranch job | `staging` branch: [`pipelines/staging.groovy`](pipelines/staging.groovy). Everything else, including pull requests: [`pipelines/dev.groovy`](pipelines/dev.groovy), which starts with `validate.sh --native` in the test image. Only `develop` goes on to publish and deploy. Neither deploys until every GitHub check of the commit is green ([`deploy/require-green-checks.sh`](deploy/require-green-checks.sh)). |
 | Jenkins, [`Jenkinsfile.operator`](../Jenkinsfile.operator) | started by hand only | Operator actions ([`pipelines/operator.groovy`](pipelines/operator.groovy)). `develop`: `publish-only`, `fresh-install`, `connector-plan`, `connector-upgrade`. `main`: `prod-dry-run`, `prod-deploy` ([`pipelines/prod.groovy`](pipelines/prod.groovy), [`deploy/deploy-prod.sh`](deploy/deploy-prod.sh)). |
 
+## Record number link
+
+[`widgets/check-record-link.sh`](widgets/check-record-link.sh) draws the record number link on the farmer's page with the
+widget library the staff UI is pinned to. No pipeline runs it: run it by hand whenever the pinned widget library changes
+(`ui/staff-ui/deps.json`). It needs Node and network access to GitHub and npm.
+
+```bash
+bash ci/widgets/check-record-link.sh
+```
+
 ## validate.sh
 
 The offline gate. It needs no cloud credentials or network, and Jenkins mounts the repository read-only. In order:

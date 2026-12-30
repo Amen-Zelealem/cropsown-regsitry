@@ -4,7 +4,7 @@
 {%- set r = expanded.farmer_reference or {} -%}
 {%- set renamed = {"functional_record_id": "farmer_id", "fayda_fan_id": "fan", "date_of_birth": "birth_date"} -%}
 {%- set sections = {
-  "cs_farmer_identity": ["functional_record_id", "farmer_id", "fayda_fan_id", "first_name", "middle_name", "last_name", "gender", "date_of_birth", "mobile_number", "marital_status", "registration_date"],
+  "cs_farmer_identity": ["functional_record_id", "farmer_id", "fayda_fan_id", "first_name", "middle_name", "last_name", "gender", "date_of_birth", "mobile_number", "estimated_age", "marital_status", "registration_date"],
   "cs_farmer_personal": ["language_spoken", "first_name_amh", "middle_name_amh", "last_name_amh", "first_name_other", "middle_name_other", "last_name_other", "birth_date_ec", "estimated_age", "marital_status", "education_level", "has_national_id", "rid", "odk_farmer_id", "pula_id"],
   "cs_farmer_socio_economic": ["disabled", "disability_type", "disability_severity", "income_sources", "source_of_income", "source_of_income_other", "is_psnp_user", "is_farmer", "farming_type"],
   "cs_farmer_contact": ["mobile_number", "email", "address_line_1", "address_line_2", "postal_code", "country_code", "latitude", "longitude", "altitude", "plus_code"],
@@ -19,4 +19,15 @@
   {%- endfor -%}
   {%- set _ = out.update({section: [row]}) -%}
 {%- endfor -%}
+{%- set identity = out.cs_farmer_identity[0] -%}
+{#- The full name is what titles the Farmer's record; one longer than a name may be is left as it is. -#}
+{%- set name = [r.first_name, r.middle_name, r.last_name] | select | map("trim") | select | join(" ") -%}
+{%- if name and name | length <= 100 -%}{%- set _ = identity.update({"farmer_name": name}) -%}{%- endif -%}
+{#- A Farmer added while Inactive. Only the intake form has this section: the status of a Farmer already here is
+    changed on the record status section. -#}
+{%- if r.record_status == "INACTIVE" -%}
+  {%- set status = {"record_status": "INACTIVE"} -%}
+  {%- if r.record_status_reason -%}{%- set _ = status.update({"record_status_reason": r.record_status_reason}) -%}{%- endif -%}
+  {%- set _ = out.update({"cs_farmer_intake_status": [status]}) -%}
+{%- endif -%}
 {{ out | tojson }}
