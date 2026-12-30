@@ -115,6 +115,47 @@ describe('date entry', () => {
     await act(async () => input.dispatchEvent(new Event('focusout', { bubbles: true })));
     expect(store.getState().widget.errors.start_date ?? []).toHaveLength(0);
   });
+  it.each([['1990-01-15', '1990-01-15'], [undefined, '']] as const)('never keeps a mixture of the stored date (%s) and an unfinished one', async (stored, back) => {
+      const store = translatedStore();
+      if (stored) act(() => store.dispatch(setValues({ [ROOT]: { start_date: stored } } as never)));
+      const input = await mount(store);
+      const button = document.createElement('button'); button.className = 'intake-form-save-btn'; host!.append(button);
+      let clicks = 0; button.addEventListener('click', () => clicks++);
+      // 22 11 19 typed: whole dates with the year that stands in the box come first, then the short year.
+      for (const value of ['1990-01-22', '1990-11-22', '0001-11-22', '0019-11-22']) await act(async () => report(input, value));
+      expect(saved(store)).toBe('1990-11-22');
+      await act(async () => input.dispatchEvent(new Event('focusout', { bubbles: true })));
+      expect(saved(store) || '').toBe(back); expect(input.value).toBe(back);
+      await act(async () => button.click()); expect(clicks).toBe(0);
+      expect(store.getState().widget.errors.start_date).toContain('Enter the full date');
+      await act(async () => button.click()); expect(clicks).toBe(1);
+      expect(saved(store) || '').toBe(back); expect(store.getState().widget.errors.start_date ?? []).not.toContain('Enter the full date');
+  });
+  it('keeps the message and holds every save while the date is half typed', async () => {
+      const store = translatedStore(); const input = await mount(store);
+      const button = document.createElement('button'); button.className = 'intake-form-save-btn'; host!.append(button);
+      let clicks = 0; button.addEventListener('click', () => clicks++);
+      await act(async () => report(input, '', true));
+      for (let click = 0; click < 3; click++) {
+          await act(async () => input.dispatchEvent(new Event('focusout', { bubbles: true })));
+          expect(store.getState().widget.errors.start_date).toContain('Enter the full date');
+          await act(async () => button.click());
+          expect(clicks).toBe(0); expect(store.getState().widget.errors.start_date).toContain('Enter the full date');
+      }
+      await act(async () => report(input, '1985-10-05'));
+      expect(store.getState().widget.errors.start_date ?? []).toHaveLength(0);
+      await act(async () => button.click()); expect(clicks).toBe(1); expect(saved(store)).toBe('1985-10-05');
+  });
+  it('shows the message only after the mouse button is up, so the click still meets its button', async () => {
+      const store = translatedStore();
+      act(() => store.dispatch(setValues({ [ROOT]: { start_date: '1985-10-05' } } as never)));
+      const input = await mount(store);
+      await act(async () => report(input, '0019-10-05'));
+      await act(async () => { input.dispatchEvent(new Event('mousedown', { bubbles: true })); input.dispatchEvent(new Event('focusout', { bubbles: true })); });
+      expect(input.value).toBe('1985-10-05'); expect(store.getState().widget.errors.start_date).toBeUndefined();
+      await act(async () => { input.dispatchEvent(new Event('mouseup', { bubbles: true })); await new Promise((done) => setTimeout(done, 5)); });
+      expect(store.getState().widget.errors.start_date).toContain('Enter the full date');
+  });
   it('routes the unfinished-date message to the provider that owns the input', async () => {
     const firstStore = createWidgetStore(); const secondStore = createWidgetStore();
     const first = document.createElement('div'); const second = document.createElement('div');

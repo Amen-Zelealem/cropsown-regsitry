@@ -446,6 +446,10 @@ it('routes an unfinished date in the real edit portal and holds its Save once', 
     const input = document.querySelector(`${editWindow} input[type="date"]`) as HTMLInputElement;
     fireEvent.change(input, { target: { value: '1990-01-03' } });
     await waitFor(() => expect(rendered.store.getState().widget.values[SEEDED_FARMER.sectionRegisterId]?.date_of_birth).toBe('1990-01-03'));
+    // Leaving the box makes this the earlier date; the unfinished one below belongs to the next visit.
+    fireEvent.blur(input);
+    // The short year comes after a whole date with the old year, as a browser reports it.
+    fireEvent.change(input, { target: { value: '1990-01-22' } });
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '0019-01-03');
     input.dispatchEvent(new Event('input', { bubbles: true }));
     input.dispatchEvent(new Event('focusout', { bubbles: true }));
