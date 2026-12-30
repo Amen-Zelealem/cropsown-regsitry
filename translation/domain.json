@@ -2330,5 +2330,6 @@
   "harvest_date_ec": "Harvest date (Ethiopian calendar)",
   "cluster_harvest_date_ec": "Harvest date (cluster) (Ethiopian calendar)",
   "observation_date_ec": "Date of observation (Ethiopian calendar)",
-  "establishing_date_ec": "Establishing date (Ethiopian calendar)"
+  "establishing_date_ec": "Establishing date (Ethiopian calendar)",
+  "validation_date_full": "Enter the full date"
 }

@@ -8,6 +8,8 @@ import { SectionRenderer, WidgetProvider, WidgetRenderer, createWidgetStore, set
 import { EthiopianTwinWidget } from '../overrides/src/oan/widgets/EthiopianTwinWidget';
 import { OanTableWidget } from '../overrides/src/oan/widgets/IncidentTable';
 import { OanDateWidget } from '../overrides/src/oan/widgets/OanDateWidget';
+import { installDateEntry } from '../overrides/src/oan/widgets/dateEntry';
+import { translateValidationAction } from '../overrides/src/oan/validationMessages';
 
 widgetRegistry.register({ widget: 'oan-ethiopian-twin', component: EthiopianTwinWidget as never });
 widgetRegistry.register({ widget: 'date', component: OanDateWidget as never });
@@ -430,6 +432,31 @@ it('real Farmer date input saves date of birth and Ethiopian twin from the seede
     await waitFor(() => expect(rendered.saveCalls).toHaveLength(1));
     expect(JSON.stringify(rendered.saveCalls[0])).toContain('2023-09-12');
     expect(JSON.stringify(rendered.saveCalls[0])).toContain('2016-01-01');
+});
+
+it('routes an unfinished date in the real edit portal and holds its Save once', async () => {
+    const rendered = renderSeededSection(SEEDED_FARMER, farmerOldRecord);
+    installDateEntry(rendered.store, {
+        fullDateMessage: 'validation_date_full',
+        translateAction: (action) => translateValidationAction(action, (key) => key === 'validation_date_full' ? 'Enter the full date' : undefined),
+    }, rendered.view.container);
+    fireEvent.click(screen.getByRole('button', { name: /edit/i }));
+    const editWindow = `[data-section-id="${SEEDED_FARMER.sectionId}-edit"]`;
+    await waitFor(() => expect(document.querySelector(`${editWindow} input[type="date"]`)).not.toBeNull());
+    const input = document.querySelector(`${editWindow} input[type="date"]`) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '1990-01-03' } });
+    await waitFor(() => expect(rendered.store.getState().widget.values[SEEDED_FARMER.sectionRegisterId]?.date_of_birth).toBe('1990-01-03'));
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '0019-01-03');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('focusout', { bubbles: true }));
+    await waitFor(() => expect(rendered.store.getState().widget.errors.date_of_birth).toContain('Enter the full date'));
+    await waitFor(() => expect(input.value).toBe('1990-01-03'));
+    const save = document.querySelector(`${editWindow} .edit-controls-container .edit-controls-buttons button:last-child`) as HTMLButtonElement;
+    fireEvent.click(save);
+    expect(rendered.saveCalls).toHaveLength(0);
+    fireEvent.click(save);
+    await waitFor(() => expect(rendered.saveCalls).toHaveLength(1));
+    rendered.view.unmount();
 });
 
 it('real Farmer date input writes both date values on an old record and clears both', async () => {

@@ -21,7 +21,7 @@ MESSAGE_KEY = re.compile(r'\\?"(?:patternMessage|minDateMessage|maxDateMessage)\
 
 def test_every_widget_under_the_registry_provider_gets_translated_errors():
     provider = PROVIDER.read_text(encoding="utf-8")
-    assert "import { nextIntlLookup, translatingStore } from '@/oan/validationMessages';" in provider
+    assert "import { nextIntlLookup, translateValidationAction, translatingStore } from '@/oan/validationMessages';" in provider
     # the given store, or the one WidgetProvider would otherwise make, is the translating one
     assert "translatingStore(store ?? createWidgetStore()" in provider
     assert "store={widgetStore}" in provider
