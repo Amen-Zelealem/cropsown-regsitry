@@ -156,6 +156,46 @@ describe('date entry', () => {
       await act(async () => { input.dispatchEvent(new Event('mouseup', { bubbles: true })); await new Promise((done) => setTimeout(done, 5)); });
       expect(store.getState().widget.errors.start_date).toContain('Enter the full date');
   });
+  /** One click with the mouse. The button moves, and loses the click, if the message changes before the button is up. */
+  async function mouseClick(store: WidgetStore, input: HTMLInputElement, button: HTMLButtonElement) {
+    const errors = () => JSON.stringify(store.getState().widget.errors.start_date ?? []);
+    const before = errors();
+    await act(async () => { button.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); input.blur(); });
+    const moved = errors() !== before;
+    await act(async () => { button.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })); if (!moved) button.click(); await new Promise((done) => setTimeout(done, 5)); });
+  }
+  async function clickPage(stored?: string) {
+    const store = translatedStore();
+    if (stored) act(() => store.dispatch(setValues({ [ROOT]: { start_date: stored } } as never)));
+    const input = await mount(store); const button = document.createElement('button'); button.className = 'intake-form-save-btn'; host!.append(button);
+    const page = { clicks: 0, store, input, click: () => mouseClick(store, input, button), message: () => store.getState().widget.errors.start_date ?? [] };
+    button.addEventListener('click', () => page.clicks++);
+    act(() => input.focus());
+    return page;
+  }
+  it.each([['short year', '0019-10-05', false], ['deleted parts', '', true]] as const)('lets the second mouse click through after an empty field was left unfinished (%s)', async (_name, typed, badInput) => {
+    const page = await clickPage();
+    if (!badInput) await act(async () => report(page.input, '1990-10-05'));
+    await act(async () => report(page.input, typed, badInput));
+    await page.click(); expect(page.clicks).toBe(0); expect(page.message()).toContain('Enter the full date');
+    Object.defineProperty(page.input, 'validity', { configurable: true, value: { badInput: false } });
+    await page.click(); expect(page.clicks).toBe(1); expect(page.message()).toHaveLength(0); expect(saved(page.store)).toBeFalsy();
+  });
+  it('lets the first mouse click through when the unfinished parts were deleted after the message', async () => {
+    const page = await clickPage();
+    await act(async () => report(page.input, '', true)); act(() => page.input.blur());
+    expect(page.message()).toContain('Enter the full date');
+    act(() => page.input.focus()); Object.defineProperty(page.input, 'validity', { configurable: true, value: { badInput: false } });
+    await page.click(); expect(page.clicks).toBe(1); expect(page.message()).toHaveLength(0);
+  });
+  it('holds the mouse click again when a stored date is left unfinished a second time', async () => {
+    const page = await clickPage('1985-10-05');
+    for (let time = 0; time < 2; time++) {
+      await act(async () => report(page.input, '0019-10-05'));
+      await page.click(); expect(page.clicks).toBe(0); expect(page.input.value).toBe('1985-10-05'); expect(page.message()).toContain('Enter the full date');
+    }
+    await page.click(); expect(page.clicks).toBe(1); expect(saved(page.store)).toBe('1985-10-05'); expect(page.message()).toHaveLength(0);
+  });
   it('routes the unfinished-date message to the provider that owns the input', async () => {
     const firstStore = createWidgetStore(); const secondStore = createWidgetStore();
     const first = document.createElement('div'); const second = document.createElement('div');

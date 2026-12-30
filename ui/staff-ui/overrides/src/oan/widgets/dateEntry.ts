@@ -60,7 +60,7 @@ function entryFor(node: Element | null): Entry | undefined {
 // A box that is left with an unfinished date gets back the date from before it was entered. While day and month are
 // typed the browser already reports whole dates with the old year, so the page may hold a mixture by then.
 type Visit = { before: string; last: string; partial: boolean };
-type Hold = { input: HTMLInputElement; seen: boolean; shown: boolean; latest?: unknown };
+type Hold = { input: HTMLInputElement; seen: boolean; shown: boolean; over: boolean; latest?: unknown };
 const visits = new WeakMap<HTMLInputElement, Visit>();
 const holds = new WeakMap<object, Map<string, Hold>>();
 let mouseDown = false;
@@ -81,8 +81,15 @@ function keepsMessage(store: DateStore, action: unknown): boolean {
 function release(store: DateStore, id: string): void {
     const hold = heldField(store, id);
     if (!hold) return;
-    holds.get(store)?.delete(id);
-    store.dispatch(hold.latest ?? setError({ widgetId: id, errors: [] }));
+    hold.over = true;
+    const clear = () => {
+        if (!hold.over || holds.get(store)?.get(id) !== hold) return;
+        holds.get(store)?.delete(id);
+        store.dispatch(hold.latest ?? setError({ widgetId: id, errors: [] }));
+    };
+    // A message that goes away between mouse down and mouse up moves the button away from the click.
+    if (mouseDown) document.addEventListener('mouseup', () => setTimeout(clear), { once: true, capture: true });
+    else clear();
 }
 function showMessage(entry: Entry, id: string, hold: Hold): void {
     if (hold.shown || heldField(entry.store, id) !== hold) return;
@@ -147,8 +154,13 @@ function settle(input: HTMLInputElement): void {
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, visit.before);
         report(input);
     }
-    if (heldField(entry.store, id)) return;
-    const hold: Hold = { input, seen: false, shown: false };
+    const held = heldField(entry.store, id);
+    if (held) {
+        // Left unfinished once more, with the message still there: the next save waits again.
+        if (held.over) Object.assign(held, { over: false, seen: false });
+        return;
+    }
+    const hold: Hold = { input, seen: false, shown: false, over: false };
     if (!holds.has(entry.store)) holds.set(entry.store, new Map());
     holds.get(entry.store)?.set(id, hold);
     // A message that appears between mouse down and mouse up moves the button away from the click.
@@ -160,7 +172,7 @@ function mustWait(input: HTMLInputElement, entry: Entry, id: string): boolean {
     if (isUnfinished(input)) settle(input);
     const hold = heldField(entry.store, id);
     if (!hold) return false;
-    if (hold.seen && !isUnfinished(input)) {
+    if ((hold.seen || hold.over) && !isUnfinished(input)) {
         release(entry.store, id);
         return false;
     }
