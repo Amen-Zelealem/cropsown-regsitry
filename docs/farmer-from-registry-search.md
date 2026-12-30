@@ -88,7 +88,9 @@ for that farmer is waiting for approval. A notice that changes only the status g
 counts as a detail, so a farmer whose stored full name is out of date against the name parts is affected even when
 only the status changed. The platform tries it six times, about 20 seconds apart, then shows it as FAILED
 in Incoming Messages with no change request, and staff cannot process it again there. It is not taken up again: only a
-later notice from the Farmer Registry for that farmer, after the waiting change is decided, brings the change in.
+later notice from the Farmer Registry for that farmer, after the waiting change is decided, brings the change in. The
+approver should approve or reject the waiting change soon, then compare the Farmer with the Farmer Registry: a change
+that arrived while approval was waiting was not taken in, and will not be taken in later by itself.
 
 On every approved farmer change the Farmer Registry also publishes `farmer-registry.farmer-profile.v1`: the farmer
 id and the same `farmer_reference` block as the search answer (without the photo and the land list). The Crop

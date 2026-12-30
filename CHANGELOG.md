@@ -6,6 +6,7 @@ the git log and the pull requests.
 
 ## [Unreleased]
 
+- Independent Sowing and Harvest area fields show a message as soon as they exceed Total land area, and the refusal on saving writes large areas as plain numbers.
 - Quantities and areas below 0, and post-harvest losses above 100 percent, are refused in the row form before it is saved.
 - The first section of the four intake forms says in its heading that a Farmer ID or a FAN is required.
 - The estimated age of a farmer shows read-only in the Farmer identity section, so an update from the Farmer Registry reaches it.

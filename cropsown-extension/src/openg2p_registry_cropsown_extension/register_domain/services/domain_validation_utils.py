@@ -140,7 +140,7 @@ def validate_not_more_than(record: dict, field: str, limit_field: str, message: 
     """record[field] not more than a positive record[limit_field]; message takes {value} and {limit}."""
     value, limit = as_float(record.get(field)), as_float(record.get(limit_field))
     if value is not None and limit is not None and limit > 0 and value > limit + 1e-6:
-        validation_error(message.format(value=f"{value:g}", limit=f"{limit:g}"))
+        validation_error(message.format(value=f"{value:.15g}", limit=f"{limit:.15g}"))
 
 
 def validate_alphabetical_name(value, field_name: str) -> None:

@@ -55,6 +55,9 @@ def test_not_more_than_compares_only_given_values():
     with pytest.raises(error_class) as error:
         utils.validate_not_more_than({"area_sown": "2.5", "land_area": "2"}, "area_sown", "land_area", message)
     assert error.value.message == "Area sown (2.5 hectares) cannot be more than Total land area (2 hectares)."
+    with pytest.raises(error_class) as error:
+        utils.validate_not_more_than({"area_sown": 100000000, "land_area": 1234567.89}, "area_sown", "land_area", message)
+    assert error.value.message == "Area sown (100000000 hectares) cannot be more than Total land area (1234567.89 hectares)."
 
 
 @pytest.mark.parametrize("module,method", [
