@@ -25,14 +25,10 @@ class G2PRegisterDomainServicePlanning(G2PRegisterDomainService):
                 if isinstance(record.get(key), (int, float)) and not isinstance(record.get(key), bool):
                     record[key] = str(record[key])
 
-            from .domain_validation_utils import validate_alphabetical_name, validate_mobile_number
+            from .domain_validation_utils import validate_alphabetical_name
             validate_alphabetical_name(record.get("farmer_name"), "Farmer name")
-            validate_alphabetical_name(record.get("da_name"), "Development agent name")
-            validate_alphabetical_name(record.get("supervisor_name"), "Supervisor name")
             validate_alphabetical_name(record.get("local_name"), "Local name")
             validate_alphabetical_name(record.get("scientific_name"), "Scientific name")
-            validate_mobile_number(record.get("da_mobile_number"), "Development agent mobile number")
-            validate_mobile_number(record.get("supervisor_mobile_number"), "Supervisor mobile number")
             if not str(record.get("land_id") or "").strip():
                 validation_error("Land ID is required in Crop planning.")
             if not str(record.get("season") or "").strip():

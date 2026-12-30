@@ -21,12 +21,8 @@ class G2PRegisterDomainServiceHarvest(G2PRegisterDomainService):
         active_records = [r for r in records if not is_record_deleted(r)]
         for record in active_records:
 
-            from .domain_validation_utils import validate_alphabetical_name, validate_mobile_number
+            from .domain_validation_utils import validate_alphabetical_name
             validate_alphabetical_name(record.get("farmer_name"), "Farmer name")
-            validate_alphabetical_name(record.get("da_name"), "Development agent name")
-            validate_alphabetical_name(record.get("supervisor_name"), "Supervisor name")
-            validate_mobile_number(record.get("da_mobile_number"), "Development agent mobile number")
-            validate_mobile_number(record.get("supervisor_mobile_number"), "Supervisor mobile number")
             # Clustered needs Land ID (cluster), Independent needs Land ID; both ticked
             # needs both. No Cluster status (ODK, file import): Land ID, as before.
             from .cropsown_intake_validation_service import cluster_sides
@@ -49,7 +45,6 @@ class G2PRegisterDomainServiceHarvest(G2PRegisterDomainService):
                         f"Season '{season}' in Harvest details does not match the Production season '{prod_season}' specified in Farmer identity."
                     )
 
-            self._validate_post_harvest_loss(record)
             self._validate_disposal_quantities(record)
             self._validate_cluster_disposal_quantities(record)
             # Same row: Total land area shows only when "Is planning record created?" is No.
@@ -327,11 +322,6 @@ class G2PRegisterDomainServiceHarvest(G2PRegisterDomainService):
                     return parse_date(row[0]) if row[0] else start, parse_date(row[1]) if row[1] else end
 
         return start, end
-
-    def _validate_post_harvest_loss(self, record: dict) -> None:
-        loss_pct = as_float(record.get("post_harvest_loss_pct"))
-        if loss_pct is not None and not 0 <= loss_pct <= 100:
-            validation_error("Post-harvest loss (%) must be between 0 and 100")
 
     def _validate_disposal_quantities(self, record: dict) -> None:
         qty_harvested = as_float(record.get("qty_harvested"))
