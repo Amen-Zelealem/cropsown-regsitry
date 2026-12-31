@@ -48,6 +48,7 @@ Database columns and stored values remain; no data is dropped or rewritten.
 
 ### Changed
 
+- The land list of an infestation incident names the sowing dates when several Sowing rows have the same crop on one land.
 - Region, Zone, Woreda, Kebele, Kebele (other), Latitude and Longitude (Plot latitude and Plot longitude in cluster
   rows) of the land in the row windows of Planning, Cultivation, Sowing and Harvest show only when the land has a value
   for them; total land area, Sub-kebele and the crop map point stay.

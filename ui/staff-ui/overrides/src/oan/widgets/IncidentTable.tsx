@@ -8,7 +8,7 @@
  */
 import { createContext, useContext, useMemo } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { DialogTableWidget, setValues, useWidgetContext, type WidgetRootState } from '@openg2p/registry-widgets';
+import { DialogTableWidget, formatValue, setValues, useWidgetContext, type WidgetRootState } from '@openg2p/registry-widgets';
 import {
     SOWING_REGISTER,
     SOWING_VALUE,
@@ -91,6 +91,10 @@ function SowingLandPicker({ config }: { config: Config }) {
     const cropColumn = columns.find((column) => column[SOWING_VALUE] === 'commodity')?.['column-key'];
     const words = useWords(`${prefix}${cropColumn}`);
     const statuses = useWords(`${prefix}${columns.find((column) => column[SOWING_VALUE] === 'cluster_status')?.['column-key']}`);
+    const dateFormat = columns.find((column) => column.widget === 'date')?.['widget-data-format'];
+    // An incident holds only the land and crop. When several Sowing rows have both, the one choice names their dates.
+    const sown = (land: SowingLand) =>
+        land.sown.length > 1 ? `${say('Sowing date')} ${land.sown.map((date) => formatValue(date, dateFormat, 'date')).join(', ')}` : '';
 
     const choices = lands.map((land) => ({
         value: land.key,
@@ -99,9 +103,11 @@ function SowingLandPicker({ config }: { config: Config }) {
             land.commodity && words.name(land.commodity),
             statuses.name(land.cluster_status),
             land.cluster_name,
+            sown(land),
         ].filter(Boolean).join(' · '),
     }));
-    let value = chosenLand(row, lands, columns)?.key ?? '';
+    const chosen = chosenLand(row, lands, columns);
+    let value = chosen?.key ?? '';
     const held = String(row[String(config['column-key'])] ?? '').trim();
     // An incident that came another way, or whose Sowing row changed, still shows its land.
     if (!value && held) {
@@ -120,6 +126,8 @@ function SowingLandPicker({ config }: { config: Config }) {
                     if (land) dispatch(setValues(withPrefix(prefix, incidentCells(land, columns)) as never));
                 }}
             />
+            {/* The field is too narrow to show the end of a choice. */}
+            {chosen && sown(chosen) && <Note>{sown(chosen)}</Note>}
             {!lands.length && <Note alert>{say(...NO_LAND)}</Note>}
             {lands.length > 0 && isStale(row, lands, columns) && (
                 <Note alert>{say('validation_incident_choose_again', 'The Sowing details no longer have this land with this crop and cluster; choose the land again.')}</Note>

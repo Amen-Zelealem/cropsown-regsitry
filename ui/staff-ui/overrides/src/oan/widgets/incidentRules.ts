@@ -21,8 +21,8 @@ type Row = Record<string, any>;
 type Column = Record<string, any>;
 
 export type SowingValue = 'land' | 'cluster_status' | 'cluster_name' | 'commodity';
-/** A land of the Sowing rows with one of its crops. */
-export type SowingLand = Record<SowingValue, string> & { key: string; pest: boolean };
+/** A land of the Sowing rows with one of its crops. `sown`: the sowing date of each such row, earliest first. */
+export type SowingLand = Record<SowingValue, string> & { key: string; pest: boolean; sown: string[] };
 
 const text = (value: unknown) => (value === null || value === undefined ? '' : String(value).trim());
 const landOf = (value: unknown) => text(value).toUpperCase();
@@ -46,17 +46,18 @@ export function rowsIn(data: Row | undefined, register: string): Row[] {
 // clustered land; the crop is then that of the independent one, for a clustered land has none in the form.
 export function sowingLands(rows: Row[]): SowingLand[] {
     const found = new Map<string, SowingLand>();
-    const add = (land: unknown, status: string, name: unknown, crop: unknown, pest: unknown) => {
+    const add = (land: unknown, status: string, name: unknown, crop: unknown, pest: unknown, date?: unknown) => {
         if (!text(land)) return;
         const key = [landOf(land), status, text(name), bareCrop(crop)].join('|');
-        const known = found.get(key);
-        if (known) known.pest ||= isYes(pest);
-        else found.set(key, { key, land: text(land), cluster_status: status, cluster_name: text(name), commodity: text(crop), pest: isYes(pest) });
+        const known = found.get(key) ?? { key, land: text(land), cluster_status: status, cluster_name: text(name), commodity: text(crop), pest: false, sown: [] };
+        known.pest ||= isYes(pest);
+        known.sown = [...known.sown, text(date)].filter(Boolean).sort();
+        found.set(key, known);
     };
     for (const row of rows) {
         const stated = text(row.cluster_status); // a list, one of the two, or empty in older rows
         const { independent, clustered } = stated ? sidesOf(stated) : { independent: !!text(row.land_id), clustered: !!text(row.cluster_land_id) };
-        if (independent) add(row.land_id, 'INDEPENDENT', '', row.commodity, row.has_pest_disease);
+        if (independent) add(row.land_id, 'INDEPENDENT', '', row.commodity, row.has_pest_disease, row.sowing_date);
         // Older rows, and rows from files, keep the land of a clustered row in either column.
         if (clustered) add(row.cluster_land_id || (independent ? '' : row.land_id), 'CLUSTERED', row.cluster_name, independent ? '' : row.commodity, row.cluster_has_pest_disease);
     }
