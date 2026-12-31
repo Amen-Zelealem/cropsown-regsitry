@@ -1866,7 +1866,9 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "actual_crop_area",
          "widget-data-validation": {"min": 0},
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
+         "oan-max-column": "land_area",
+         "oan-max-message": "Actual crop area ({value} hectares) cannot be greater than Total land area ({max} hectares)."
         },
         {
          "widget": "number",

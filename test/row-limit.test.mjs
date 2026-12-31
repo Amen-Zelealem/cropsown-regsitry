@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { rowWindowColumns } from '../ui/staff-ui/overrides/src/oan/widgets/rowRules.ts';
 import { asNumber, limitCellId, overLimitMessage } from '../ui/staff-ui/overrides/src/oan/widgets/rowLimit.ts';
 
 const root = new URL('../', import.meta.url);
@@ -68,6 +69,28 @@ test('the planning row marks Planned crop area against Total land area and the n
   assert.match(sections, /"oan-max-column": "land_area"/);
   assert.doesNotMatch(sections, /"max": \{"value": \{"path": "land_area"\}/);
   assert.match(register, /widgetRegistry\.register\(\{ widget: 'number', component: OanNumberWidget as never \}\);/);
+});
+
+test('the row window gives the platform the land area as the highest value of the area', () => {
+  const column = { ...planned, 'widget-data-validation': { min: 0 } };
+  const validation = (land_area) => rowWindowColumns([column], { land_area }, () => true)[0]['widget-data-validation'];
+  for (const land of [0.1, '0.1', '1,250.5']) {
+    const { min, max } = validation(land);
+    assert.equal(min, 0);
+    // The platform's check and the sentence agree on what is too much.
+    for (const area of [0.1, 0.11, 1250.5, 1250.51]) assert.equal(area > max, overLimitMessage(planned, area, land) !== null, `${area} on ${land}`);
+  }
+  for (const land of [null, undefined, '', 0, '0']) assert.deepEqual(validation(land), { min: 0 });
+  assert.deepEqual(column['widget-data-validation'], { min: 0 }, 'the section itself is not changed');
+});
+
+test('an area as large as a land whose stored value lost a digit is accepted', () => {
+  assert.equal(overLimitMessage(planned, 0.3, 0.29999999), null);
+  assert.ok(overLimitMessage(planned, 0.31, 0.29999999));
+});
+
+test('cultivation rows mark Actual crop area against Total land area', () => {
+  assert.match(sections, /"column-key": "actual_crop_area"[^{}]*\{[^{}]*\}[^{}]*\{[^{}]*\},\s*"oan-max-column": "land_area",\s*"oan-max-message": "Actual crop area \(\{value\} hectares\) cannot be greater than Total land area \(\{max\} hectares\)\."/);
 });
 
 test('independent harvest and sowing rows mark their area against Total land area', () => {

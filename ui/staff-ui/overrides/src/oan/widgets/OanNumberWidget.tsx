@@ -7,7 +7,9 @@
  * other column is changed. The platform number widget only takes a fixed `max`, and in a row
  * dialog a `{path}` limit cannot be read, so the cell's own limit is read here.
  *
- * The server still refuses such a row on Next and submit; this only shows the reason at once.
+ * Save is held by the platform's own check: rowWindowColumns (rowRules.ts) gives it the other
+ * column's value as the highest value. Its "Maximum value is ..." is replaced by the sentence here.
+ * The server still refuses such a row on Next and submit.
  * Every other number widget, and the table grid, render exactly as before.
  */
 import { useEffect, useRef } from 'react';
@@ -28,20 +30,23 @@ export function OanNumberWidget({ config }: { config: Config }) {
     const value = useSelector((state: WidgetRootState) =>
         limitId ? (state.widget.values as Record<string, unknown>)[widgetId] : undefined);
 
-    // Set only the message this widget owns: clear it once the value is back within the
-    // limit, leave the platform's own messages (required, format) alone.
+    const error = useSelector((state: WidgetRootState) =>
+        limitId ? (state.widget.errors as Record<string, string[] | undefined>)[widgetId]?.[0] : undefined);
+
+    // The platform checks the cell again when it is left and on Save, and then writes its own message or
+    // none: the sentence is put back whenever another one stands there. Once the value is within the limit
+    // only this sentence is cleared; the platform's own messages (required, format) stay.
     const shown = useRef<string | null>(null);
     useEffect(() => {
         if (!limitId) return;
         const message = overLimitMessage(config, value, limit);
         if (message) {
-            dispatch(setError({ widgetId, errors: [message] }));
-            shown.current = message;
-        } else if (shown.current) {
+            if (error !== message) dispatch(setError({ widgetId, errors: [message] }));
+        } else if (shown.current && error === shown.current) {
             dispatch(setError({ widgetId, errors: [] }));
-            shown.current = null;
         }
-    }, [config, dispatch, limit, limitId, value, widgetId]);
+        shown.current = message;
+    }, [config, dispatch, error, limit, limitId, value, widgetId]);
 
     // A crop row's filled cell (RowFill.tsx).
     const grey = useRow(config)?.isGrey(config);

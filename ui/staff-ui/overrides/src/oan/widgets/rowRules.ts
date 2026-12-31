@@ -21,6 +21,7 @@ export const EARLIER_STAGES = 'oan-earlier-stages';
 export const VARIETY_OF = 'oan-variety-of';
 export const HIDE_WHEN_EMPTY = 'oan-hide-when-empty';
 export const OAN_REQUIRED = 'oan-required';
+export const MAX_COLUMN = 'oan-max-column';
 
 type Row = Record<string, any>;
 type Column = Record<string, any>;
@@ -42,16 +43,25 @@ const filled = (value: unknown) => text(value) !== '';
 export const isNo = (value: unknown) => value === false || ['false', 'no'].includes(text(value).toLowerCase());
 export const isBlank = (value: unknown) => value === null || value === undefined || text(value) === '';
 
+// What an area may be above its limit, as on the server: a stored 0.3 can come back as 0.29999999999999999.
+export const LIMIT_MARGIN = 1e-6;
+
 // Columns for the open row window: a column marked "oan-required" becomes required on the screen only
 // (never in metadata, where the server reads widget-required for every channel), and a column marked
 // "oan-hide-when-empty" stays hidden while its cell is empty even when its metadata show rule (e.g.
 // cluster_status) matches. That keeps both conditions without replacing the cluster_status rule in
-// metadata, where the platform cannot combine two rules.
+// metadata, where the platform cannot combine two rules. A column marked "oan-max-column" gets the value of
+// that column as its highest value, so that the platform's own check holds Save (the sentence it shows is in
+// OanNumberWidget.tsx). Without a value there, or with 0, it has no limit, as on the server.
 export function rowWindowColumns(columns: Column[], row: Row, shows: (options: any, values: Row) => boolean): Column[] {
     return columns.map((column) => {
         let next = column;
         if (column[OAN_REQUIRED] === true) {
             next = { ...next, 'widget-required': true };
+        }
+        const highest = column[MAX_COLUMN] ? Number(text(row[column[MAX_COLUMN]]).replace(/,/g, '')) : 0;
+        if (highest > 0) {
+            next = { ...next, 'widget-data-validation': { ...next['widget-data-validation'], max: highest + LIMIT_MARGIN } };
         }
         if (column[HIDE_WHEN_EMPTY]) {
             const options = column['widget-data-options'];

@@ -27,11 +27,14 @@ export function asNumber(value: unknown): number | null {
     return Number.isFinite(number) ? number : null;
 }
 
+// As LIMIT_MARGIN in rowRules.ts, which gives the platform's own check the same limit.
+const MARGIN = 1e-6;
+
 /** The message when value is above limit, else null. {value} and {max} are filled in. */
 export function overLimitMessage(config: Config, value: unknown, limit: unknown): string | null {
     const number = asNumber(value);
     const max = asNumber(limit);
-    if (number === null || max === null || max <= 0 || number <= max) return null;
+    if (number === null || max === null || max <= 0 || number <= max + MARGIN) return null;
     const template = String(config[MAX_MESSAGE] ?? 'The value ({value}) cannot be greater than {max}.');
     return template.replace('{value}', String(number)).replace('{max}', String(max));
 }
