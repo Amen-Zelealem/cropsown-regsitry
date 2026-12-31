@@ -1,7 +1,8 @@
 // Types dates with real key presses in a real browser, in the intake form, a row window and the edit window.
 // Run it after every change to overrides/src/oan/widgets/dateEntry.ts:
 //   APP=<staff UI with node_modules> PLAYWRIGHT=<folder of playwright-core> CHROME=<chrome> node tests/browser/dateBox.mjs [intake|row|edit]
-// ONLY=<words of a case> runs some of them, ALL=1 lists the passed ones too.
+// ONLY=<words of a case> runs some of them, ALL=1 lists the passed ones too. PACKAGE=<index.esm.js of another
+// @openg2p/registry-widgets> runs them with that one: from 1.2.0 on, a date box is three boxes for its parts.
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -22,6 +23,7 @@ await esbuild.build({
     define: { 'process.env.NODE_ENV': '"development"', 'process.env': '{}' }, nodePaths: [path.join(app, 'node_modules')],
     loader: { '.png': 'dataurl', '.svg': 'dataurl' }, tsconfigRaw: { compilerOptions: { jsx: 'react-jsx' } },
     plugins: [{ name: 'app', setup(build) {
+        if (process.env.PACKAGE) build.onResolve({ filter: /^@openg2p\/registry-widgets$/ }, () => ({ path: path.resolve(process.env.PACKAGE) }));
         const stubs = { config: 'const c = { config: {} }; export const useRuntimeConfig = () => c;', image: 'export default () => null;' };
         build.onResolve({ filter: /RuntimeConfigContext$/ }, () => ({ path: 'config', namespace: 'stub' }));
         build.onResolve({ filter: /^next\/image$/ }, () => ({ path: 'image', namespace: 'stub' }));
@@ -39,7 +41,7 @@ await esbuild.build({
         });
     } }],
 });
-const page404 = '<!doctype html><link rel="stylesheet" href="/app.css"><div id="root"></div><script src="/app.js"></script>';
+const page404 = '<!doctype html><link rel="stylesheet" href="/app.css"><style>.fixed[class*="z-[200]"]{position:fixed}</style><div id="root"></div><script src="/app.js"></script>';
 const server = http.createServer((request, response) => {
     const file = path.join(out, path.basename(new URL(request.url, 'http://x').pathname) || 'none');
     response.setHeader('Content-Type', file.endsWith('.js') ? 'text/javascript' : file.endsWith('.css') ? 'text/css' : 'text/html');
@@ -59,7 +61,10 @@ async function run(place, stored, title, steps) {
     page.setDefaultTimeout(5000);
     const problems = [];
     page.on('pageerror', (error) => problems.push(`page error ${String(error).slice(0, 120)}`));
-    const box = page.locator(place === 'row' ? '.dialog-table-modal input[type="date"]' : place === 'edit' ? '.edit-controls-container >> xpath=ancestor::*[.//input[@type="date"]][1] >> input[type="date"]' : 'input[type="date"]').first();
+    const BOX = 'input[type="date"], input[placeholder="DD"]';
+    const box = page.locator(place === 'row' ? `.dialog-table-modal :is(${BOX})` : place === 'edit' ? `.edit-controls-container >> xpath=ancestor::*[.//input[@type="date" or @placeholder="DD"]][1] >> ${BOX}` : BOX).first();
+    const parts = async () => await box.getAttribute('placeholder') === 'DD';
+    const inBox = async () => await parts() ? box.evaluate((day) => ['YYYY', 'MM', 'DD'].map((part) => day.parentElement.querySelector(`[placeholder="${part}"]`).value).filter(Boolean).join('-')) : box.inputValue();
     const saveButton = page.locator(place === 'row' ? '.dialog-table-modal .mt-6 button:last-child' : place === 'edit' ? '.edit-controls-buttons button:last-child' : '.intake-form-save-btn').first();
     const wait = () => page.waitForTimeout(60);
     const see = async (what, wanted, got) => { if (JSON.stringify(wanted) !== JSON.stringify(got)) problems.push(`${what}: ${JSON.stringify(got)}, not ${JSON.stringify(wanted)}`); };
@@ -71,16 +76,18 @@ async function run(place, stored, title, steps) {
         return /"born":(?:"([^"]*)"|null)/.exec(text)?.[1] ?? '';
     }, place);
     const act = {
-        page, box,
-        day: async () => { const size = await box.boundingBox(); await page.mouse.click(size.x + 16, size.y + size.height / 2); },
+        page, box, parts,
+        day: async () => { const size = await box.boundingBox(); await page.mouse.click(size.x + (await parts() ? size.width / 2 : 16), size.y + size.height / 2); },
         type: (keys) => page.keyboard.type(keys, { delay: 12 }),
         over: async (keys) => { await act.day(); await act.type(keys); },
         press: async (...keys) => { for (const key of keys) await page.keyboard.press(key, { delay: 5 }); },
         empty: async () => { await act.day(); await act.press('Backspace', 'ArrowRight', 'Backspace', 'ArrowRight', 'Backspace'); },
+        rename: async () => page.locator(place === 'row' ? '.dialog-table-modal input[type="text"]' : place === 'edit' ? '.edit-controls-container >> xpath=ancestor::*[.//input[@type="date" or @placeholder="DD"]][1] >> input[type="text"]' : 'input[type="text"]').first().fill('B'),
         leave: async () => { await page.mouse.click(3, 3); await wait(); },
         // Where the button is when the mouse goes down, as a person clicks: nothing waits for it to be enabled.
         save: async () => { const size = await saveButton.boundingBox(); await page.mouse.click(size.x + size.width / 2, size.y + size.height / 2, { delay: 40 }); await wait(); await wait(); },
-        value: async (wanted) => see('box', wanted, await box.inputValue()),
+        onSave: () => saveButton.evaluate((button) => document.activeElement === button),
+        value: async (wanted) => see('box', wanted, await inBox()),
         message: async (wanted) => { const all = await page.locator('.owt-field-error').allTextContents(); await see('message', wanted, [...new Set(all)].join('|')); },
         sent: async (wanted) => see('sent', wanted, await saved()),
     };
@@ -103,9 +110,35 @@ for (const place of process.argv[2] ? [process.argv[2]] : PLACES) for (const sto
     add('a full date, then Save', async (a) => { await a.over('12031987'); await a.leave(); await a.value('1987-03-12'); await a.message(''); await a.save(); await a.sent('1987-03-12'); });
     add('a full date, Save straight from the box', async (a) => { await a.over('12031987'); await a.save(); await a.sent('1987-03-12'); });
     add('half a date: the message, nothing sent', async (a) => {
-        await a.over(HALF); await a.leave(); await a.value(stored); await a.message(FULL); await a.save(); await a.sent(undefined); await a.message(FULL);
+        await a.over(HALF); await a.leave(); await a.value(stored); await a.message(FULL); await a.save(); await a.sent(undefined);
+        // A grey Save, in the edit window of 1.2.0, lets the message go when it is pressed.
+        await a.message(place === 'edit' && await a.parts() ? '' : FULL);
     });
     add('half a date, Save straight from the box', async (a) => { await a.over(HALF); await a.save(); await a.sent(undefined); await a.value(stored); await a.message(FULL); });
+    add('half a date beside another change: one Save waits, the next goes through', async (a) => {
+        await a.rename(); await a.over(HALF); await a.leave(); await a.message(FULL); await a.save(); await a.sent(undefined); await a.save(); await a.sent(stored);
+    });
+    add('half a date, left with the Tab key', async (a) => {
+        await a.over(HALF); await a.press('Tab', 'Tab'); await a.page.waitForTimeout(100); await a.value(stored); await a.message(FULL); await a.save(); await a.sent(undefined);
+    });
+    add('half a date, left through the calendar button', async (a) => {
+        if (!await a.parts()) return;
+        await a.over(HALF); await a.box.locator('xpath=../button').click(); await a.leave(); await a.leave(); await a.value(stored); await a.message(FULL); await a.save(); await a.sent(undefined);
+    });
+    if (stored) add('half a date, then one picked in the calendar', async (a) => {
+        if (!await a.parts()) return;
+        await a.over(HALF); await a.box.locator('xpath=../button').click();
+        await a.page.getByText('15', { exact: true }).last().click(); await a.page.getByRole('button', { name: 'common.ok' }).click();
+        await a.leave(); await a.value('1985-10-15'); await a.message(''); await a.save(); await a.sent('1985-10-15');
+    });
+    if (place === 'edit') add('half a date, then Save with the keyboard alone', async (a) => {
+        const parts = await a.parts();
+        await a.rename(); await a.over(HALF); await a.press('Tab', 'Tab'); await a.page.waitForTimeout(100); await a.message(FULL);
+        for (let time = 0; time < 20 && !await a.onSave(); time++) { await a.press('Tab'); await a.page.waitForTimeout(30); }
+        await a.press('Enter'); await a.page.waitForTimeout(150);
+        if (!parts) { await a.sent(undefined); for (let time = 0; time < 20 && !await a.onSave(); time++) await a.press('Tab'); await a.press('Enter'); await a.page.waitForTimeout(150); }
+        await a.sent(stored);
+    });
     for (const times of [1, 2]) {
         add(`the message ${times} time(s), then a whole new date at once`, async (a) => {
             for (let time = 0; time < times; time++) { await a.over(HALF); await a.leave(); await a.message(FULL); }
@@ -137,8 +170,14 @@ for (const place of process.argv[2] ? [process.argv[2]] : PLACES) for (const sto
     add('cleared with the button in the calendar', async (a) => {
         if (!stored) { await a.over('12031987'); await a.leave(); }
         // The calendar opens on the grid of days; Clear is the next stop of the Tab key.
-        await a.day(); await a.press('Alt+ArrowDown'); await a.page.waitForTimeout(700);
-        await a.press('Tab', 'Enter'); await a.page.waitForTimeout(200);
+        if (await a.parts()) {
+            await a.box.locator('xpath=../button').click();
+            for (const name of ['common.clear', 'common.ok']) await a.page.getByRole('button', { name }).click();
+        } else {
+            await a.day(); await a.press('Alt+ArrowDown'); await a.page.waitForTimeout(700);
+            await a.press('Tab', 'Enter');
+        }
+        await a.page.waitForTimeout(200);
         await a.leave(); await a.value(''); await a.message('');
         if (stored) { await a.save(); await a.sent(''); }
     });

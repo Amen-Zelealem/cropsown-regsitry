@@ -23,6 +23,7 @@ the git log and the pull requests.
 
 ### Fixed
 
+- The rules for unfinished and refused dates also hold in the date box of widget package 1.2.0, which has a field each for day, month and year.
 - A stored date can be removed again by deleting all its parts in the date box.
 - Crop Submit and approval refuse a Farmer ID paired with another farmer's FAN, including when the local farmer has no FAN.
 - Crop location stays out of Planning intake steps after submission; submitted pages keep the saved place without saving it again.
