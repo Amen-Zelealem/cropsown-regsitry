@@ -51,6 +51,8 @@ function open(area: string) {
         message: () => Array.from(dialog()?.querySelectorAll('p.owt-field-error') ?? []).map((text) => text.textContent).join('|'),
         save: () => { fireEvent.click(dialog()!.querySelector('.mt-6 button:last-child')!); },
         isOpen: () => dialog() !== null,
+        stored: () => (Object.values(store.getState().widget.values as Record<string, any>).flatMap((value) => value?.records ?? []).at(-1) ?? {})[area],
+        table: () => document.querySelector('tbody')?.textContent,
     };
 }
 
@@ -87,6 +89,16 @@ describe.each([
         expect(row.message()).toBe('');
         row.save();
         expect(row.isOpen()).toBe(false);
+    });
+
+    it.each(['0.025', '0.015', '0.000001'])('saves and shows a small area as it was typed (%s)', (value) => {
+        const row = open(area);
+        row.land(Number(value));
+        row.type(value);
+        expect(row.message()).toBe('');
+        row.save();
+        expect(row.stored()).toBe(Number(value));
+        expect(row.table()).toContain(value);
     });
 
     it.each([null, '', 0])('has no limit on a land without an area (%s)', (land) => {

@@ -466,7 +466,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "cluster_area_timad",
          "widget-data-validation": {"min": 0},
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 6, "thousandSeparator": ","}
         },
         {
          "widget": "number",
@@ -477,7 +477,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": true,
          "widget-data-path": "cluster_area_hectare",
          "widget-data-validation": {"min": 0},
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 6, "thousandSeparator": ","}
         },
         {
          "widget": "number",
@@ -488,7 +488,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "cluster_plan",
          "widget-data-validation": {"min": 0},
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 6, "thousandSeparator": ","}
         },
         {
          "widget": "number",
@@ -499,7 +499,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "collected_land",
          "widget-data-validation": {"min": 0},
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 6, "thousandSeparator": ","}
         },
         {
          "widget": "number",
@@ -521,7 +521,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "collected_by_combiner",
          "widget-data-validation": {"min": 0},
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 6, "thousandSeparator": ","}
         },
         {
          "widget": "select",
@@ -1271,7 +1271,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "cluster_area_timad",
          "widget-data-validation": {"min": 0},
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 6, "thousandSeparator": ","}
         },
         {
          "widget": "number",
@@ -1282,7 +1282,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": true,
          "widget-data-path": "cluster_area_hectare",
          "widget-data-validation": {"min": 0},
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 6, "thousandSeparator": ","}
         },
         {
          "widget": "number",
@@ -1293,7 +1293,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "cluster_plan",
          "widget-data-validation": {"min": 0},
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 6, "thousandSeparator": ","}
         },
         {
          "widget": "number",
@@ -1304,7 +1304,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "collected_land",
          "widget-data-validation": {"min": 0},
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 6, "thousandSeparator": ","}
         },
         {
          "widget": "number",
@@ -1326,7 +1326,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "collected_by_combiner",
          "widget-data-validation": {"min": 0},
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 6, "thousandSeparator": ","}
         },
         {
          "widget": "select",
@@ -1477,7 +1477,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": true,
          "widget-data-path": "land_area",
          "widget-data-validation": {"min": 0},
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 6, "thousandSeparator": ","}
         },
         {
          "widget": "select",
@@ -1866,7 +1866,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "actual_crop_area",
          "widget-data-validation": {"min": 0},
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 6, "thousandSeparator": ","},
          "oan-max-column": "land_area",
          "oan-max-message": "Actual crop area ({value} hectares) cannot be greater than Total land area ({max} hectares)."
         },
@@ -2381,7 +2381,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "cluster_area_harvested",
          "widget-data-validation": {"min": 0},
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 6, "thousandSeparator": ","},
          "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "CLUSTERED", "operator": "contains"}}
         },
         {
@@ -2506,7 +2506,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": true,
          "widget-data-path": "land_area",
          "widget-data-validation": {"min": 0},
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 6, "thousandSeparator": ","},
          "widget-data-options": {
           "action": "show",
           "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}
@@ -2820,7 +2820,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "area_harvested",
          "widget-data-validation": {"min": 0},
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 6, "thousandSeparator": ","},
          "oan-max-column": "land_area",
          "oan-max-message": "Area harvested ({value} hectares) cannot be greater than Total land area ({max} hectares).",
          "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}}
@@ -3714,7 +3714,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": true,
          "widget-data-path": "land_area",
          "widget-data-validation": {"min": 0},
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 6, "thousandSeparator": ","}
         },
         {
          "widget": "select",
@@ -4098,7 +4098,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "planned_area",
          "widget-data-validation": {"min": 0},
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 6, "thousandSeparator": ","},
          "oan-max-column": "land_area",
          "oan-max-message": "Planned crop area ({value} hectares) cannot be greater than Total land area ({max} hectares)."
         },
@@ -4665,7 +4665,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "cluster_area_hectare",
          "widget-data-validation": {"min": 0},
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 6, "thousandSeparator": ","},
          "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "CLUSTERED", "operator": "contains"}}
         },
         {
@@ -4677,7 +4677,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "cluster_area_sown",
          "widget-data-validation": {"min": 0},
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 6, "thousandSeparator": ","},
          "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "CLUSTERED", "operator": "contains"}}
         },
         {
@@ -4748,7 +4748,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": true,
          "widget-data-path": "land_area",
          "widget-data-validation": {"min": 0},
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 6, "thousandSeparator": ","},
          "widget-data-options": {
           "action": "show",
           "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}
@@ -5069,7 +5069,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "area_sown",
          "widget-data-validation": {"min": 0},
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 6, "thousandSeparator": ","},
          "oan-max-column": "land_area",
          "oan-max-message": "Area sown ({value} hectares) cannot be greater than Total land area ({max} hectares).",
          "widget-data-options": {
