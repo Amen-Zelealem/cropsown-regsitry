@@ -23,6 +23,7 @@ the git log and the pull requests.
 
 ### Fixed
 
+- The staff and partner APIs keep idle connections longer than the ingress and the screens do. Before, they closed them after 2 seconds, and a request sent at that moment failed.
 - Areas keep and show six decimals, as in the Farmer Registry. Before, 0.025 hectares was saved as 0.03 when it was typed, and shown as 0.03 when it came with the land.
 - The rules for unfinished and refused dates also hold in the date box of widget package 1.2.0, which has a field each for day, month and year.
 - A stored date can be removed again by deleting all its parts in the date box.
