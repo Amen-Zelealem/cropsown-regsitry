@@ -9,7 +9,7 @@ from pathlib import Path
 
 HIDDEN = "****"
 PERSON_REGISTERS = frozenset({"farmer", "cropsown"})
-RULES = frozenset({"show", "hide", "id", "name", "email", "year"})
+RULES = frozenset({"show", "keep", "hide", "id", "name", "email", "year"})
 
 
 def load_fields(text: str) -> dict:
@@ -26,6 +26,7 @@ def load_fields(text: str) -> dict:
 FIELDS = load_fields(Path(__file__).with_name("personal_data_fields.json").read_text(encoding="utf-8"))
 # FR-9000000001, a FAN, a phone number; not REG/S1/2026/00001, a date, an area or part of a UUID.
 _PERSON_ID = re.compile(r"(?<![\w/.*-])(?:FR-|\+)?\d{9,16}(?![\w/.*-])", re.IGNORECASE)
+_FARMER_ID = re.compile(r"FR-\d{9,16}")
 
 
 def mask_id(value: str) -> str:
@@ -56,11 +57,11 @@ def mask_name(value: str) -> str:
 
 
 def _mask(where: str, name: str, value, register: str):
-    if value is None or value == "":
-        return value
     rule = FIELDS.get(name, {}).get(where, "show")
     if name == "record_name" and register.lower() not in PERSON_REGISTERS:
         rule = "show"
+    if rule == "keep" or value is None or value == "":
+        return value
     if rule == "hide":
         return HIDDEN
     if rule == "year":
@@ -91,17 +92,25 @@ def mask_export_field(name: str, value, register: str = ""):
     return _mask("export", name, value, register)
 
 
-def mask_list_row(row, register: str = ""):
-    """A copy of one result of a list: a record, an intake or a change request (pydantic models)."""
+def mask_list_row(row, register: str = "", search_text: str | None = None):
+    """A copy of one result of a list: a record, an intake or a change request (pydantic models).
+
+    A complete Farmer ID that was searched for stays readable: the DA app matches a farmer's records by it.
+    """
     register = getattr(row, "register_mnemonic", None) or register
+    searched = search_text if _FARMER_ID.fullmatch(search_text or "") else None
+
+    def shown(name, value):
+        return value if searched and value == searched else mask_field(name, value, register)
+
     changes = {
-        name: mask_field(name, getattr(row, name), register)
+        name: shown(name, getattr(row, name))
         for name in ("record_name", "functional_record_id", "foundational_id", "link_foundational_id", "change_payload")
         if getattr(row, name, None)
     }
     if getattr(row, "display_fields", None):
         changes["display_fields"] = [
-            field.model_copy(update={"value": mask_field(field.field_name, field.value, register)})
+            field.model_copy(update={"value": shown(field.field_name, field.value)})
             for field in row.display_fields
         ]
     return row.model_copy(update=changes)

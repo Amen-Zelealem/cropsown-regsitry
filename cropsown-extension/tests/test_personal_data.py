@@ -48,6 +48,37 @@ def test_fields_of_a_payload():
         "phones": [{"phone_no": "09110*****"}], "planned_area": 2.5, "search_text": "****"}]
 
 
+def _kebele_codes():
+    with open(Path(__file__).parents[2] / "odk/media/mds/kebele.csv", encoding="utf-8-sig", newline="") as handle:
+        return [row["name"] for row in csv.DictReader(handle)]
+
+
+@pytest.mark.parametrize("mask", [mask_field, mask_export_field])
+def test_every_kebele_code_stays_whole(mask):
+    codes = _kebele_codes()
+    assert "100101101001" in codes
+    assert [code for code in codes if mask("kebele", code) != code] == []
+
+
+@pytest.mark.parametrize("mask", [mask_field, mask_export_field])
+def test_a_place_in_a_payload_stays_whole_beside_a_hidden_id(mask):
+    place = {"kebele": "100101101001", "kebele_name": "Zenabener (100104888003)", "geo_code_hierarchy_json": {
+        "hierarchy": [{"level_mnemonic": "KEBELE", "level_value_id": "100101101001"}]}}
+    assert mask("change_payload", [{**place, "fayda_fin": "100101101001", "note": "100101101001"}]) == [
+        {**place, "fayda_fin": "100101******", "note": "100101******"}]
+
+
+def test_every_kebele_column_keeps_its_code():
+    pytest.importorskip("openg2p_registry_core")
+    from openg2p_registry_cropsown_extension.register_domain import models
+
+    columns = {column.name for model in vars(models).values() if hasattr(model, "__table__")
+               for column in model.__table__.columns if "kebele" in column.name}
+    assert {"kebele", "other_kebele", "cluster_kebele"} <= columns
+    assert [name for name in sorted(columns) if mask_field(name, "100101101001") != "100101101001"
+            or mask_export_field(name, "100101101001") != "100101101001"] == []
+
+
 def test_an_approval_task():
     task = {"artifact_id": "a", "search_text": "Abebe Kebede FR-9000000001",
             "context": {"register_mnemonic": "Farmer", "record_name": "Abebe Kebede FR-9000000001"}}
@@ -144,6 +175,54 @@ def test_a_search_result():
         "id-1", "FR-90000*****", "Abebe **** FR-90000*****")
     assert [field.value for field in row.display_fields] == ["FR-90000*****", "MALE"]
     assert full.functional_record_id == "FR-9000000001"
+
+
+def _da_app_finds(row, farmer_id):
+    """How oan_da_app_services picks a farmer's rows (crop_registry/http.py, _row_matches_farmer)."""
+    values = [row.record_name, row.functional_record_id, row.link_internal_record_id]
+    return farmer_id in values + [field.value for field in row.display_fields or []]
+
+
+def _search(search_text, name="search_in_a_register"):
+    """The rows of a masked list of Crop sown records, whose record name is the Farmer ID."""
+    from openg2p_registry_core.schemas.register_payload import DisplayField, SearchResultData
+    from openg2p_registry_cropsown_extension.personal_data_masking import _masked_list
+
+    async def search(self, request, data_policies=None):
+        return [SearchResultData(
+            internal_record_id=f"id-{farmer_id}", functional_record_id=farmer_id, record_name=farmer_id,
+            foundational_id="1234567890123456", display_fields=[
+                DisplayField(field_name="farmer_name", value="Abebe Kebede", order=1),
+                DisplayField(field_name="farmer_id", value=farmer_id, order=2),
+                DisplayField(field_name="fayda_fan_id", value="1234567890123456", order=3),
+                DisplayField(field_name="kebele", value="100101101001", order=4)],
+        ) for farmer_id in ("FR-427495614351", "FR-427495614352")], 2, 1
+
+    request = SimpleNamespace(request_body=SimpleNamespace(
+        request_payload=SimpleNamespace(register_id="6b06a95a-9a6c-5a33-a33d-c1625716c59c"),
+        pagination_request=SimpleNamespace(search_text=search_text)))
+    return asyncio.run(_masked_list(search)(None, request))[0]
+
+
+def test_the_da_app_finds_a_farmers_crop_records_by_farmer_id():
+    pytest.importorskip("openg2p_registry_core")
+    mine, other = _search("FR-427495614351")
+    assert _da_app_finds(mine, "FR-427495614351") and not _da_app_finds(other, "FR-427495614351")
+    assert (mine.record_name, mine.functional_record_id, mine.foundational_id) == (
+        "FR-427495614351", "FR-427495614351", "12345678********")
+    assert [field.value for field in mine.display_fields] == [
+        "Abebe ****", "FR-427495614351", "12345678********", "100101101001"]
+    assert (other.record_name, other.functional_record_id) == ("FR-427495******", "FR-427495******")
+
+
+@pytest.mark.parametrize("search_text", [None, "", "FR-", "FR-42749561435", "427495614351", "1234567890123456", "Abebe Kebede"])
+def test_any_other_search_shows_no_full_id(search_text):
+    pytest.importorskip("openg2p_registry_core")
+    for row in _search(search_text):
+        assert (row.record_name, row.functional_record_id, row.foundational_id) == (
+            "FR-427495******", "FR-427495******", "12345678********")
+        assert [field.value for field in row.display_fields] == [
+            "Abebe ****", "FR-427495******", "12345678********", "100101101001"]
 
 
 def test_every_list_of_the_staff_api_is_masked():

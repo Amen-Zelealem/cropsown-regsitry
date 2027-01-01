@@ -48,6 +48,7 @@ There is no hook on intake submit or approval.
 | Rule | Shows |
 | --- | --- |
 | `show` | The value; a separate number of 9 to 16 digits in text is still partly hidden |
+| `keep` | The value as it is, for places: a kebele code has 12 digits, like a personal number |
 | `hide` | `****` |
 | `id` | The first half of the digits: `FR-90000*****` |
 | `name` | The first word: `Abebe ****` |
@@ -55,10 +56,14 @@ There is no hook on intake submit or approval.
 | `year` | The year of a date |
 
 To mask a field, add its exact column name and deploy the staff API (lists) and the Celery worker (exports). A field
-that is not listed is shown, so a new column with personal data must be added here. A name that no record has,
+that is not listed is shown, so a new column with personal data must be added here. A new column for a place code needs
+`keep`. A name that no record has,
 misspelled or not in the database, is ignored without an error. Of a field listed twice, the last entry counts. A rule
 that does not exist hides the value. A missing file or one that is not JSON stops the service at start. The rules do not
 apply to an opened record: staff edit it, and a masked value could be saved over the real one.
+
+A list searched by a complete Farmer ID shows that Farmer ID in full, because the DA app (`oan_da_app_services`) matches
+a farmer's crop records by it. Everything else in the rows stays hidden, and so do the IDs of other farmers.
 
 ## The farmer search
 

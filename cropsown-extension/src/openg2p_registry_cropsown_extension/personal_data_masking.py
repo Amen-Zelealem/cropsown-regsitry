@@ -26,7 +26,8 @@ def _masked_list(method):
         rows, *paging = await method(self, request, *args, **kwargs)
         payload = getattr(request.request_body, "request_payload", None)
         register = CROP_SOWN_AND_FARMER.get(getattr(payload, "register_id", None), "")
-        return [mask_list_row(row, register) for row in rows], *paging
+        search_text = getattr(getattr(request.request_body, "pagination_request", None), "search_text", None)
+        return [mask_list_row(row, register, search_text) for row in rows], *paging
 
     masked.masks_personal_data = True
     return masked
