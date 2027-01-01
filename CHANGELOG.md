@@ -6,6 +6,7 @@ the git log and the pull requests.
 
 ## [Unreleased]
 
+- New Dev uses the pinned values that turn sample data off and enable Farmer ID search on the partner API.
 - A date left unfinished brings back the date from before it was entered, never a mixture of both, and "Enter the full date" stays until the date is finished, cleared or saved.
 - The row window no longer accepts a Planned crop area, Actual crop area, Area sown or Area harvested larger than the Total land area: the message stays at the field and Save waits.
 - Independent Sowing and Harvest area fields show a message as soon as they exceed Total land area, and the refusal on saving writes large areas as plain numbers.
