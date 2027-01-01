@@ -19,6 +19,20 @@ def numeric_columns():
     return columns
 
 
+def test_areas_keep_the_six_decimals_of_the_farmer_registry():
+    # With fewer, the number input rounds the area it saves, and a grey land area shows another number than is stored.
+    places = {}
+    for schema in sections().values():
+        for widget in widgets(schema):
+            key = str(widget.get("widget-data-path") or widget.get("column-key") or "").split(".")[-1]
+            if widget.get("widget") == "number" and (
+                    re.search("area", key) or re.search(r"\(hectares?\)|\barea\b", widget["widget-label"], re.IGNORECASE)):
+                places.setdefault(key, set()).add(widget["widget-data-format"].get("decimalPlaces"))
+    assert {"land_area", "planned_area", "actual_crop_area", "area_sown", "area_harvested",
+            "cluster_plan", "collected_land", "collected_by_combiner"} <= places.keys()
+    assert places == {key: {6} for key in places}
+
+
 def test_every_number_widget_on_a_numeric_column_keeps_decimals():
     numeric = numeric_columns()
     checked = set()

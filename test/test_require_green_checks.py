@@ -67,6 +67,16 @@ class RequireGreenChecks(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("not green: contracts=failure; nothing is deployed", out)
 
+    def test_a_refused_click_on_the_promote_button_is_ignored(self):
+        refused = run("promote-branch (manual button)", conclusion="failure")
+        code, out, _ = self.gate(([run("contracts"), refused], []))
+        self.assertEqual(code, 0, out)
+        self.assertIn("green 1 check run(s): contracts", out)
+        code, out, _ = self.gate(([refused], []), wait="0")
+        self.assertEqual(code, 1)
+        self.assertIn("no check runs reported yet", out)
+        self.assertIn('name: promote-branch (manual button)\n', (ROOT / ".github/workflows/promote.yml").read_text(encoding="utf-8"))
+
     def test_a_failed_status_stops(self):
         code, out, _ = self.gate(([run("contracts")], [{"context": "ci/other", "state": "error"}]))
         self.assertEqual(code, 1)

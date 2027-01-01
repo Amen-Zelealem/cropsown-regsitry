@@ -41,7 +41,7 @@ function Page() {
 }
 
 createRoot(document.getElementById('root')!).render(
-    <NextIntlClientProvider locale="en" messages={{ validation_date_full: 'Enter the full date' }} onError={() => {}} getMessageFallback={({ key }) => key}>
+    <NextIntlClientProvider locale="en" messages={{ validation_date_full: 'Enter the full date', common: { dateMustBeInPast: 'Date must be in the past' } }} onError={() => {}} getMessageFallback={({ key }) => key}>
         <div style={{ padding: 24 }}><Page /></div>
     </NextIntlClientProvider>,
 );

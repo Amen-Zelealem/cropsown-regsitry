@@ -59,6 +59,9 @@ registry:
       repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/cropsown-registry/staff-api
       tag: develop-88@sha256:4132c53e98e1082ec38e2694efb8aa6f4c1a1abd76011842e60d797254773f83
     envVars:
+      # Seconds. The ingress keeps idle connections for 1 hour, the screens for a few seconds; this has to be longer.
+      # gunicorn's default is 2 seconds, and a request sent just when it closes the connection fails.
+      GUNICORN_CMD_ARGS: '--keep-alive 3660'
       KEYCLOAK_BASE_URL: '{{ tpl .Values.global.keycloakBaseUrl $ }}'
       KEYCLOAK_REALM: '{{ tpl (default "staff" .Values.global.keycloakRealm) $ }}'
       AUTH_CLIENT_ID: '{{ tpl (default (printf "%s-staff-portal" .Release.Name) .Values.global.authClientId)
@@ -125,6 +128,9 @@ registry:
       gateway:
         host: partner-crop.development.oanstaging.com
     envVars:
+      # Seconds. The ingress keeps idle connections for 1 hour, the screens for a few seconds; this has to be longer.
+      # gunicorn's default is 2 seconds, and a request sent just when it closes the connection fails.
+      GUNICORN_CMD_ARGS: '--keep-alive 3660'
       REGISTRY_PARTNER_API_KEYMANAGER_API_BASE_URL: http://commons-services-keymanager.commons.svc.cluster.local/v1/keymanager
       REGISTRY_PARTNER_API_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
       REGISTRY_PARTNER_API_MASTER_DATA_API_URL: http://commons-services-master-data-api.commons.svc.cluster.local

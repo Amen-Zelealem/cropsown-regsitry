@@ -1,6 +1,6 @@
 {
   "registry": {
-    "repository": "https://raw.githubusercontent.com/Centre-for-Open-Societal-Systems/oan-helm/e6c420d2fcb2bd5b6b9be01137b62fe204bd0062/repository/",
+    "repository": "https://raw.githubusercontent.com/Centre-for-Open-Societal-Systems/oan-helm/53faf7da875c88f9516367521b6059796027abda/repository/",
     "name": "openg2p-cropsown-registry",
     "version": "1.0.0-dev.25",
     "sha256": "fa20102e863fc8d6133c66d7a95d67f2584210090893ddd64792aec9a3816b62",
@@ -10,8 +10,8 @@
     "promotionReady": true,
     "values": {
       "path": "environments/dev/values/cropsown.yaml",
-      "sha256": "b7f4a1dd6aa6dd1143cab1bd7ac7ac13fad226be13a20a0565264b504aa33c2f",
-      "url": "https://raw.githubusercontent.com/Centre-for-Open-Societal-Systems/oan-helm/e6c420d2fcb2bd5b6b9be01137b62fe204bd0062/environments/dev/values/cropsown.yaml"
+      "sha256": "c38020601fbfadd49a4a85ae5bfdf1437f85c6cbd5c00f86ae0e8b6663ced99c",
+      "url": "https://raw.githubusercontent.com/Centre-for-Open-Societal-Systems/oan-helm/53faf7da875c88f9516367521b6059796027abda/environments/dev/values/cropsown.yaml"
     },
     "platformVersion": "1.2.2-rc.625"
   },

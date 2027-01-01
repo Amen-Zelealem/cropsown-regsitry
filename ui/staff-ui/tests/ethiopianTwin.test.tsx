@@ -10,6 +10,7 @@ import { OanTableWidget } from '../overrides/src/oan/widgets/IncidentTable';
 import { OanDateWidget } from '../overrides/src/oan/widgets/OanDateWidget';
 import { installDateEntry } from '../overrides/src/oan/widgets/dateEntry';
 import { translateValidationAction } from '../overrides/src/oan/validationMessages';
+import { DATE_BOX, leaveUnfinished, shownDate, typeDate } from './dateBoxes';
 
 widgetRegistry.register({ widget: 'oan-ethiopian-twin', component: EthiopianTwinWidget as never });
 widgetRegistry.register({ widget: 'date', component: OanDateWidget as never });
@@ -424,9 +425,9 @@ it('real Farmer date input saves date of birth and Ethiopian twin from the seede
     fireEvent.click(screen.getByRole('button', { name: /edit/i }));
     // The edit window, with Save, is drawn one frame after the click on Edit.
     const editWindow = `[data-section-id="${SEEDED_FARMER.sectionId}-edit"]`;
-    await waitFor(() => expect(document.querySelector(`${editWindow} input[type="date"]`)).not.toBeNull());
-    const input = document.querySelector(`${editWindow} input[type="date"]`) as HTMLInputElement;
-    fireEvent.change(input, { target: { value: '2023-09-12' } });
+    await waitFor(() => expect(document.querySelector(`${editWindow} ${DATE_BOX}`)).not.toBeNull());
+    const input = document.querySelector(`${editWindow} ${DATE_BOX}`) as HTMLInputElement;
+    typeDate(input, '2023-09-12');
     await waitFor(() => expect(rendered.store.getState().widget.values[SEEDED_FARMER.sectionRegisterId]?.birth_date_ec).toBe('2016-01-01'));
     fireEvent.click(screen.getByRole('button', { name: /save/i }));
     await waitFor(() => expect(rendered.saveCalls).toHaveLength(1));
@@ -442,22 +443,21 @@ it('routes an unfinished date in the real edit portal and holds its Save once', 
     }, rendered.view.container);
     fireEvent.click(screen.getByRole('button', { name: /edit/i }));
     const editWindow = `[data-section-id="${SEEDED_FARMER.sectionId}-edit"]`;
-    await waitFor(() => expect(document.querySelector(`${editWindow} input[type="date"]`)).not.toBeNull());
-    const input = document.querySelector(`${editWindow} input[type="date"]`) as HTMLInputElement;
-    fireEvent.change(input, { target: { value: '1990-01-03' } });
+    await waitFor(() => expect(document.querySelector(`${editWindow} ${DATE_BOX}`)).not.toBeNull());
+    const input = document.querySelector(`${editWindow} ${DATE_BOX}`) as HTMLInputElement;
+    typeDate(input, '1990-01-03');
     await waitFor(() => expect(rendered.store.getState().widget.values[SEEDED_FARMER.sectionRegisterId]?.date_of_birth).toBe('1990-01-03'));
     // Leaving the box makes this the earlier date; the unfinished one below belongs to the next visit.
     fireEvent.blur(input);
-    // The short year comes after a whole date with the old year, as a browser reports it.
-    fireEvent.change(input, { target: { value: '1990-01-22' } });
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '0019-01-03');
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    input.dispatchEvent(new Event('focusout', { bubbles: true }));
+    leaveUnfinished(input);
     await waitFor(() => expect(rendered.store.getState().widget.errors.date_of_birth).toContain('Enter the full date'));
-    await waitFor(() => expect(input.value).toBe('1990-01-03'));
+    await waitFor(() => expect(shownDate(input)).toBe('1990-01-03'));
     const save = document.querySelector(`${editWindow} .edit-controls-container .edit-controls-buttons button:last-child`) as HTMLButtonElement;
     fireEvent.click(save);
     expect(rendered.saveCalls).toHaveLength(0);
+    // With a box of parts, Save is grey under a message, and a browser reports only that it was pressed.
+    if (save.disabled) fireEvent.pointerUp(save);
+    await waitFor(() => expect(save.disabled).toBe(false));
     fireEvent.click(save);
     await waitFor(() => expect(rendered.saveCalls).toHaveLength(1));
     rendered.view.unmount();
@@ -467,21 +467,21 @@ it('real Farmer date input writes both date values on an old record and clears b
     const rendered = renderSeededSection(SEEDED_FARMER, farmerOldRecord);
     const edit = async () => {
         fireEvent.click(screen.getByRole('button', { name: /edit/i }));
-        await waitFor(() => expect(rendered.view.container.querySelector('input[type="date"]')).not.toBeNull());
+        await waitFor(() => expect(rendered.view.container.querySelector(DATE_BOX)).not.toBeNull());
     };
-    const dateInput = () => rendered.view.container.querySelector('input[type="date"]') as HTMLInputElement;
+    const dateInput = () => rendered.view.container.querySelector(DATE_BOX) as HTMLInputElement;
     await edit();
-    fireEvent.change(dateInput(), { target: { value: '2023-09-12' } });
+    typeDate(dateInput(), '2023-09-12');
     await waitFor(() => expect(rendered.store.getState().widget.values[SEEDED_FARMER.sectionRegisterId]).toMatchObject({ date_of_birth: '2023-09-12', birth_date_ec: '2016-01-01' }));
-    fireEvent.change(dateInput(), { target: { value: '' } });
+    typeDate(dateInput(), '');
     await waitFor(() => expect(rendered.store.getState().widget.values[SEEDED_FARMER.sectionRegisterId]).toMatchObject({ date_of_birth: null, birth_date_ec: null }));
     expect(rendered.saveCalls).toHaveLength(0);
 });
 
 it('real Farmer date input writes the Ethiopian twin in intake form mode', async () => {
     const rendered = renderSeededSection(SEEDED_FARMER, undefined, 'IntakeForm');
-    await waitFor(() => expect(rendered.view.container.querySelector('input[type="date"]')).not.toBeNull());
-    fireEvent.change(rendered.view.container.querySelector('input[type="date"]') as HTMLInputElement, { target: { value: '2023-09-12' } });
+    await waitFor(() => expect(rendered.view.container.querySelector(DATE_BOX)).not.toBeNull());
+    typeDate(rendered.view.container.querySelector(DATE_BOX) as HTMLInputElement, '2023-09-12');
     await waitFor(() => expect(rendered.store.getState().widget.values[SEEDED_FARMER.sectionRegisterId]).toMatchObject({ date_of_birth: '2023-09-12', birth_date_ec: '2016-01-01' }));
 });
 
@@ -491,14 +491,14 @@ it('real Harvest row date input saves its Ethiopian twin from a new row', async 
     const statusLabel = await screen.findByText('Cluster / non cluster status');
     fireEvent.click(statusLabel.parentElement?.parentElement?.querySelector('button') ?? statusLabel);
     fireEvent.click(await screen.findByText('Independent'));
-    await waitFor(() => expect(document.body.querySelector('input[type="date"]')).not.toBeNull());
-    const input = document.body.querySelector('input[type="date"]') as HTMLInputElement;
-    fireEvent.change(input, { target: { value: '2023-09-12' } });
+    await waitFor(() => expect(document.body.querySelector(DATE_BOX)).not.toBeNull());
+    const input = document.body.querySelector(DATE_BOX) as HTMLInputElement;
+    typeDate(input, '2023-09-12');
     await waitFor(() => expect(rendered.events.some((event) => event.value === '2023-09-12')).toBe(true));
     expect(rendered.events.find((event) => event.value === '2023-09-12')?.widgetId).toMatch(/-harvest_date$/);
     await waitFor(() => expect(Object.entries(rendered.store.getState().widget.values).some(([key, value]) => key.endsWith('-harvest_date_ec') && value === '2016-01-01')).toBe(true));
     fireEvent.click(screen.getAllByRole('button', { name: /save/i }).at(-1)!);
-    await waitFor(() => expect(document.body.querySelector('input[type="date"]')).toBeNull());
+    await waitFor(() => expect(document.body.querySelector(DATE_BOX)).toBeNull());
     expect(JSON.stringify(rendered.store.getState().widget.values)).toContain('2016-01-01');
 });
 
@@ -510,8 +510,8 @@ it('real Harvest date input updates both values when editing an old row', async 
     };
     const rendered = renderSeededSection(withIndependentStatusAndDate(SEEDED_HARVEST, 'harvest_date'), oldHarvestRow, 'IntakeForm');
     fireEvent.click(await screen.findByRole('button', { name: /^edit$/i }));
-    await waitFor(() => expect(document.body.querySelector('input[type="date"]')).not.toBeNull());
-    fireEvent.change(document.body.querySelector('input[type="date"]') as HTMLInputElement, { target: { value: '2023-09-13' } });
+    await waitFor(() => expect(document.body.querySelector(DATE_BOX)).not.toBeNull());
+    typeDate(document.body.querySelector(DATE_BOX) as HTMLInputElement, '2023-09-13');
     await waitFor(() => expect(Object.entries(rendered.store.getState().widget.values).some(([key, value]) => key.endsWith('-harvest_date_ec') && value === '2016-01-02')).toBe(true));
     expect(rendered.events.find((event) => event.value === '2023-09-13')?.widgetId).toMatch(/-harvest_date$/);
 });
@@ -522,11 +522,11 @@ it('real Sowing row date input shows a display-only Ethiopian date without addin
     const statusLabel = await screen.findByText('Cluster / non cluster status');
     fireEvent.click(statusLabel.parentElement?.parentElement?.querySelector('button') ?? statusLabel);
     fireEvent.click(await screen.findByText('Independent'));
-    await waitFor(() => expect(document.body.querySelector('input[type="date"]')).not.toBeNull());
-    fireEvent.change(document.body.querySelector('input[type="date"]') as HTMLInputElement, { target: { value: '2023-09-12' } });
+    await waitFor(() => expect(document.body.querySelector(DATE_BOX)).not.toBeNull());
+    typeDate(document.body.querySelector(DATE_BOX) as HTMLInputElement, '2023-09-12');
     await waitFor(() => expect(document.body.textContent).toContain('2016-01-01'));
     fireEvent.click(screen.getAllByRole('button', { name: /save/i }).at(-1)!);
-    await waitFor(() => expect(document.body.querySelector('input[type="date"]')).toBeNull());
+    await waitFor(() => expect(document.body.querySelector(DATE_BOX)).toBeNull());
     const savedRows = rendered.store.getState().widget.values[SEEDED_SOWING.sectionRegisterId]?.records;
     expect(savedRows).toHaveLength(1);
     expect(savedRows[0].sowing_date).toBe('2023-09-12');
@@ -541,9 +541,9 @@ it('saving a Sowing row preserves an existing non-null Ethiopian value', async (
     };
     const rendered = renderSeededSection(withIndependentStatusAndDate(SEEDED_SOWING, 'sowing_date'), oldSowingRow, 'IntakeForm');
     fireEvent.click(await screen.findByRole('button', { name: /^edit$/i }));
-    await waitFor(() => expect(document.body.querySelector('input[type="date"]')).not.toBeNull());
+    await waitFor(() => expect(document.body.querySelector(DATE_BOX)).not.toBeNull());
     fireEvent.click(screen.getAllByRole('button', { name: /save/i }).at(-1)!);
-    await waitFor(() => expect(document.body.querySelector('input[type="date"]')).toBeNull());
+    await waitFor(() => expect(document.body.querySelector(DATE_BOX)).toBeNull());
     const savedRows = rendered.store.getState().widget.values[SEEDED_SOWING.sectionRegisterId]?.records;
     expect(savedRows[0].sowing_date_ec).toBe('2016-01-01');
 });

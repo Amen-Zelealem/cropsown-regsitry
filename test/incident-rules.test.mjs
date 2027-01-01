@@ -44,6 +44,20 @@ test('one choice for each land and crop, independent and clustered', () => {
   ]);
 });
 
+test('several rows of the same crop on a land are one choice that knows their sowing dates', () => {
+  const on = (sowing_date, more) => ({ ...independent, sowing_date, ...more });
+  const sown = (...rows) => sowingLands(rows).map((land) => [land.commodity, land.sown]);
+  assert.deepEqual(sown(on('2026-03-12')), [['CROP_COMMODITY_TEFF', ['2026-03-12']]]);
+  assert.deepEqual(sown(on('2026-05-20'), on('2026-03-12')), [['CROP_COMMODITY_TEFF', ['2026-03-12', '2026-05-20']]]);
+  assert.deepEqual(sown(on('2026-05-20'), on('2026-03-12'), on(null)), [['CROP_COMMODITY_TEFF', ['2026-03-12', '2026-05-20']]]);
+  assert.deepEqual(sown(on('2026-03-12'), on('2026-03-12')), [['CROP_COMMODITY_TEFF', ['2026-03-12', '2026-03-12']]]);
+  assert.deepEqual(sown(on('2026-03-12'), on('2026-05-20', { commodity: 'CROP_COMMODITY_MAIZE' })), [
+    ['CROP_COMMODITY_TEFF', ['2026-03-12']], ['CROP_COMMODITY_MAIZE', ['2026-05-20']],
+  ]);
+  // The answer of any of the rows counts, whichever comes first.
+  assert.deepEqual(sowingLands([on('2026-03-12', { has_pest_disease: true }), on('2026-05-20')]).map((land) => land.pest), [true]);
+});
+
 test('a clustered row has no crop, unless it came with one', () => {
   assert.deepEqual(incidentCells(sowingLands([clustered])[0], columns), { land_id: 'CL-9', cluster_status: 'CLUSTERED', cluster_name: 'North cluster', commodity: null });
   assert.equal(sowingLands([{ ...clustered, commodity: 'teff' }])[0].commodity, 'teff');

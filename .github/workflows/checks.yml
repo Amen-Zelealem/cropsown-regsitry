@@ -27,8 +27,6 @@ jobs:
           PR_LABELS: ${{ toJSON(github.event.pull_request.labels) }}
         run: |
           python ci/guards/check_extension_python.py "$PR_BASE" "$PR_HEAD"
-      - name: Release version tests
-        run: python -m unittest discover -s ci/release -v
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

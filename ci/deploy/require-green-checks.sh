@@ -3,8 +3,8 @@
 #
 #   ci/deploy/require-green-checks.sh <owner/repo> <commit sha>
 #
-# REQUIRE_DEVELOP_CHECKS=1 also requires each job of checks.yml to have succeeded in GitHub Actions on that commit: the
-# release version commit gets its checks from a dispatch, so other green checks alone must not pass it.
+# REQUIRE_DEVELOP_CHECKS=1 also requires each job of checks.yml to have succeeded in GitHub Actions on that commit, so
+# that other green checks alone do not pass it.
 #
 # checks.yml runs on every push, so the exact commit a pipeline deploys carries its own check runs. This reads them and
 # the commit's combined status through the GitHub API:
@@ -33,6 +33,8 @@ while :; do
   verdict=$(python3 -c '
 import json, sys
 runs = json.load(open(sys.argv[1], encoding="utf-8")).get("check_runs", [])
+# A refused click on the promote button (.github/workflows/promote.yml) is no check of the commit.
+runs = [r for r in runs if r["name"] != "promote-branch (manual button)"]
 # One verdict per check: its newest run. Every workflow run is a check suite of its own, so a commit keeps the runs of
 # each push, pull_request and dispatch; an earlier failure (e.g. before a waiver label) must not outvote a newer rerun.
 latest = {}

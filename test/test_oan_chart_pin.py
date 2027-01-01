@@ -18,11 +18,10 @@ class CommittedPinTests(unittest.TestCase):
         self.assertEqual(COMMIT.search(registry["repository"]).group(1), COMMIT.search(registry["values"]["url"]).group(1))
 
     def test_registry_pin_includes_the_ten_digit_farmer_overlay(self):
-        # Head of oan-helm main when the pin was last moved (60d00d4): it still has the dev Crop overlay that sets
-        # the farmer ID length to 10 (oan-helm #326) and adds the Farmer lookup settings (oan-helm #363).
+        # This oan-helm commit keeps the ten-digit farmer overlay and adds the Farmer ID partner API search settings.
         registry = PIN["registry"]
-        self.assertEqual(COMMIT.search(registry["repository"]).group(1), "e6c420d2fcb2bd5b6b9be01137b62fe204bd0062")
-        self.assertEqual(registry["values"]["sha256"], "b7f4a1dd6aa6dd1143cab1bd7ac7ac13fad226be13a20a0565264b504aa33c2f")
+        self.assertEqual(COMMIT.search(registry["repository"]).group(1), "53faf7da875c88f9516367521b6059796027abda")
+        self.assertEqual(registry["values"]["sha256"], "c38020601fbfadd49a4a85ae5bfdf1437f85c6cbd5c00f86ae0e8b6663ced99c")
 
     def test_chart_archive_and_environment_are_unchanged(self):
         registry = PIN["registry"]
